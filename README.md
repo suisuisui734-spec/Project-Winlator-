@@ -24,6 +24,12 @@ The goal is to provide tools and runtime integration for running Windows softwar
 
 The app is adopting a distinct navy, cyan, and amber visual identity. Launcher icon resources, drawer cover/header, palette, toolbar, and navigation styling have been refreshed. The full screen redesign is still in progress.
 
+### RootFS installation safety
+
+The current branch retains the existing verified upstream RootFS download (temporary archive, size/SHA-256 verification) and improves installation safety: extraction occurs in a staging directory, the active RootFS is swapped only after successful extraction, and the existing `home` directory is preserved during migration. Unsafe archive paths are rejected by the shared TAR extraction helper.
+
+This does **not** replace the upstream monolithic download with separately published RootFS layers. The project currently has no verified modular upstream payloads; packaging generated layers inside the APK would contradict the newer runtime-download design and increase APK payload. A true independent layer source needs release assets and a compatible manifest first.
+
 ## Features and status
 
 ### Winlator Lean Mode (initial implementation)
