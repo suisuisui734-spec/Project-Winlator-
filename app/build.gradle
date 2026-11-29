@@ -39,7 +39,7 @@ android {
         targetSdkVersion 28
 
         versionCode 23
-        versionName "1.2.1 Bionic"
+        versionName "0.1.0 NXFORGE"
 
         // External native build from Winlator
         externalNativeBuild {
@@ -108,21 +108,11 @@ android {
         abortOnError false
     }
 
-    flavorDimensions "version"
+    flavorDimensions "product"
     productFlavors {
-        standard {
-            dimension "version"
+        universal {
+            dimension "product"
             applicationId "com.nxforge.fusion"
-            resValue "string", "app_name", "NXFORGE FUSION"
-        }
-        ludashi {
-            dimension "version"
-            applicationId "com.nxforge.fusion.ludashi"
-            resValue "string", "app_name", "NXFORGE FUSION"
-        }
-        antutu {
-            dimension "version"
-            applicationId "com.nxforge.fusion.antutu"
             resValue "string", "app_name", "NXFORGE FUSION"
         }
     }
