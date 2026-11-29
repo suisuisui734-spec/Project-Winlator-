@@ -648,19 +648,19 @@
                             android:textColor="?android:attr/textColorSecondary" />
                     </LinearLayout>
 
-                    <!-- Winlator Lean Mode: disables optional app-managed performance hooks. -->
+                    <!-- Lean Direct Runtime: keep only optional Android hints disabled by default. -->
                     <CheckBox
                         android:id="@+id/CBLeanMode"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Winlator Lean Mode"
+                        android:text="Lean Direct Runtime"
                         android:textStyle="bold"
                         android:textSize="13sp" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Skips guest thread-priority scans, optional big-core affinity scans, sustained-performance requests and OEM boost hooks. Wine, Box64/FEX, graphics drivers, Vulkan, audio, input and Android thermal protection remain available. Android Game Mode signaling remains controlled separately."
+                        android:text="Keeps Winlator out of the game’s hot path: optional thread-priority scans, big-core affinity scans, sustained-performance requests and OEM boost hooks are off by default. Wine, Box64/FEX, the selected graphics path, audio, input and Android thermal protection remain available. Android Game Mode signaling stays separately configurable."
                         android:textSize="11sp"
                         android:textColor="?android:attr/textColorSecondary"
                         android:layout_marginStart="32dp"
