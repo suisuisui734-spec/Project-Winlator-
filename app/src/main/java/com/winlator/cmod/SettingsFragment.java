@@ -58,8 +58,8 @@ import java.util.Arrays;
 
 public class SettingsFragment extends Fragment {
     public static final String DEFAULT_WINE_DEBUG_CHANNELS = "warn,err,fixme";
-    public static final String DEFAULT_WINLATOR_PATH = Environment.getExternalStorageDirectory().getPath() + "/Winlator";
-    public static final String DEFAULT_SHORTCUT_EXPORT_PATH = DEFAULT_WINLATOR_PATH + "/Shortcuts";
+    public static final String DEFAULT_NXFORGE_PATH = Environment.getExternalStorageDirectory().getPath() + "/NXFORGE";
+    public static final String DEFAULT_SHORTCUT_EXPORT_PATH = DEFAULT_NXFORGE_PATH + "/Shortcuts";
     private Callback<Uri> installSoundFontCallback;
     private PreloaderDialog preloaderDialog;
     private SharedPreferences preferences;
@@ -206,13 +206,13 @@ public class SettingsFragment extends Fragment {
         cbXinputToggle = view.findViewById(R.id.CBXinputToggle);
         cbXinputToggle.setChecked(preferences.getBoolean("xinput_toggle", false));
 
-        Button btnChooseWinlatorPath = view.findViewById(R.id.BTChooseWinlatorPath);
-        TextView tvWinlatorPath = view.findViewById(R.id.TVWinlatorPath);
+        Button btnChooseWinlatorPath = view.findViewById(R.id.BTChooseNXForgePath);
+        TextView tvWinlatorPath = view.findViewById(R.id.TVNXForgePath);
 
         String savedUriString = preferences.getString("winlator_path_uri", null);
         if (savedUriString == null) {
             // No saved path, set default path
-            tvWinlatorPath.setText(DEFAULT_WINLATOR_PATH);
+            tvWinlatorPath.setText(DEFAULT_NXFORGE_PATH);
         } else {
             // Parse and display the saved URI path
             Uri savedUri = Uri.parse(savedUriString);
@@ -777,7 +777,7 @@ public class SettingsFragment extends Fragment {
                         String fullPath = FileUtils.getFilePathFromUri(getContext(), uri);
 
                         // Update the TextView with the absolute path or URI string if conversion fails
-                        TextView tvWinlatorPath = getView().findViewById(R.id.TVWinlatorPath);
+                        TextView tvWinlatorPath = getView().findViewById(R.id.TVNXForgePath);
                         tvWinlatorPath.setText(fullPath != null ? fullPath : uri.toString());
                         break;
 
