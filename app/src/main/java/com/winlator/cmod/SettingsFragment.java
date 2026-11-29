@@ -435,7 +435,7 @@ public class SettingsFragment extends Fragment {
         final CheckBox cbSamsungBoost = view.findViewById(R.id.CBSamsungBoost);
         final View llSamsungBoost = view.findViewById(R.id.LLSamsungBoost);
 
-        if (cbLeanMode != null) cbLeanMode.setChecked(preferences.getBoolean(com.winlator.cmod.perf.PerformanceManager.PREF_LEAN_MODE, false));
+        if (cbLeanMode != null) cbLeanMode.setChecked(preferences.getBoolean(com.winlator.cmod.perf.PerformanceManager.PREF_LEAN_MODE, true));
         if (cbGameModeSignal != null) cbGameModeSignal.setChecked(preferences.getBoolean(com.winlator.cmod.perf.PerformanceManager.PREF_GAME_MODE_SIGNAL, true));
         if (cbThreadPriorityBoost != null) cbThreadPriorityBoost.setChecked(preferences.getBoolean(com.winlator.cmod.perf.PerformanceManager.PREF_THREAD_PRIORITY_BOOST, true));
         if (cbPreferBigCores != null) cbPreferBigCores.setChecked(preferences.getBoolean(com.winlator.cmod.perf.PerformanceManager.PREF_PREFER_BIG_CORES, false));
