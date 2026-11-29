@@ -71,7 +71,7 @@ import com.winlator.cmod.widget.ColorPickerView;
 import com.winlator.cmod.widget.EnvVarsView;
 import com.winlator.cmod.widget.ImagePickerView;
 import com.winlator.cmod.winhandler.WinHandler;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -98,7 +98,7 @@ public class ContainerDetailFragment extends Fragment {
 
     private static boolean isDarkMode;
 
-    private ImageFs imageFs;
+    private RootFs rootFs;
 
     public ContainerDetailFragment() {
         this(0);
@@ -658,9 +658,8 @@ public class ContainerDetailFragment extends Fragment {
 
                     preloaderDialog.show(R.string.creating_container);
 
-                    // Initialize ImageFs
-                    File imageFsRoot = new File(context.getFilesDir(), "imagefs");
-                    imageFs = ImageFs.find(imageFsRoot);
+                    // Resolve the canonical app-private RootFS directory.
+                    rootFs = RootFs.find(context);
 
 
                     manager.createContainerAsync(data, contentsManager, (container) -> {
