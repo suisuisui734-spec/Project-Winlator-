@@ -9,7 +9,7 @@ import androidx.annotation.NonNull;
 
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.TarCompressorUtils;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -382,7 +382,7 @@ public class ContentsManager {
 
             // Also check /opt/ for installed Wine/Proton runtimes
             if (type == ContentProfile.ContentType.CONTENT_TYPE_WINE || type == ContentProfile.ContentType.CONTENT_TYPE_PROTON) {
-                File optDir = new File(context.getFilesDir(), "imagefs/opt");
+                File optDir = new File(RootFs.find(context).getRootDir(), "opt");
                 File[] optFiles = optDir.listFiles();
                 if (optFiles != null) {
                     for (File f : optFiles) {
@@ -492,7 +492,7 @@ public class ContentsManager {
     }
 
     private void finishInstallWineDirect(File srcDir, ContentProfile profile, OnInstallFinishedCallback callback) {
-        File optDir = new File(context.getFilesDir(), "imagefs/opt/" + profile.verName);
+        File optDir = new File(RootFs.find(context).getRootDir(), "opt/" + profile.verName);
         if (!optDir.exists()) optDir.mkdirs();
 
         if (FileUtils.copy(srcDir, optDir)) {
@@ -525,9 +525,9 @@ public class ContentsManager {
             }
         } else {
             // Fallback for directory structures without explicit profile file lists
-            File rootDir = new File(context.getFilesDir(), "imagefs");
-            File sys32 = new File(rootDir, ImageFs.WINEPREFIX + "/drive_c/windows/system32");
-            File syswow64 = new File(rootDir, ImageFs.WINEPREFIX + "/drive_c/windows/syswow64");
+            File rootDir = RootFs.find(context).getRootDir();
+            File sys32 = new File(rootDir, RootFs.WINEPREFIX + "/drive_c/windows/system32");
+            File syswow64 = new File(rootDir, RootFs.WINEPREFIX + "/drive_c/windows/syswow64");
             File binDir = new File(rootDir, "usr/local/bin");
 
             if (profile.type == ContentProfile.ContentType.CONTENT_TYPE_DXVK || profile.type == ContentProfile.ContentType.CONTENT_TYPE_VKD3D) {
@@ -577,9 +577,9 @@ public class ContentsManager {
 
     public String getPathFromTemplate(String template) {
         if (template == null) return "";
-        File rootDir = new File(context.getFilesDir(), "imagefs");
-        String sys32 = rootDir.getAbsolutePath() + "/" + ImageFs.WINEPREFIX + "/drive_c/windows/system32";
-        String syswow64 = rootDir.getAbsolutePath() + "/" + ImageFs.WINEPREFIX + "/drive_c/windows/syswow64";
+        File rootDir = RootFs.find(context).getRootDir();
+        String sys32 = rootDir.getAbsolutePath() + "/" + RootFs.WINEPREFIX + "/drive_c/windows/system32";
+        String syswow64 = rootDir.getAbsolutePath() + "/" + RootFs.WINEPREFIX + "/drive_c/windows/syswow64";
         String bin = rootDir.getAbsolutePath() + "/usr/local/bin";
         String lib = rootDir.getAbsolutePath() + "/usr/local/lib";
 
@@ -825,7 +825,7 @@ public class ContentsManager {
 
         // 2. /opt/ Wine/Proton directories
         if (type == ContentProfile.ContentType.CONTENT_TYPE_WINE || type == ContentProfile.ContentType.CONTENT_TYPE_PROTON) {
-            File optDir = new File(context.getFilesDir(), "imagefs/opt");
+            File optDir = new File(RootFs.find(context).getRootDir(), "opt");
             File[] optFiles = optDir.listFiles();
             if (optFiles != null) {
                 for (File f : optFiles) {
@@ -875,7 +875,7 @@ public class ContentsManager {
         if (installPath.exists()) {
             FileUtils.delete(installPath);
         }
-        File optPath = new File(context.getFilesDir(), "imagefs/opt/" + profile.verName);
+        File optPath = new File(RootFs.find(context).getRootDir(), "opt/" + profile.verName);
         if (optPath.exists()) {
             FileUtils.delete(optPath);
         }
