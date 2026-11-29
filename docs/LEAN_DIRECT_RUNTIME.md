@@ -50,6 +50,7 @@ The diagram describes the intended shape, not a claim that every game uses Vulka
 - The launch path no longer spawns a standalone `ldd` process whose output was only logged and never used for runtime decisions. Wine/Box64 executable permissions are updated only when the executable bit is missing.
 - Separate D8VK and NGlide legacy shims are opt-in and default off. Disabling D8VK restores Wine's builtin `d3d8.dll`; custom Wine-prefix files are not broadly deleted to avoid damaging unrelated game installations.
 - Lean Direct Runtime is the default for a clean installation. The saved preference is respected under Global/Balanced policies; a per-game Cool or Sustained profile remains an explicit override. The setting disables optional app-managed thread-priority scans, big-core affinity scans, sustained-performance requests, and OEM boost hooks; it does not disable compatibility components or Android thermal protection.
+- The synthetic RAM Booster/LMK-pressure feature was removed from the runtime, container/game settings, and native build. The launcher no longer polls memory every two seconds or deliberately allocates memory to pressure Android's memory manager.
 
 ## Game-Only launch mode
 
@@ -67,7 +68,7 @@ The launch handler (`winhandler.exe`) remains in place because it owns the exist
 - Android's own scheduler, thermal, and memory policies.
 - User-configured per-game overrides and safe compatibility fallbacks.
 
-The network-info component is event-driven and updates the guest network files when connectivity changes. The RAM booster is user-configurable and disabled by default; it is not part of the always-on lean path.
+The network-info component is event-driven and updates the guest network files when connectivity changes. No synthetic memory-pressure feature runs in the launcher; Android remains responsible for memory reclamation and process policy.
 
 ## Not implemented or not claimed
 
