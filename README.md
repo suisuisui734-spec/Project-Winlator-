@@ -36,12 +36,13 @@ The native-style goal is to remove duplicate wrappers, repeated setup work, and 
 ## Current implementation status
 
 - Game Library is the default home screen.
+- **Add PC Game** imports a selected Windows `.exe` directly from shared internal storage, creates a default compatibility profile on first use when needed, and adds the game to the library without requiring manual profile setup.
 - Game-Only launch skips the extra Wine Explorer desktop shell for ordinary game shortcuts.
 - Runtime Profiles are a secondary configuration surface.
 - Graphics-wrapper installation is cached and the effective route is capability-checked before DLL setup.
 - RAM Booster/LMK synthetic memory pressure has been removed.
 - The Android app identity is NXFORGE FUSION; the Universal package ID is `com.nxforge.fusion`.
-- The current execution backend still uses Windows compatibility components where required. This is not yet a general native ARM64 port system.
+- The current execution backend still uses Windows compatibility components where required. This is not yet a general native ARM64 port system. The current Add PC Game picker maps executables from shared internal storage; removable-volume and arbitrary cloud-provider path mapping are not implemented.
 
 **Build status, compatibility, FPS, temperatures, and stability must be confirmed by CI and physical-device tests. No native-equivalent performance claim is made without those tests.**
 
