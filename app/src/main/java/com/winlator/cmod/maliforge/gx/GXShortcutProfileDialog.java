@@ -12,9 +12,9 @@ import java.io.File;
 /**
  * Per-game MaliForge profile selector.
  *
- * Profiles are persisted per container and game. They are currently advisory metadata:
- * this dialog does not silently change a container, driver, Wine, Box64, CPU affinity,
- * GPU clocks, or Android thermal policy.
+ * Profiles are persisted per container and game. The selected preset is applied to the
+ * existing Android thermal/performance hint path when the shortcut starts. FPS and render
+ * scale stay advisory until a verified guest-renderer hook exists.
  */
 public final class GXShortcutProfileDialog {
     private GXShortcutProfileDialog() {}
@@ -41,16 +41,25 @@ public final class GXShortcutProfileDialog {
                     + " · " + fps;
         }
 
+        if (current != null) {
+            currentText += "\nAndroid power policy: " + current.getAndroidPerformanceProfile().toUpperCase(java.util.Locale.ROOT);
+            if (current.getMode() == GXGameProfile.Mode.ADAPTIVE) {
+                currentText += "\n\n" + GXAdaptiveProfileStore.describeRecommendation(context, shortcut);
+            }
+        }
+
         String message = currentText + "\n\n"
-                + "Choose a per-game profile to save. These values are currently stored as "
-                + "recommendations; they are not yet applied to the Wine/Box64 launch pipeline. "
-                + "No driver, clock, CPU affinity, or thermal setting will be changed.";
+                + "The selected preset is applied on the next game launch through supported Android "
+                + "thermal/performance hints. FPS and render-scale values are reference targets only; "
+                + "they are not forced because this build has no verified universal Wine game-renderer hook. "
+                + "No CPU/GPU clock or voltage is changed, and Android thermal protection remains active.";
 
         String[] options = {
-                "ECO — 75% render-scale reference, 30 FPS target",
-                "BALANCED — 85% render-scale reference, 60 FPS target",
-                "PERFORMANCE — 100% render-scale reference, no FPS target",
-                "COMPATIBILITY — keep current backend, 100% render-scale reference",
+                "ECO — conservative power policy (75% scale / 30 FPS reference)",
+                "BALANCED — balanced policy (85% scale / 60 FPS reference)",
+                "PERFORMANCE — sustained Android hint (100% scale reference)",
+                "COMPATIBILITY — conservative policy; keep current graphics backend",
+                "ADAPTIVE — learn from real frame pacing and Android device state",
                 "Clear saved profile"
         };
 
@@ -58,8 +67,9 @@ public final class GXShortcutProfileDialog {
                 .setTitle(R.string.maliforge_game_profile)
                 .setMessage(message)
                 .setItems(options, (dialog, which) -> {
-                    if (which == 4) {
+                    if (which == 5) {
                         boolean removed = store.delete(containerId, gameId);
+                        if (removed) GXAdaptiveProfileStore.clear(context, shortcut);
                         Toast.makeText(context,
                                 removed ? "Saved game profile cleared." : "Unable to clear the saved game profile.",
                                 Toast.LENGTH_SHORT).show();
@@ -71,11 +81,13 @@ public final class GXShortcutProfileDialog {
                         case 0: mode = GXGameProfile.Mode.ECO; break;
                         case 2: mode = GXGameProfile.Mode.PERFORMANCE; break;
                         case 3: mode = GXGameProfile.Mode.COMPATIBILITY; break;
+                        case 4: mode = GXGameProfile.Mode.ADAPTIVE; break;
                         case 1:
                         default: mode = GXGameProfile.Mode.BALANCED; break;
                     }
 
                     boolean saved = store.save(containerId, gameId, GXGameProfile.forMode(mode));
+                    if (saved) GXAdaptiveProfileStore.clear(context, shortcut);
                     Toast.makeText(context,
                             saved ? mode.name() + " profile saved for " + shortcut.name
                                     : "Unable to save the game profile.",
@@ -83,6 +95,16 @@ public final class GXShortcutProfileDialog {
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
+    }
+
+    /** Loads the saved per-game profile without modifying the shortcut or container. */
+    public static GXGameProfile loadSavedProfile(Context context, Shortcut shortcut) {
+        if (context == null || shortcut == null || shortcut.container == null || shortcut.file == null) {
+            return null;
+        }
+        String gameId = buildGameId(shortcut);
+        return new GXProfileStore(context.getApplicationContext())
+                .load(shortcut.container.id, gameId);
     }
 
     static String buildGameId(Shortcut shortcut) {

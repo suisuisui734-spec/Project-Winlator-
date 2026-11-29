@@ -17,7 +17,13 @@
     <string name="creating_container">Creating Container…</string>
     <string name="removing_container">Removing Container…</string>
     <string name="duplicating_container">Duplicating Container…</string>
-    <string name="installing_system_files">Installing System Files…</string>
+    <string name="installing_system_files">Downloading and installing system files…</string>
+    <string-array name="thermal_game_profile_entries">
+        <item>Use global profile</item>
+        <item>Cool &amp; Efficient</item>
+        <item>Balanced</item>
+        <item>Sustained Performance</item>
+    </string-array>
     <string name="updating_system_files">Updating System Files…</string>
     <string name="starting_up">Starting up…</string>
     <string name="waiting_for_render">Waiting for the game to render…</string>

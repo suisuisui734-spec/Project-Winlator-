@@ -169,6 +169,40 @@
                         android:textSize="14sp" />
 
                     <include layout="@layout/fullscreen_mode_row" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="6dp"
+                        android:text="Thermal &amp; Power Profile"
+                        android:textStyle="bold"
+                        android:textColor="?attr/colorAccent"
+                        android:textSize="14sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="12dp"
+                        android:background="@drawable/bordered_panel_dark">
+
+                        <Spinner
+                            android:id="@+id/SThermalGameProfile"
+                            style="@style/ComboBox"
+                            android:layout_width="match_parent"
+                            android:layout_height="42dp"
+                            android:entries="@array/thermal_game_profile_entries"
+                            android:spinnerMode="dropdown" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Applies to this shortcut only. Global uses the main Performance Center profile. Cool prioritizes lower optional overhead; Balanced is the default; Sustained requests Android's supported sustained-performance hint."
+                            android:textSize="11sp"
+                            android:textColor="?android:attr/textColorSecondary" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <!-- CARD 2: GRAPHICS & RENDERING -->

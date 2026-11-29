@@ -1,7 +1,7 @@
 package com.winlator.cmod.maliforge.gx;
 
 public final class GXGameProfile {
-    public enum Mode { ECO, BALANCED, PERFORMANCE, COMPATIBILITY, CUSTOM }
+    public enum Mode { ECO, BALANCED, PERFORMANCE, COMPATIBILITY, ADAPTIVE, CUSTOM }
     public enum BackendPreference { AUTO, KEEP_CURRENT }
 
     private static final String STORAGE_VERSION = "1";
@@ -40,6 +40,9 @@ public final class GXGameProfile {
                 return new GXGameProfile(mode, BackendPreference.AUTO, 0, 100, true, true, true);
             case COMPATIBILITY:
                 return new GXGameProfile(mode, BackendPreference.KEEP_CURRENT, 60, 100, true, true, true);
+            case ADAPTIVE:
+                // Recommendations use real session telemetry and apply on the next launch.
+                return new GXGameProfile(mode, BackendPreference.AUTO, 60, 100, true, true, false);
             case CUSTOM:
                 return new GXGameProfile(mode, BackendPreference.KEEP_CURRENT, 60, 100, true, true, true);
             case BALANCED:
@@ -57,6 +60,31 @@ public final class GXGameProfile {
     public boolean isShaderCacheEnabled() { return shaderCacheEnabled; }
     public boolean isThermalAware() { return thermalAware; }
     public boolean isSafeMode() { return safeMode; }
+
+    /**
+     * Maps a saved game preset to existing, supported Android performance-policy hints.
+     * FPS and render-scale values remain references until a verified guest-renderer hook exists.
+     */
+    public String getAndroidPerformanceProfile() {
+        if (!thermalAware) return "global";
+        switch (mode) {
+            case ECO:
+            case COMPATIBILITY:
+                return "cool";
+            case BALANCED:
+                return "balanced";
+            case PERFORMANCE:
+                // Android's sustained-performance hint is intended for longer workloads;
+                // it does not set or overclock CPU/GPU frequencies.
+                return "sustained";
+            case ADAPTIVE:
+                // XServerDisplayActivity resolves the saved per-game recommendation.
+                return "balanced";
+            case CUSTOM:
+            default:
+                return "global";
+        }
+    }
 
     public String toStorageValue() {
         return STORAGE_VERSION + "|" + mode.name() + "|" + backendPreference.name() + "|"

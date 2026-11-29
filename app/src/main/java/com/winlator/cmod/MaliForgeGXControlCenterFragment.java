@@ -313,10 +313,11 @@ public final class MaliForgeGXControlCenterFragment extends Fragment {
                     + "It records Vulkan lifecycle information; it is not an Android Mali driver, Vulkan ICD, "
                     + "renderer, or FPS optimizer.");
 
-            addSection(context, "Performance telemetry",
-                    "Live game FPS, frame time, GPU load, thermal behavior, and gamepad event telemetry are "
-                    + "not connected to a verified game-renderer provider. Values are therefore UNKNOWN / "
-                    + "NOT MEASURED rather than guessed.");
+            addSection(context, "Guest frame pacing (last recorded session)",
+                    buildFramePacingReport(context)
+                    + "\n\nThese samples are captured from WinlatorHUD's existing guest-frame callback. "
+                    + "They are measurements from the last saved session, not live readings. "
+                    + "GPU utilization and renderer-side thermal telemetry are still not guaranteed on every device.");
 
             addSection(context, "Driver and data safety",
                     "This Control Center is read-only. It does not replace or modify Wrapper, Wrapper-1.1, "
@@ -327,6 +328,39 @@ public final class MaliForgeGXControlCenterFragment extends Fragment {
                     "MaliForge GX could not read the current status. Existing graphics-driver settings were not changed.\n\n"
                     + error.getClass().getSimpleName() + ": " + safe(error.getMessage()));
         }
+    }
+
+    private String buildFramePacingReport(Context context) {
+        com.winlator.cmod.maliforge.gx.GXFramePacingSessionStore.Report report =
+                com.winlator.cmod.maliforge.gx.GXFramePacingSessionStore.loadLatest(context);
+        if (report == null) {
+            return "No guest-frame sample has been saved yet. Enable the Winlator FPS HUD while a game is running, then pause or leave the game so NXForge can save its measurements.";
+        }
+
+        java.text.DateFormat dateFormat = java.text.DateFormat.getDateTimeInstance(
+                java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT, java.util.Locale.getDefault());
+        String status;
+        double targetFrameMs = 1000.0 / Math.max(1, report.targetFps);
+        if (report.renderingStallCount > 0 || report.stutterRate >= 0.15
+                || report.averageFrameTimeMs > targetFrameMs * 1.5) {
+            status = "POOR";
+        } else if (report.spikeCount > 0 || report.p95FrameTimeMs >= targetFrameMs * 1.25
+                || report.frameTimeStdDevMs >= targetFrameMs * 0.20) {
+            status = "DEGRADED";
+        } else {
+            status = "STABLE";
+        }
+
+        return String.format(java.util.Locale.US,
+                "Status: %s%nSamples: %d%nAverage FPS: %.1f%nAverage frame time: %.2f ms%n"
+                        + "p50 / p95 / p99: %.2f / %.2f / %.2f ms%nFrame-time deviation: %.2f ms%n"
+                        + "Stutter rate: %.1f%% (%d samples)%nSpikes / stalls: %d / %d%n"
+                        + "Reference target: %d FPS (analysis only)%nCaptured: %s",
+                status, report.sampleCount, report.averageFps, report.averageFrameTimeMs,
+                report.p50FrameTimeMs, report.p95FrameTimeMs, report.p99FrameTimeMs,
+                report.frameTimeStdDevMs, report.stutterRate * 100.0, report.stutterCount,
+                report.spikeCount, report.renderingStallCount, report.targetFps,
+                dateFormat.format(new java.util.Date(report.measuredAtMillis)));
     }
 
     private String composeDiagnosticReport() {

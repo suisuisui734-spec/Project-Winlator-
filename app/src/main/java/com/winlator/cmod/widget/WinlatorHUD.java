@@ -17,6 +17,7 @@ import android.view.View;
 
 import com.winlator.cmod.ThemeManager;
 import com.winlator.cmod.ThemePreset;
+import com.winlator.cmod.maliforge.gx.GXFramePacingMonitor;
 
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -141,6 +142,8 @@ public class WinlatorHUD extends View {
     private final float[] frameTimes = new float[FT_CAP];
     private final float[] frameTimesSorted = new float[FT_CAP];
     private final float[] graphFrames = new float[FT_GRAPH];
+    // Fed by the existing guest-frame callback (not Android UI refresh callbacks).
+    private final GXFramePacingMonitor gxFramePacingMonitor = new GXFramePacingMonitor(600);
     private final Object ftLock = new Object();
     private int ftHead = 0, ftCount = 0;
     private long lastFrameNs = 0;
@@ -306,10 +309,23 @@ public class WinlatorHUD extends View {
                     frameTimes[ftHead] = ms;
                     ftHead = (ftHead + 1) % FT_CAP;
                     if (ftCount < FT_CAP) ftCount++;
+                    gxFramePacingMonitor.recordFrame(now);
+                } else {
+                    // Start a fresh sampling window after a pause; never count background time as a hitch.
+                    gxFramePacingMonitor.reset();
+                    gxFramePacingMonitor.recordFrame(now);
                 }
+            } else {
+                gxFramePacingMonitor.reset();
+                gxFramePacingMonitor.recordFrame(now);
             }
             lastFrameNs = now;
         }
+    }
+
+    /** Snapshot of timestamps delivered by the existing Winlator guest-frame callback. */
+    public GXFramePacingMonitor.Snapshot getGXFramePacingSnapshot(int targetFps) {
+        return gxFramePacingMonitor.snapshot(targetFps);
     }
 
     /** 1% and 0.1% lows (FPS at the 99th / 99.9th percentile frame time), as MSI Afterburner reports them. */

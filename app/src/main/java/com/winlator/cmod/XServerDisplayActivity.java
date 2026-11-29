@@ -886,6 +886,25 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
 
+    private String resolveThermalProfileForShortcut() {
+        String shortcutProfile = shortcut != null
+                ? shortcut.getExtra("thermalProfile", "global") : "global";
+        if (shortcut == null) return shortcutProfile;
+
+        com.winlator.cmod.maliforge.gx.GXGameProfile gameProfile =
+                com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.loadSavedProfile(this, shortcut);
+        if (gameProfile == null || gameProfile.getMode() == com.winlator.cmod.maliforge.gx.GXGameProfile.Mode.CUSTOM) {
+            return shortcutProfile;
+        }
+        if (gameProfile.getMode() == com.winlator.cmod.maliforge.gx.GXGameProfile.Mode.ADAPTIVE) {
+            com.winlator.cmod.maliforge.gx.GXGameProfile.Mode recommended =
+                    com.winlator.cmod.maliforge.gx.GXAdaptiveProfileStore.loadRecommendedMode(this, shortcut);
+            return com.winlator.cmod.maliforge.gx.GXGameProfile.forMode(recommended)
+                    .getAndroidPerformanceProfile();
+        }
+        return gameProfile.getAndroidPerformanceProfile();
+    }
+
     @Override
     public void onResume() {
         super.onResume();
@@ -899,7 +918,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         startTime = System.currentTimeMillis();
         handler.postDelayed(savePlaytimeRunnable, SAVE_INTERVAL_MS);
 
-        com.winlator.cmod.perf.PerformanceManager.onGameResume(this, com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent.getPid());
+        com.winlator.cmod.perf.PerformanceManager.onGameResume(
+                this,
+                com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent.getPid(),
+                resolveThermalProfileForShortcut()
+        );
         com.winlator.cmod.inputcontrols.DirectGamepHidRumbleEngine usbRumble = com.winlator.cmod.inputcontrols.DirectGamepHidRumbleEngine.getInstance(this);
         if (!usbRumbleClaimed) {
             usbRumble.acquire();
@@ -922,10 +945,35 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         savePlaytimeData();
         handler.removeCallbacks(savePlaytimeRunnable);
+        saveGXFramePacingSession();
 
         com.winlator.cmod.perf.PerformanceManager.onGamePause(this);
     }
 
+
+    private void saveGXFramePacingSession() {
+        if (shortcut == null) return;
+        int targetFps = 60; // Analysis reference only; this is not a frame limiter.
+        com.winlator.cmod.maliforge.gx.GXGameProfile gameProfile =
+                com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.loadSavedProfile(this, shortcut);
+        if (gameProfile != null && gameProfile.getTargetFps() > 0) {
+            targetFps = gameProfile.getTargetFps();
+        }
+
+        // WinlatorHUD's guest-frame callback is the only FPS/frame-time source used here.
+        com.winlator.cmod.maliforge.gx.GXFramePacingMonitor.Snapshot sample = frameRating != null
+                ? frameRating.getGXFramePacingSnapshot(targetFps) : null;
+        if (sample != null) {
+            com.winlator.cmod.maliforge.gx.GXFramePacingSessionStore.save(this, sample, targetFps);
+        }
+
+        // Adaptive mode observes this session and adjusts only the Android hint used next launch.
+        if (gameProfile != null
+                && gameProfile.getMode() == com.winlator.cmod.maliforge.gx.GXGameProfile.Mode.ADAPTIVE) {
+            com.winlator.cmod.maliforge.gx.GXAdaptiveProfileStore.observe(
+                    this, shortcut, gameProfile, sample, targetFps);
+        }
+    }
 
     private void savePlaytimeData() {
         long endTime = System.currentTimeMillis();

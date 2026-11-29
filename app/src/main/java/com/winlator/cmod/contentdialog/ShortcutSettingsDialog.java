@@ -101,6 +101,18 @@ public class ShortcutSettingsDialog extends ContentDialog {
         final EditText etExecArgs = findViewById(R.id.ETExecArgs);
         etExecArgs.setText(shortcut.getExtra("execArgs"));
 
+        final Spinner sThermalGameProfile = findViewById(R.id.SThermalGameProfile);
+        if (sThermalGameProfile != null) {
+            String savedThermalProfile = com.winlator.cmod.perf.PerformanceManager.normalizeProfile(
+                    shortcut.getExtra("thermalProfile", "global"));
+            String[] thermalProfiles = {"global", "cool", "balanced", "sustained"};
+            int selectedThermalPosition = 0;
+            for (int i = 0; i < thermalProfiles.length; i++) {
+                if (thermalProfiles[i].equals(savedThermalProfile)) selectedThermalPosition = i;
+            }
+            sThermalGameProfile.setSelection(selectedThermalPosition);
+        }
+
         ContainerDetailFragment containerDetailFragment = new ContainerDetailFragment(shortcut.container.id);
 //        containerDetailFragment.loadScreenSizeSpinner(getContentView(), shortcut.getExtra("screenSize", shortcut.container.getScreenSize()));
 
@@ -420,6 +432,11 @@ public class ShortcutSettingsDialog extends ContentDialog {
                 String execArgs = etExecArgs.getText().toString();
                 shortcut.putExtra("execArgs", !execArgs.isEmpty() ? execArgs : null);
                 shortcut.putExtra("screenSize", screenSize);
+                if (sThermalGameProfile != null) {
+                    String[] thermalProfiles = {"global", "cool", "balanced", "sustained"};
+                    int thermalPosition = Math.max(0, Math.min(sThermalGameProfile.getSelectedItemPosition(), thermalProfiles.length - 1));
+                    shortcut.putExtra("thermalProfile", thermalProfiles[thermalPosition]);
+                }
                 shortcut.putExtra("displayDriver", null);
                 shortcut.putExtra("displayxConfig", null);
                 shortcut.putExtra("graphicsDriver", graphicsDriver);

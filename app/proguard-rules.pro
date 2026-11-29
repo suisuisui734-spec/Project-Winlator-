@@ -17,3 +17,15 @@
 #}
 
 #-dontobfuscate
+
+# Keep app runtime classes whose names may be discovered by Wine/Box64 or JNI.
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keep,allowoptimization class com.winlator.cmod.** { *; }
+-keepclassmembers class * { native <methods>; }
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keepclassmembers,allowobfuscation class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+-dontwarn com.kohlschutter.junixsocket.**

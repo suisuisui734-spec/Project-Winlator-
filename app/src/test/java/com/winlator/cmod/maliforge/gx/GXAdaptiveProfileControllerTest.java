@@ -26,6 +26,21 @@ public class GXAdaptiveProfileControllerTest {
         assertEquals(GXGameProfile.Mode.BALANCED, third.recommendedMode);
     }
 
+    @Test public void restoresHysteresisStateAcrossControllerInstances() {
+        GXAdaptiveProfileController.Input poor = input(GXGameProfile.Mode.PERFORMANCE,
+                GXFramePacingAnalyzer.Status.DEGRADED, GXPerformanceAdvisor.ThermalState.NORMAL,
+                0.4, false, false, false);
+        GXAdaptiveProfileController first = new GXAdaptiveProfileController(3, 1000);
+        assertEquals(GXAdaptiveProfileController.DecisionState.HOLD_FOR_HYSTERESIS,
+                first.evaluate(poor, 100).state);
+
+        GXAdaptiveProfileController resumed = new GXAdaptiveProfileController(3, 1000);
+        resumed.restoreState(first.snapshotState());
+        assertEquals(GXAdaptiveProfileController.DecisionState.HOLD_FOR_HYSTERESIS,
+                resumed.evaluate(poor, 200).state);
+        assertEquals(GXGameProfile.Mode.BALANCED, resumed.evaluate(poor, 300).recommendedMode);
+    }
+
     @Test public void appliesCooldownAfterSuggestion() {
         GXAdaptiveProfileController controller = new GXAdaptiveProfileController(1, 5000);
         GXAdaptiveProfileController.Input thermal = input(GXGameProfile.Mode.PERFORMANCE,
