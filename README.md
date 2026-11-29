@@ -54,7 +54,7 @@ The shortcut menu exposes a per-game settings editor for the selected game. It s
 
 ### Lean Direct Runtime
 
-The setting is available at **Settings → Performance → Lean Direct Runtime** and is enabled by default on a clean installation. An explicit saved user choice is preserved.
+The setting is available at **Settings → Performance → Lean Direct Runtime** and is enabled by default on a clean installation. The saved choice is respected under Global/Balanced policies; choosing a per-game Cool or Sustained profile is an explicit profile override.
 
 It skips optional thread-priority scans, big-core affinity scans, sustained-performance requests, and OEM boost hooks managed by the app. Android Game Mode signaling remains independently configurable. Wine, Box64/FEX, the selected graphics path, audio, input, containers, and Android thermal protection remain available.
 
