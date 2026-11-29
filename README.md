@@ -39,6 +39,8 @@ The native-style goal is to remove duplicate wrappers, repeated setup work, and 
 - **Add PC Game** imports a `.exe` from shared internal storage and creates the first default Runtime Profile automatically when an installed Windows runtime is available.
 - **Add PC Game** imports a selected Windows `.exe` directly from shared internal storage, creates a default compatibility profile on first use when needed, and adds the game to the library without requiring manual profile setup.
 - Game-Only launch skips the extra Wine Explorer desktop shell for ordinary game shortcuts.
+- Every Windows game launch now resolves the shortcut through its profile drive map and runs a bounded PE preflight in release builds: CPU architecture, graphics DLL imports, and the selected Wine runtime's WoW64/ARM64EC capability are recorded per game.
+- The shortcut menu exposes **Automatic Execution Profile** with the detected runtime route, CPU translator, graphics API hints, and compatibility status.
 - Runtime Profiles are a secondary configuration surface.
 - Graphics-wrapper installation is cached and the effective route is capability-checked before DLL setup.
 - RAM Booster/LMK synthetic memory pressure has been removed.
@@ -88,7 +90,7 @@ Diagnostics are hidden from the normal navigation by default. They must not run 
 
 - **Game Library:** import flows, artwork, search, sorting, play history, and stable shortcut lifecycle.
 - **Execution providers:** define a small provider contract separating genuine ARM64/native builds from Windows compatibility launches.
-- **Automatic routing:** inspect executable architecture and supported graphics API requirements, then choose only the minimum compatible route.
+- **Execution routing:** PE architecture and API import preflight is integrated; complete capability-driven backend selection and per-title validation remain in progress.
 - **Per-game profiles:** keep CPU, graphics, audio, controller, and display configuration attached to each game.
 - **Session management:** launch state, reliable child-process tracking, return-to-library behavior, and crash recovery.
 - **Device validation:** repeatable sustained-session benchmarks for FPS, 1% lows, frame times, CPU/GPU use, temperature, battery, and crashes.
