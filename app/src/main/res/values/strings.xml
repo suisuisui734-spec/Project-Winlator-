@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
     <!ENTITY TERMUX_PACKAGE_NAME "com.winlator">
-    <!ENTITY TERMUX_X11_APP_NAME "Winlator:X11">
+    <!ENTITY TERMUX_X11_APP_NAME "NXFORGE Runtime">
     ]>
 <resources>
     <string name="run">Run</string>
