@@ -165,6 +165,61 @@
                 android:textOff="" />
         </LinearLayout>
 
+        <!-- Optional legacy graphics APIs. Off by default to avoid installing unused shims. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="@drawable/bordered_panel_dark"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="4dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textSize="13sp"
+                android:text="Legacy Direct3D 8 (D8VK)" />
+
+            <ToggleButton
+                android:id="@+id/SWD8VK"
+                android:layout_width="56dp"
+                android:layout_height="30dp"
+                android:background="@drawable/toggle_button_selector"
+                android:textOn=""
+                android:textOff="" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:background="@drawable/bordered_panel_dark"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="10dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textSize="13sp"
+                android:text="Legacy Glide API (NGlide)" />
+
+            <ToggleButton
+                android:id="@+id/SWNGlide"
+                android:layout_width="56dp"
+                android:layout_height="30dp"
+                android:background="@drawable/toggle_button_selector"
+                android:textOn=""
+                android:textOff="" />
+        </LinearLayout>
+
         <!-- DDraw Wrapper -->
         <TextView
             android:layout_width="match_parent"
