@@ -62,6 +62,9 @@ This is the target architecture. The current branch implements the launcher-faci
 ### Primary surface — Game Library
 
 - **Add PC Game** opens the Android document picker for a Windows `.exe`.
+- The original executable and neighboring game files remain in the selected shared-storage folder; the launcher stores a DOS-path shortcut rather than copying only the executable.
+- If no Runtime Profile exists, the launcher creates a default one from an installed Wine/Proton runtime. If no runtime is installed, the runtime setup dialog is opened.
+- The current path bridge supports shared internal storage mapped to the profile's `F:` drive. Removable SD/USB volumes and arbitrary cloud document providers are not automatically mapped yet.
 - The launcher resolves the original executable path rather than copying only the executable, so files beside the game remain in the same installation directory.
 - If no Runtime Profile exists, the launcher selects an installed Wine/Proton runtime and creates a default compatibility profile automatically. If no Windows runtime is installed, the runtime setup dialog is shown.
 - The current path bridge maps games inside shared internal storage to the existing profile drive mapping. Removable-volume and arbitrary cloud-provider mapping are not yet implemented.
