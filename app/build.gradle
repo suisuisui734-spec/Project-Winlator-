@@ -1,7 +1,3 @@
-import java.net.URL
-import java.nio.file.Files
-import java.nio.file.Paths
-import java.security.MessageDigest
 
 buildscript {
     repositories {
@@ -21,65 +17,7 @@ plugins {
     id 'com.android.application'
 }
 
-tasks.register("downloadAssets") {
-    def assetDir = new File(project.rootDir, ["app","src","main","assets"].join(File.separator))
-    def files = [
-        [name: "imagefs.tzst", url: "https://github.com/GunaCharanTeja/Winlator-Extras/releases/download/Sd/imagefs.tzst"]
-    ]
-
-    doLast {
-        if (!assetDir.exists()) assetDir.mkdirs()
-        files.each { fileInfo ->
-            File dest = new File(assetDir, fileInfo.name)
-            if (!dest.exists()) {
-                int maxRetries = 3
-                int attempt = 0
-                boolean success = false
-                while (attempt < maxRetries && !success) {
-                    attempt++
-                    try {
-                        println("Downloading ${fileInfo.name} (Attempt ${attempt}/${maxRetries})...")
-                        URL url = new URL(fileInfo.url)
-                        HttpURLConnection conn = (HttpURLConnection) url.openConnection()
-                        conn.setRequestProperty("User-Agent", "Mozilla/5.0")
-                        conn.setConnectTimeout(20000)
-                        conn.setReadTimeout(60000)
-                        
-                        if (conn.getResponseCode() == 200) {
-                            long expectedSize = conn.getContentLengthLong()
-                            dest.withOutputStream { fos ->
-                                conn.inputStream.withStream { is ->
-                                    byte[] buffer = new byte[131072]
-                                    int read
-                                    long total = 0
-                                    while ((read = is.read(buffer)) != -1) {
-                                        fos.write(buffer, 0, read)
-                                        total += read
-                                    }
-                                    if (expectedSize > 0 && total != expectedSize) {
-                                        throw new IOException("Download corrupted for ${fileInfo.name}")
-                                    }
-                                }
-                            }
-                            success = true
-                            println("Finished downloading ${fileInfo.name}")
-                        } else {
-                            throw new IOException("Server returned status ${conn.getResponseCode()}")
-                        }
-                    } catch (Exception e) {
-                        println("Error: ${e.message}")
-                        if (dest.exists()) dest.delete()
-                        if (attempt >= maxRetries) throw new GradleException("Failed to download ${fileInfo.name}", e)
-                        sleep(3000)
-                    }
-                }
-            }
-        }
-    }
-}
-
 tasks.register("prepareKotlinBuildScriptModel"){}
-preBuild.dependsOn(downloadAssets)
 
 android {
     namespace 'com.winlator.cmod'
@@ -149,7 +87,9 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             def releaseKeyFile = project.rootProject.file('keystore/release.jks')
             if (releaseKeyFile.exists()) {
                 signingConfig signingConfigs.release

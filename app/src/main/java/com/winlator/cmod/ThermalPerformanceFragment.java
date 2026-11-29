@@ -151,9 +151,9 @@ public final class ThermalPerformanceFragment extends Fragment {
 
     private void registerThermalListener() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || getContext() == null) return;
+        unregisterThermalListener();
         powerManager = (PowerManager)requireContext().getSystemService(Context.POWER_SERVICE);
         if (powerManager == null) return;
-        unregisterThermalListener();
         thermalListener = status -> mainHandler.post(() -> updateThermalStatus(status));
         try {
             powerManager.addThermalStatusListener(command -> mainHandler.post(command), thermalListener);

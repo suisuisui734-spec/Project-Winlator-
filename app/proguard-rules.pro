@@ -17,3 +17,16 @@
 #}
 
 #-dontobfuscate
+
+# Preserve app entry points, JNI names and runtime classes discovered dynamically.
+# allowoptimization lets R8 optimize code while keeping class/member names stable.
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keep,allowoptimization class com.winlator.cmod.** { *; }
+-keepclassmembers class * { native <methods>; }
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keepclassmembers,allowobfuscation class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+-dontwarn com.kohlschutter.junixsocket.**
