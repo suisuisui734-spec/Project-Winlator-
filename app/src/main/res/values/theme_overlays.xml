@@ -617,4 +617,24 @@
         <item name="semanticSurfaceContainer">#FFF8F9FA</item>
     </style>
 
+
+    <!-- NXForge Fusion: Inferno / Obsidian identity -->
+    <style name="ThemePreset_NXForgeInferno">
+        <item name="android:windowBackground">#FF10090D</item>
+        <item name="android:colorBackground">#FF10090D</item>
+        <item name="colorPrimary">#FF29171D</item>
+        <item name="colorPrimaryDark">#FF090609</item>
+        <item name="colorAccent">#FFFF5A2C</item>
+        <item name="gamingSurfaceColor">#FF1B1115</item>
+        <item name="gamingToolbarColor">#FF160D10</item>
+        <item name="gamingPopupColor">#FF241419</item>
+        <item name="semanticSurface">#FF1B1115</item>
+        <item name="semanticOnSurface">#FFFFF1E8</item>
+        <item name="semanticSurfaceVariant">#FF29171D</item>
+        <item name="semanticOnSurfaceVariant">#FFC9B2A8</item>
+        <item name="semanticDivider">#FF493039</item>
+        <item name="semanticAccentDim">#FF702B20</item>
+        <item name="semanticSurfaceContainer">#FF211318</item>
+    </style>
+
 </resources>

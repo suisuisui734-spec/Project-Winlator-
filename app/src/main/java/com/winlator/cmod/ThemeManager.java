@@ -30,10 +30,10 @@ public final class ThemeManager {
     public static final String PREF_CUSTOM_BG = "custom_background_color";
 
     // =========================================================================
-    // CURATED THEME PRESETS (Midnight Ocean is default at index 0)
+    // CURATED THEME PRESETS (NXForge Inferno is the default at index 0)
     // =========================================================================
     public static final List<ThemePreset> DARK_PRESETS = Arrays.asList(
-        new ThemePreset("Midnight Ocean",       0xFF021024, 0xFF052659, 0xFF1D4274, 0xFF5483B3),
+        new ThemePreset("NXForge Inferno",      0xFF10090D, 0xFF1B1115, 0xFF29171D, 0xFFFF5A2C),
         new ThemePreset("Obsidian OLED",        0xFF000000, 0xFF101010, 0xFF1A1A1A, 0xFF3D5AFE),
         new ThemePreset("Cyberpunk Neon",       0xFF0D0221, 0xFF190933, 0xFF261447, 0xFFFF0055),
         new ThemePreset("Crimson Dusk",         0xFF181A2F, 0xFF242E49, 0xFF37415C, 0xFFB4182D),
@@ -46,7 +46,7 @@ public final class ThemeManager {
 
     @StyleRes
     private static final int[] DARK_STYLES = {
-        R.style.ThemePreset_OceanIce,
+        R.style.ThemePreset_NXForgeInferno,
         R.style.ThemePreset_ObsidianOLED,
         R.style.ThemePreset_Cyberpunk,
         R.style.ThemePreset_CrimsonDusk,
