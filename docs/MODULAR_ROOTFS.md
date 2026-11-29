@@ -14,13 +14,13 @@ The Gradle task `prepareModularRootFs` downloads the existing upstream RootFS ar
 | `libraries.tzst` | `/lib`, `/lib64`, `/usr/lib`, `/usr/lib64`, and `/usr/local/lib` |
 | `shared-data.tzst` | `/usr/share` and `/usr/local/share` |
 
-The generated files and `manifest.json` are placed in `app/build/generated/rootfs-assets/rootfs/` and added to the Android main asset source set. The downloaded source archive remains outside the asset source set, so a clean build packages the three generated layers rather than the monolithic source archive.
+The generated files and `manifest.json` are placed in `app/build/generated/rootfs-assets/rootfs/` and added to the Android main asset source set. The `.tzst` assets are configured as APK `noCompress` files to avoid pointless ZIP recompression. The downloaded source archive remains outside the asset source set, so a clean build packages the three generated layers rather than the monolithic source archive.
 
 The splitter streams entries and file contents; it does not expand the entire RootFS into a second uncompressed staging tree.
 
 ## Install pipeline
 
-`ImageFsInstaller` checks for the manifest and all three layer assets. When they are present, it clears the non-persistent parts of the existing private RootFS directory and extracts the layers in this order:
+`ImageFsInstaller` checks the manifest format, layer names/order, file sizes, and SHA-256 hashes for all three layer assets before clearing the existing RootFS. When validation succeeds, it extracts the layers in this order:
 
 1. `rootfs/system.tzst`
 2. `rootfs/libraries.tzst`
