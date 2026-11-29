@@ -164,15 +164,14 @@ public abstract class TarCompressorUtils {
             while ((entry = (TarArchiveEntry)tar.getNextEntry()) != null) {
                 if (!tar.canReadEntryData(entry)) continue;
 
-                String archivePath = entry.getName().replace('\\\\', '/');
-                if (archivePath.startsWith("/") || archivePath.split("/").length == 0) return false;
+                String archivePath = entry.getName().replace('\\', '/');
+                if (archivePath.isEmpty() || archivePath.startsWith("/")) return false;
                 for (String pathPart : archivePath.split("/")) {
                     if (pathPart.equals("..")) return false;
                 }
-                File file = new File(destinationRoot, archivePath).getCanonicalFile();
-                String targetPath = file.getPath();
-                if (!targetPath.equals(destinationRootPath) &&
-                        !targetPath.startsWith(destinationRootPath + File.separator)) return false;
+                // Use lexical validation: canonical resolution follows guest symlinks,
+                // including absolute links that are valid inside a RootFS but not on Android.
+                File file = new File(destinationRoot, archivePath);
 
                 if (onExtractFileListener != null) {
                     file = onExtractFileListener.onExtractFile(file, entry.getSize());
