@@ -44,7 +44,10 @@ print("JSON assets: valid")
 PY
 
 if [[ -f .gitmodules ]]; then
-  submodules="$(git submodule status --recursive || true)"
+  # The app build only requires this direct native dependency. Upstream source-reference
+  # submodules are intentionally checked out non-recursively to avoid pulling in
+  # their independent nested build systems.
+  submodules="$(git submodule status -- app/src/main/cpp/adrenotools || true)"
   if grep -qE '^-' <<<"$submodules"; then
     fail "A required Git submodule was not initialized"
   fi
