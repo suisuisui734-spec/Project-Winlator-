@@ -128,6 +128,9 @@ tasks.register("prepareModularRootFs") {
                             throw new GradleException("Unsupported TAR entry in upstream RootFS: " + entry.getName())
                         }
                         String entryPath = entry.getName().replace('\\', '/').replaceFirst('^\\./', '').replaceFirst('^/+', '')
+                        if (entryPath.split('/').any { it == ".." }) {
+                            throw new GradleException("Unsafe path in upstream RootFS TAR: " + entry.getName())
+                        }
                         String layer = "system"
                         if (entryPath == "lib" || entryPath.startsWith("lib/") ||
                             entryPath == "lib64" || entryPath.startsWith("lib64/") ||
