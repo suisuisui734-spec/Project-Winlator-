@@ -497,7 +497,7 @@
 
     <string name="toggle_orientation">Toggle Orientation</string>
     <string name="help_file_provider"><![CDATA[
-        <i><b>File Provider</b></i> allows access to Winlator\'s internal data through android file manager.<br/><br/>
+        <i><b>File Provider</b></i> allows access to NXFORGE runtime data through the Android file manager.<br/><br/>
     ]]></string>
     <string name="reconfigure">Reconfigure</string>
     <string name="do_you_want_to_reconfigure_wine">Rebuild this game profile compatibility configuration on the next launch?</string>
