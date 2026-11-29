@@ -82,11 +82,25 @@ public abstract class ImageFsInstaller {
     }
 
     private static boolean hasModularRootFsAssets(Context context) {
-        if (!hasAsset(context, "rootfs/manifest.json")) return false;
-        for (String assetName : ROOT_FS_MODULE_ASSETS) {
-            if (!hasAsset(context, assetName)) return false;
+        try {
+            String manifestText = FileUtils.readAssetsFile(context, "rootfs/manifest.json");
+            if (manifestText == null || manifestText.isEmpty()) return false;
+            JSONObject manifest = new JSONObject(manifestText);
+            if (manifest.optInt("formatVersion", -1) != 1 ||
+                    !"modular-rootfs".equals(manifest.optString("layout"))) return false;
+
+            JSONArray modules = manifest.optJSONArray("modules");
+            if (modules == null || modules.length() != ROOT_FS_MODULE_ASSETS.length) return false;
+            for (int i = 0; i < ROOT_FS_MODULE_ASSETS.length; i++) {
+                JSONObject module = modules.optJSONObject(i);
+                if (module == null ||
+                        !ROOT_FS_MODULE_ASSETS[i].equals(module.optString("asset")) ||
+                        !hasAsset(context, ROOT_FS_MODULE_ASSETS[i])) return false;
+            }
+            return true;
+        } catch (Exception ignored) {
+            return false;
         }
-        return true;
     }
 
     private static boolean hasLegacyRootFsAsset(Context context) {
