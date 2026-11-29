@@ -739,6 +739,22 @@
                         android:layout_height="42dp"
                         android:id="@+id/SStartupSelection"
                         android:entries="@array/startup_selection_entries" />
+
+                    <CheckBox
+                        android:id="@+id/CBGameOnlyMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Game-Only Launch (skip Windows Explorer)"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="32dp"
+                        android:text="Starts the game command without the Wine desktop shell. Turn this off for launchers or applications that require Explorer."
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="11sp" />
                 </LinearLayout>
 
                 <TextView
