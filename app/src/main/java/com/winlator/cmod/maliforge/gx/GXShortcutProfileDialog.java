@@ -69,6 +69,7 @@ public final class GXShortcutProfileDialog {
                 .setItems(options, (dialog, which) -> {
                     if (which == 5) {
                         boolean removed = store.delete(containerId, gameId);
+                        if (removed) GXAdaptiveProfileStore.clear(context, shortcut);
                         Toast.makeText(context,
                                 removed ? "Saved game profile cleared." : "Unable to clear the saved game profile.",
                                 Toast.LENGTH_SHORT).show();
@@ -86,9 +87,7 @@ public final class GXShortcutProfileDialog {
                     }
 
                     boolean saved = store.save(containerId, gameId, GXGameProfile.forMode(mode));
-                    if (mode != GXGameProfile.Mode.ADAPTIVE) {
-                        GXAdaptiveProfileStore.clear(context, shortcut);
-                    }
+                    if (saved) GXAdaptiveProfileStore.clear(context, shortcut);
                     Toast.makeText(context,
                             saved ? mode.name() + " profile saved for " + shortcut.name
                                     : "Unable to save the game profile.",

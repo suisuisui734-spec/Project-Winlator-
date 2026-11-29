@@ -36,6 +36,17 @@ public class GXGameProfileTest {
     }
 
     @Test
+    public void adaptivePresetPersistsAndUsesBalancedFallback() {
+        GXGameProfile profile = GXGameProfile.forMode(GXGameProfile.Mode.ADAPTIVE);
+        assertEquals(GXGameProfile.Mode.ADAPTIVE, profile.getMode());
+        assertEquals("balanced", profile.getAndroidPerformanceProfile());
+        assertFalse(profile.isSafeMode());
+        GXGameProfile restored = GXGameProfile.fromStorageValue(profile.toStorageValue());
+        assertNotNull(restored);
+        assertEquals(GXGameProfile.Mode.ADAPTIVE, restored.getMode());
+    }
+
+    @Test
     public void storageRoundTripPreservesValues() {
         GXGameProfile expected = new GXGameProfile(
                 GXGameProfile.Mode.CUSTOM, GXGameProfile.BackendPreference.KEEP_CURRENT,
