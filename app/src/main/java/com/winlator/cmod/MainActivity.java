@@ -46,7 +46,7 @@ import com.winlator.cmod.core.ImageUtils;
 import com.winlator.cmod.core.PreloaderDialog;
 import com.winlator.cmod.container.ContainerManager;
 import com.winlator.cmod.core.WineThemeManager;
-import com.winlator.cmod.xenvironment.ImageFsInstaller;
+import com.winlator.cmod.xenvironment.RootFsInstaller;
 
 import java.io.File;
 import java.util.List;
@@ -140,7 +140,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             navigationView.setCheckedItem(menuItemId);
 
             if (checkStoragePermissions()) {
-                if (!ImageFsInstaller.installIfNeeded(this)) {
+                if (!RootFsInstaller.installIfNeeded(this)) {
                     com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
                 }
             } else {
@@ -175,7 +175,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                         }
                     })
                     .setNegativeButton("Later", (dialog, which) -> {
-                        if (!ImageFsInstaller.installIfNeeded(this)) {
+                        if (!RootFsInstaller.installIfNeeded(this)) {
                             com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
                         }
                     })
@@ -188,12 +188,12 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == PERMISSION_WRITE_EXTERNAL_STORAGE_REQUEST_CODE) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                if (!ImageFsInstaller.installIfNeeded(this)) {
+                if (!RootFsInstaller.installIfNeeded(this)) {
                     com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
                 }
             } else {
                 AppUtils.showToast(this, "Storage permission is recommended for container drives.");
-                if (!ImageFsInstaller.installIfNeeded(this)) {
+                if (!RootFsInstaller.installIfNeeded(this)) {
                     com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
                 }
             }
@@ -204,7 +204,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     protected void onResume() {
         super.onResume();
         if (checkStoragePermissions()) {
-            if (!ImageFsInstaller.installIfNeeded(this)) {
+            if (!RootFsInstaller.installIfNeeded(this)) {
                 com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
             }
         }

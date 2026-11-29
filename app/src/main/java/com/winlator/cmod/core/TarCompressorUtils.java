@@ -159,9 +159,19 @@ public abstract class TarCompressorUtils {
         try (InputStream inStream = getCompressorInputStream(type, source);
              ArchiveInputStream tar = new TarArchiveInputStream(inStream)) {
             TarArchiveEntry entry;
+            File destinationRoot = destination.getCanonicalFile();
+            String destinationRootPath = destinationRoot.getPath();
             while ((entry = (TarArchiveEntry)tar.getNextEntry()) != null) {
                 if (!tar.canReadEntryData(entry)) continue;
-                File file = new File(destination, entry.getName());
+
+                String archivePath = entry.getName().replace('\\', '/');
+                if (archivePath.isEmpty() || archivePath.startsWith("/")) return false;
+                for (String pathPart : archivePath.split("/")) {
+                    if (pathPart.equals("..")) return false;
+                }
+                // Use lexical validation: canonical resolution follows guest symlinks,
+                // including absolute links that are valid inside a RootFS but not on Android.
+                File file = new File(destinationRoot, archivePath);
 
                 if (onExtractFileListener != null) {
                     file = onExtractFileListener.onExtractFile(file, entry.getSize());
