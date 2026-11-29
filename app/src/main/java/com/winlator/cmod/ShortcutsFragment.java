@@ -57,6 +57,7 @@ import com.winlator.cmod.core.AppUtils;
 import com.winlator.cmod.core.CommunityConfigManager;
 import com.winlator.cmod.core.CommunityConfigUtils;
 import com.winlator.cmod.core.FileUtils;
+import com.winlator.cmod.core.StringUtils;
 import com.winlator.cmod.core.ImageUtils;
 
 import java.io.File;
@@ -508,13 +509,13 @@ public class ShortcutsFragment extends Fragment {
         String prefixPath = new File(profile.getRootDir(), ".wine").getAbsolutePath();
         String desktopContent = "[Desktop Entry]\n"
                 + "Name=" + baseName + "\n"
-                + "Exec=env WINEPREFIX=\"" + prefixPath + "\" wine \"" + dosPath + "\"\n"
+                + "Exec=env WINEPREFIX=\"" + prefixPath + "\" wine " + StringUtils.escapeFileDOSPath(dosPath) + "\n"
                 + "Type=Application\n"
                 + "StartupNotify=True\n"
                 + "\n[Extra Data]\n"
                 + "gameOnlyMode=1\n";
-        FileUtils.writeString(shortcutFile, desktopContent);
-        if (!shortcutFile.isFile()) {
+        boolean saved = FileUtils.writeString(shortcutFile, desktopContent);
+        if (!saved || !shortcutFile.isFile()) {
             Toast.makeText(context, "Could not save the game to your library.", Toast.LENGTH_LONG).show();
             return;
         }
