@@ -81,6 +81,31 @@ public abstract class ImageFsInstaller {
         }
     }
 
+    private static boolean verifyAsset(Context context, String assetName, String expectedSha256, long expectedSize) {
+        if (expectedSha256 == null || expectedSha256.length() != 64 || expectedSize < 0) return false;
+        try (java.io.InputStream input = context.getAssets().open(assetName)) {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buffer = new byte[131072];
+            long total = 0L;
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                digest.update(buffer, 0, count);
+                total += count;
+            }
+            if (total != expectedSize) return false;
+            String actual = bytesToHex(digest.digest());
+            return expectedSha256.equalsIgnoreCase(actual);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static String bytesToHex(byte[] bytes) {
+        StringBuilder result = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) result.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+        return result.toString();
+    }
+
     private static boolean hasModularRootFsAssets(Context context) {
         try {
             String manifestText = FileUtils.readAssetsFile(context, "rootfs/manifest.json");
@@ -89,13 +114,18 @@ public abstract class ImageFsInstaller {
             if (manifest.optInt("formatVersion", -1) != 1 ||
                     !"modular-rootfs".equals(manifest.optString("layout"))) return false;
 
+            JSONArray extractionOrder = manifest.optJSONArray("extractionOrder");
+            if (extractionOrder == null || extractionOrder.length() != ROOT_FS_MODULE_ASSETS.length) return false;
             JSONArray modules = manifest.optJSONArray("modules");
             if (modules == null || modules.length() != ROOT_FS_MODULE_ASSETS.length) return false;
             for (int i = 0; i < ROOT_FS_MODULE_ASSETS.length; i++) {
                 JSONObject module = modules.optJSONObject(i);
                 if (module == null ||
                         !ROOT_FS_MODULE_ASSETS[i].equals(module.optString("asset")) ||
-                        !hasAsset(context, ROOT_FS_MODULE_ASSETS[i])) return false;
+                        !ROOT_FS_MODULE_ASSETS[i].equals("rootfs/" + extractionOrder.optString(i) + ".tzst") ||
+                        !hasAsset(context, ROOT_FS_MODULE_ASSETS[i]) ||
+                        !verifyAsset(context, ROOT_FS_MODULE_ASSETS[i],
+                                module.optString("sha256"), module.optLong("size", -1L))) return false;
             }
             return true;
         } catch (Exception ignored) {
@@ -161,17 +191,23 @@ public abstract class ImageFsInstaller {
         dialog.show(R.string.installing_system_files);
         Executors.newSingleThreadExecutor().execute(() -> {
             try {
-                clearRootDir(rootDir);
+                boolean modularPackageValid = hasModularRootFsAssets(activity);
+                boolean legacyPackageAvailable = hasLegacyRootFsAsset(activity);
                 boolean success = false;
-                if (hasModularRootFsAssets(activity)) {
-                    success = extractModularRootFs(activity, rootDir, dialog);
-                    // A partial modular extraction must never be mixed with a legacy archive.
-                    if (!success && hasLegacyRootFsAsset(activity)) {
-                        clearRootDir(rootDir);
+
+                // Avoid deleting an existing RootFS when the APK contains no usable package.
+                if (modularPackageValid || legacyPackageAvailable) {
+                    clearRootDir(rootDir);
+                    if (modularPackageValid) {
+                        success = extractModularRootFs(activity, rootDir, dialog);
+                        // Never mix partial modular extraction with a legacy archive.
+                        if (!success && legacyPackageAvailable) {
+                            clearRootDir(rootDir);
+                            success = extractLegacyRootFs(activity, rootDir, dialog);
+                        }
+                    } else {
                         success = extractLegacyRootFs(activity, rootDir, dialog);
                     }
-                } else if (hasLegacyRootFsAsset(activity)) {
-                    success = extractLegacyRootFs(activity, rootDir, dialog);
                 }
 
                 if (success) {
