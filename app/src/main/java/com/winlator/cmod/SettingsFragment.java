@@ -44,7 +44,7 @@ import com.winlator.cmod.fexcore.FEXCoreEditPresetDialog;
 import com.winlator.cmod.fexcore.FEXCorePreset;
 import com.winlator.cmod.fexcore.FEXCorePresetManager;
 import com.winlator.cmod.midi.MidiManager;
-import com.winlator.cmod.xenvironment.ImageFsInstaller;
+import com.winlator.cmod.xenvironment.RootFsInstaller;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -453,7 +453,7 @@ public class SettingsFragment extends Fragment {
         }
 
         view.findViewById(R.id.BTReInstallImagefs).setOnClickListener(v -> {
-            ContentDialog.confirm(context, R.string.do_you_want_to_reinstall_imagefs, () -> ImageFsInstaller.installFromAssets((MainActivity) getActivity()));
+            ContentDialog.confirm(context, R.string.do_you_want_to_reinstall_imagefs, () -> RootFsInstaller.installFromAssets((MainActivity) getActivity()));
         });
 
         view.findViewById(R.id.BTConfirm).setOnClickListener((v) -> {
