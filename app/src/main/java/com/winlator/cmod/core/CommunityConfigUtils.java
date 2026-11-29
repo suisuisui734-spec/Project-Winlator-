@@ -116,15 +116,7 @@ public class CommunityConfigUtils {
             containerJson.put("fullscreenStretched", c.isFullscreenStretched());
             containerJson.put("startupSelection", c.getStartupSelection());
 
-            // 1.2 additions: RAM Booster, Input & Locale
-            containerJson.put("ramBoosterEnabled", c.isRamBoosterEnabled());
-            if (c.isRamBoosterEnabled()) {
-                containerJson.put("ramBoosterProfile", c.getRamBoosterProfile());
-                containerJson.put("ramBoosterCrisisThreshold", c.getRamBoosterCrisisThreshold());
-                containerJson.put("ramBoosterPreCrisisThreshold", c.getRamBoosterPreCrisisThreshold());
-                containerJson.put("ramBoosterCrisisIntensity", c.getRamBoosterCrisisIntensity());
-                containerJson.put("ramBoosterPreCrisisIntensity", c.getRamBoosterPreCrisisIntensity());
-            }
+            // Input and locale preferences
             containerJson.put("exclusiveXInput", c.isExclusiveXInput());
             if (c.getEmulationMode() != null) {
                 containerJson.put("emulationMode", c.getEmulationMode().name());
