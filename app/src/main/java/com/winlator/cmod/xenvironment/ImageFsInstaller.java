@@ -140,7 +140,10 @@ public abstract class ImageFsInstaller {
             return false;
         }
         if (rootDir.exists() && backup.exists()) FileUtils.delete(backup);
-        FileUtils.delete(staging);
+        if (staging.exists() && !FileUtils.delete(staging)) {
+            Log.e(TAG, "Unable to clean RootFS staging directory");
+            return false;
+        }
         if (!staging.mkdirs() && !staging.isDirectory()) {
             Log.e(TAG, "Unable to create RootFS staging directory");
             return false;
@@ -173,7 +176,9 @@ public abstract class ImageFsInstaller {
 
             File backupHome = new File(backup, "home");
             if (oldRootMoved && backupHome.exists()) {
-                FileUtils.delete(stagedHome);
+                if (stagedHome.exists() && !FileUtils.delete(stagedHome)) {
+                    throw new IOException("Unable to replace staged home directory");
+                }
                 if (!backupHome.renameTo(stagedHome)) throw new IOException("Unable to preserve existing home directory");
                 homeMoved = true;
             }
