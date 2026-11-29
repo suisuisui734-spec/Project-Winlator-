@@ -2530,11 +2530,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         File gladioLib = new File(libDir, "libGL.so.1.7.0");
         // A downloaded Gladio override supersedes the bundled asset. Its size/mtime is part of the cache identity.
         File internalGladio = new File(getFilesDir(), "graphics_driver/gladio-" + DefaultVersion.GLADIO + ".tzst");
-        if (internalGladio.isFile() || firstTimeBoot || !gladioLib.isFile()) {
-            extractGraphicsArchiveIfChanged(
-                    "gladio", "graphics_driver/gladio-" + DefaultVersion.GLADIO + ".tzst",
-                    internalGladio, rootDir, DefaultVersion.GLADIO, gladioLib, null);
-        }
+
+        // Always check the small install marker so an app update can replace a bundled Gladio revision;
+        // unchanged archives are skipped inside extractGraphicsArchiveIfChanged without decompression.
+        extractGraphicsArchiveIfChanged(
+                "gladio", "graphics_driver/gladio-" + DefaultVersion.GLADIO + ".tzst",
+                internalGladio, rootDir, DefaultVersion.GLADIO, gladioLib, null);
         ensureRootFsSymlink("libGL.so.1.7.0", new File(libDir, "libGL.so.1"));
         ensureRootFsSymlink("libGL.so.1.7.0", new File(libDir, "libGL.so"));
         ensureRootFsSymlink("libGL.so.1.7.0", new File(libDir, "libGLX.so.0"));
