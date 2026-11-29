@@ -35,6 +35,7 @@ public abstract class ImageFsInstaller {
             "rootfs/libraries.tzst",
             "rootfs/shared-data.tzst"
     };
+    private static final String[] ROOT_FS_MODULE_NAMES = {"system", "libraries", "shared"};
 
     private static void resetContainerImgVersions(Context context) {
         ContainerManager manager = new ContainerManager(context);
@@ -122,7 +123,8 @@ public abstract class ImageFsInstaller {
                 JSONObject module = modules.optJSONObject(i);
                 if (module == null ||
                         !ROOT_FS_MODULE_ASSETS[i].equals(module.optString("asset")) ||
-                        !ROOT_FS_MODULE_ASSETS[i].equals("rootfs/" + extractionOrder.optString(i) + ".tzst") ||
+                        !ROOT_FS_MODULE_NAMES[i].equals(module.optString("name")) ||
+                        !ROOT_FS_MODULE_NAMES[i].equals(extractionOrder.optString(i)) ||
                         !hasAsset(context, ROOT_FS_MODULE_ASSETS[i]) ||
                         !verifyAsset(context, ROOT_FS_MODULE_ASSETS[i],
                                 module.optString("sha256"), module.optLong("size", -1L))) return false;
