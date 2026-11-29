@@ -67,7 +67,7 @@ public class ShortcutSettingsDialog extends ContentDialog {
         super(fragment.getContext(), R.layout.shortcut_settings_dialog);
         this.fragment = fragment;
         this.shortcut = shortcut;
-        setTitle(shortcut.name);
+        setTitle("Game Settings Center · " + shortcut.name);
         setIcon(R.drawable.icon_settings);
 
         // Initialize the ContentsManager
