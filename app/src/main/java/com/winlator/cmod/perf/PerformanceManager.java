@@ -158,7 +158,7 @@ public class PerformanceManager {
         currentGuestPid = pid;
         if (activity != null && isSessionActive) {
             SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
-            boolean leanMode = getEffectiveBoolean(prefs, PREF_LEAN_MODE, false);
+            boolean leanMode = getEffectiveBoolean(prefs, PREF_LEAN_MODE, true);
             if (!leanMode && !thermalThrottled && getEffectiveBoolean(prefs, PREF_THREAD_PRIORITY_BOOST, true)) {
                 PerfPriority.boost(pid);
             }
@@ -177,7 +177,7 @@ public class PerformanceManager {
     }
 
     private static void applyOptionalBoosts(Activity activity, SharedPreferences prefs, boolean applyAffinity) {
-        boolean leanMode = getEffectiveBoolean(prefs, PREF_LEAN_MODE, false);
+        boolean leanMode = getEffectiveBoolean(prefs, PREF_LEAN_MODE, true);
         if (PerformancePolicy.shouldSkipOptionalBoosts(leanMode, thermalThrottled)) {
             // Avoid /proc thread/process walks and all app-controlled optional boost hooks.
             suspendOptionalBoosts(activity);
