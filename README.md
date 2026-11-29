@@ -1,50 +1,53 @@
-# Project Winlator
+# NXFORGE FUSION
 
 <p align="center">
-  <strong>Android Windows Gaming Environment · ARM64</strong><br/>
-  <em>Android ARM64 Windows compatibility with a Lean Direct Runtime architecture.</em>
+  <strong>Universal PC Game Launcher for Android · ARM64</strong><br/>
+  <em>A game-library-first launcher with a native-style execution strategy.</em>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Android"/>
   <img src="https://img.shields.io/badge/Architecture-ARM64--v8a-8B5CF6" alt="ARM64"/>
-  <img src="https://img.shields.io/badge/Graphics-Vulkan%20diagnostics-00B8D9" alt="Vulkan diagnostics"/>
-  <img src="https://img.shields.io/badge/Project-MaliForge%20GX-F59E0B" alt="MaliForge GX"/>
+  <img src="https://img.shields.io/badge/Execution-Native%20when%20available%20%7C%20Compatibility%20when%20needed-00B8D9" alt="Execution strategy"/>
 </p>
 
-## About
+## Product
 
-Project Winlator is an Android ARM64 project based on the Winlator Mali (Bionic Edition) source tree. Its runtime direction is **Lean Direct Runtime**: preserve the compatibility components Windows games require while eliminating repeated setup work and optional app-side overhead.
+NXFORGE FUSION is an Android-first **universal PC game launcher**. Its primary screen is the Game Library: organize PC games, keep game-specific launch profiles, select the appropriate execution route, and launch directly into a session.
 
-The goal is to provide tools and runtime integration for running Windows software and games on Android. Compatibility and performance vary by device, game, driver, and container configuration.
+The user-facing product is not a Windows desktop or a container manager. Runtime Profiles are an advanced compatibility tool used only when a game needs a distinct environment.
 
-> **Development status:** CI/build success is not equivalent to physical-device testing or proof that a game runs correctly.
+## Native-style execution strategy
 
-## Project identity
-
-The app is adopting a distinct navy, cyan, and amber visual identity. Launcher icon resources, drawer cover/header, palette, toolbar, and navigation styling have been refreshed. The full screen redesign is still in progress.
-
-### RootFS runtime migration
-
-The active Linux runtime directory is `files/rootfs`. On first lookup, an existing `files/imagefs` installation is renamed in place to `files/rootfs`; no compatibility symlink is created. Internal runtime callers use `RootFs` and `RootFsInstaller`. The old `ImageFs` classes remain only as deprecated source-compatibility adapters and are no longer used by the app's runtime path. Existing container home data is preserved by the directory rename. Previous-build symlinks are removed without following them.
-
-The installer verifies the available upstream base bundle by expected size and SHA-256, extracts into a staging directory, then activates it with backup/rollback. Wine and graphics-driver assets continue to be installed separately.
-
-**Distribution limitation:** the only verified upstream base payload is still published as `imagefs.tzst`. The app now installs it into the RootFS runtime directory, but this change does not magically create independently downloadable base layers or remove the single base archive. The project must publish verified layer artifacts and a versioned manifest before that final packaging dependency can safely be removed.
-
-## Lean Direct Runtime architecture
+The launcher prefers a real ARM64/native Android game build when one exists. Ordinary Windows x86/x64 games still need CPU and Windows API compatibility unless they have been separately ported or recompiled for Android. The current branch primarily provides that Windows compatibility execution backend; a general-purpose native porting engine is **not** implemented.
 
 ```text
-Windows game
-   → Wine + only the required CPU compatibility runtime
-   → one selected graphics translation path
-   → Android graphics driver
-   → GPU
+Game Library
+    → Game Profile
+    → Execution Route Selector
+        → ARM64 native game provider (when a real native build exists)
+        → Windows compatibility provider (only when required)
+    → Android graphics driver
+    → GPU
 ```
 
-The principle is to remove duplicate work, not compatibility that a game depends on. DXVK, VKD3D, and WineD3D are alternatives/paths selected for game requirements, not layers to stack indiscriminately. A universal Windows runtime cannot promise a fully native Android path for every game.
+The native-style goal is to remove duplicate wrappers, repeated setup work, and unnecessary background activity—not to delete compatibility components that a Windows game depends on. See [the universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md) and [runtime implementation/validation notes](docs/LEAN_DIRECT_RUNTIME.md).
 
-See [Lean Direct Runtime design and validation](docs/LEAN_DIRECT_RUNTIME.md) for cache behavior, retained components, limitations, and the physical-device test plan.
+## Current implementation status
+
+- Game Library is the default home screen.
+- Game-Only launch skips the extra Wine Explorer desktop shell for ordinary game shortcuts.
+- Runtime Profiles are a secondary configuration surface.
+- Graphics-wrapper installation is cached and the effective route is capability-checked before DLL setup.
+- RAM Booster/LMK synthetic memory pressure has been removed.
+- The Android app identity is NXFORGE FUSION; the standard package ID is `com.nxforge.fusion`.
+- The current execution backend still uses Windows compatibility components where required. This is not yet a general native ARM64 port system.
+
+**Build status, compatibility, FPS, temperatures, and stability must be confirmed by CI and physical-device tests. No native-equivalent performance claim is made without those tests.**
+
+## Technical lineage
+
+This repository retains an existing ARM64 Windows-compatibility backend and gradually changes its front end and runtime architecture into a separate game launcher product. Internal source package names and some compatibility modules still reflect that legacy code lineage; they are implementation details, not the intended product experience.
 
 ## Features and status
 
