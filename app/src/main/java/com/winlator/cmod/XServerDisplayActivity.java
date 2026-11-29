@@ -1614,7 +1614,19 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             guestProgramLauncherComponent.setContainer(this.container);
             guestProgramLauncherComponent.setWineInfo(this.wineInfo);
 
-            String guestExecutable = "wine explorer /desktop=shell," + xServer.screenInfo + " " + getWineStartCommand();
+            String gameStartCommand = getWineStartCommand();
+            boolean gameOnlyLaunch = shortcut != null
+                    && !"0".equals(shortcut.getExtra("gameOnlyMode", "1"));
+            String guestExecutable;
+            if (gameOnlyLaunch) {
+                // Skip the Wine desktop shell/Explorer and invoke the shortcut's game handler directly.
+                guestExecutable = "wine " + gameStartCommand;
+                Log.i(TAG, "Lean Game-Only launch enabled; skipping Wine Explorer desktop shell.");
+            } else {
+                // Compatibility path for Windows applications and launchers that require Explorer.
+                guestExecutable = "wine explorer /desktop=shell," + xServer.screenInfo + " " + gameStartCommand;
+                Log.i(TAG, "Wine desktop compatibility launch enabled.");
+            }
 
             guestProgramLauncherComponent.setGuestExecutable(guestExecutable);
 
