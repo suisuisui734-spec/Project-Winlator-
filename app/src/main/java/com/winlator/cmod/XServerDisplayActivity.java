@@ -1435,7 +1435,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private void installEffectiveDXWrapper(String effectiveWrapper) {
-        String installIdentity = effectiveWrapper + "|graphicsRevision=" + DefaultVersion.GRAPHICS_LAYER_REVISION;
+        String installIdentity = effectiveWrapper
+                + "|d8vk=" + dxwrapperConfig.get("d8vk", "0")
+                + "|nglide=" + dxwrapperConfig.get("nglide", "0")
+                + "|graphicsRevision=" + DefaultVersion.GRAPHICS_LAYER_REVISION;
         if (installIdentity.equals(container.getExtra("dxwrapperRuntimeIdentity"))) return;
 
         // Install only the route that survived capability selection. A DXVK fallback must
@@ -2730,12 +2733,18 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                     Log.e(TAG, "DXVK not found, neither installed nor built in: " + dxvkWrapper);
 
                 if (compareVersion(dxvkWrapper, "2.4") < 0) {
-                    Log.d(TAG, "Extracting d8vk as part of DXVK version " + dxvkWrapper);
-                    TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "dxwrapper/d8vk-" + DefaultVersion.D8VK + ".tzst", windowsDir, onExtractFileListener);
+                    if ("1".equals(dxwrapperConfig.get("d8vk", "0"))) {
+                        Log.d(TAG, "Installing optional D8VK shim for a legacy Direct3D 8 game");
+                        TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this,
+                                "dxwrapper/d8vk-" + DefaultVersion.D8VK + ".tzst", windowsDir, onExtractFileListener);
+                    } else {
+                        Log.d(TAG, "Skipping optional D8VK shim; restoring Wine's builtin d3d8");
+                        restoreOriginalDllFiles(new String[]{"d3d8.dll"});
+                    }
                 }
             }
 
-            if (vkd3dWrapper.contains("None")) {
+            if (vkd3dWrapper.toLowerCase(java.util.Locale.ROOT).contains("none")) {
                 Log.d(TAG, "No VKD3D has been selected, restoring original d3d12");
                 restoreOriginalDllFiles(new String[]{"d3d12.dll", "d3d12core.dll"});
             }
@@ -2751,10 +2760,15 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 }
             }
 
-            Log.d(TAG, "Extracting nglide wrapper");
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "ddrawrapper/nglide.tzst", windowsDir, onExtractFileListener);
+            if ("1".equals(dxwrapperConfig.get("nglide", "0"))) {
+                Log.d(TAG, "Installing optional NGlide shim for a legacy Glide game");
+                TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this,
+                        "ddrawrapper/nglide.tzst", windowsDir, onExtractFileListener);
+            } else {
+                Log.d(TAG, "Skipping optional NGlide shim; it is not needed by ordinary Direct3D games");
+            }
 
-            if (ddrawrapper.contains("None")) {
+            if ("none".equalsIgnoreCase(ddrawrapper)) {
                 Log.d(TAG, "No DDRaw wrapper has been selected, restoring original ddraw files");
                 restoreOriginalDllFiles(new String[]{ "ddraw.dll", "d3dimm.dll" });
             }
