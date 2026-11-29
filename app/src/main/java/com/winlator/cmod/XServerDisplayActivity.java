@@ -2441,7 +2441,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             sourceIdentity = "file|" + internalArchive.getAbsolutePath()
                     + "|" + internalArchive.length() + "|" + internalArchive.lastModified();
         } else {
-            sourceIdentity = "asset|" + BuildConfig.VERSION_CODE + "|" + assetFile;
+            sourceIdentity = "asset|" + BuildConfig.VERSION_CODE + "|layers=" + DefaultVersion.GRAPHICS_LAYER_REVISION + "|" + assetFile;
         }
         String expected = "schema=1|app=" + BuildConfig.VERSION_CODE
                 + "|source=" + sourceIdentity + "|variant=" + String.valueOf(versionToken);
@@ -2514,7 +2514,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         envVars.put("GLADIO_NO_ERROR", "1");
 
         Log.d("XServerDisplayActivity", "Extracting graphics driver files");
-        // The selected wrapper build; all of them install as the same ICD, so the chosen one is written each launch.
+        // The selected wrapper build is the active ICD; the cache reinstalls it only when the variant/source changes.
         String driverFile = "graphics_driver/" + (Container.isSupportedGraphicsDriver(graphicsDriver) ? graphicsDriver : Container.DEFAULT_GRAPHICS_DRIVER) + ".tzst";
         // Two of the 1.1-era archives were packed on macOS and carry ._* / .DS_Store metadata; keep it out of rootfs.
         com.winlator.cmod.core.OnExtractFileListener skipMacMetadata = (file, size) ->
@@ -2528,8 +2528,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         File libDir = new File(rootDir, "usr/lib");
         File gladioLib = new File(libDir, "libGL.so.1.7.0");
-        // A Gladio updated from Manage Graphics Drivers is applied on every launch (it was only ever read from the
-        // built-in asset, and only on a container's first boot, so updating it there never took effect).
+        // A downloaded Gladio override supersedes the bundled asset. Its size/mtime is part of the cache identity.
         File internalGladio = new File(getFilesDir(), "graphics_driver/gladio-" + DefaultVersion.GLADIO + ".tzst");
         if (internalGladio.isFile() || firstTimeBoot || !gladioLib.isFile()) {
             extractGraphicsArchiveIfChanged(
@@ -2550,11 +2549,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             else TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "graphics_driver/extra_libs.tzst", rootDir);
         }
 
-        // The leegao BCn layer, extracted on every launch: both builds install as the same layer (same .so and
-        // manifest), so the one this container/shortcut selects is written each time, and an app update's new build
-        // reaches existing containers (extracting only on a container's first boot never updated them). Whether it
-        // loads is the ENABLE_BCN_COMPUTE / DISABLE_BCN_COMPUTE env vars set below. Its version.txt is skipped so
-        // it doesn't overwrite the graphics driver's.
+        // Install the BCn layer only when the selected profile enables it. Current/legacy variants share a destination,
+        // so the active marker switches variants safely. Its version.txt is skipped to preserve driver metadata.
         boolean bcnLegacy = "legacy".equals(graphicsDriverConfig.getOrDefault("bcnVersion", "current"));
         com.winlator.cmod.core.OnExtractFileListener skipBcnVersionFile = (file, size) ->
             file.getName().equals("version.txt") && rootDir.equals(file.getParentFile()) ? null : file;
