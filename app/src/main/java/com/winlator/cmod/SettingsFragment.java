@@ -59,6 +59,8 @@ import java.util.Arrays;
 public class SettingsFragment extends Fragment {
     public static final String DEFAULT_WINE_DEBUG_CHANNELS = "warn,err,fixme";
     public static final String DEFAULT_NXFORGE_PATH = Environment.getExternalStorageDirectory().getPath() + "/NXFORGE";
+    /** @deprecated Internal callers still use the legacy symbol; the directory is now NXFORGE. */
+    @Deprecated public static final String DEFAULT_WINLATOR_PATH = DEFAULT_NXFORGE_PATH;
     public static final String DEFAULT_SHORTCUT_EXPORT_PATH = DEFAULT_NXFORGE_PATH + "/Shortcuts";
     private Callback<Uri> installSoundFontCallback;
     private PreloaderDialog preloaderDialog;
