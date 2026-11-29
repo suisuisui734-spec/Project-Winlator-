@@ -9,29 +9,22 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Iterator;
 
+/** Runtime environment backed exclusively by the canonical RootFS. */
 public class XEnvironment implements Iterable<EnvironmentComponent> {
     private final Context context;
     private final RootFs rootFs;
-    private final ImageFs legacyImageFs;
     private final ArrayList<EnvironmentComponent> components = new ArrayList<>();
 
     public XEnvironment(Context context, RootFs rootFs) {
+        if (rootFs == null) throw new IllegalArgumentException("RootFS is required");
         this.context = context;
         this.rootFs = rootFs;
-        this.legacyImageFs = rootFs instanceof ImageFs ? (ImageFs) rootFs : ImageFs.find(rootFs.getRootDir());
     }
 
     public Context getContext() {
         return context;
     }
 
-    /** Legacy accessor retained for components that have not migrated yet. */
-    @Deprecated
-    public ImageFs getImageFs() {
-        return legacyImageFs;
-    }
-
-    /** Canonical RootFS accessor for new runtime code. */
     public RootFs getRootFs() {
         return rootFs;
     }
