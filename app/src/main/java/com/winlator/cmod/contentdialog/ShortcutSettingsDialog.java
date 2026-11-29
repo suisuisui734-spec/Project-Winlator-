@@ -392,6 +392,10 @@ public class ShortcutSettingsDialog extends ContentDialog {
         final Spinner sStartupSelection = findViewById(R.id.SStartupSelection);
         sStartupSelection.setSelection(Integer.parseInt(shortcut.getExtra("startupSelection", String.valueOf(shortcut.container.getStartupSelection()))));
 
+        final CheckBox cbGameOnlyMode = findViewById(R.id.CBGameOnlyMode);
+        // New/default shortcut launches skip the Wine desktop shell; users can opt back into Explorer.
+        cbGameOnlyMode.setChecked(!"0".equals(shortcut.getExtra("gameOnlyMode", "1")));
+
 
 
         final CPUListView cpuListView = findViewById(R.id.CPUListView);
@@ -480,6 +484,7 @@ public class ShortcutSettingsDialog extends ContentDialog {
 
                 byte startupSelection = (byte)sStartupSelection.getSelectedItemPosition();
                 shortcut.putExtra("startupSelection", String.valueOf(startupSelection));
+                shortcut.putExtra("gameOnlyMode", cbGameOnlyMode.isChecked() ? "1" : "0");
 
 
 
