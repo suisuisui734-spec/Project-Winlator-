@@ -92,8 +92,11 @@ jobs:
       - name: Check out Project Winlator with native submodules
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: true
           fetch-depth: 1
+
+      - name: Validate registered upstream source submodules
+        run: python3 scripts/validate-upstream-submodules.py
 
       - name: Validate source structure and ARM64/Mali integration
         run: bash scripts/validate-source.sh

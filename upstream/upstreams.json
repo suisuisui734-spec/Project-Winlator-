@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "project": "Project Winlator / NXForge Fusion",
+  "purpose": "Track external source repositories as pinned Git submodules without combining their build systems or silently copying code into the Android app.",
+  "base_runtime": "Winlator Mali / Bionic remains the runtime used by the Android application unless a separately reviewed migration is approved.",
+  "sources": [
+    {
+      "name": "GameNative",
+      "repository": "utkarshdalal/GameNative",
+      "url": "https://github.com/utkarshdalal/GameNative.git",
+      "path": "upstream/GameNative",
+      "tracking_branch": "master",
+      "pinned_commit": "64d2ecdc017aa844e59f8ff8887552af45a7b840",
+      "license": "GPL-3.0",
+      "license_file": "LICENSE",
+      "role": "Android PC game library and service-integration reference",
+      "integration_policy": "Submodule reference only by default. Review GPL-3.0 and THIRD_PARTY_NOTICES component-by-component before importing source into the app; a distributed combined application may need GPL-3.0-compatible licensing and corresponding source/notice obligations."
+    },
+    {
+      "name": "Winlator Classic",
+      "repository": "brunodev85/winlator",
+      "url": "https://github.com/brunodev85/winlator.git",
+      "path": "upstream/Winlator-Classic",
+      "tracking_branch": "main",
+      "pinned_commit": "30aafbdb9eea47b92669201621e03cd2cf04540d",
+      "license": "LGPL-2.1",
+      "license_file": "LICENSE",
+      "role": "Windows compatibility runtime source reference",
+      "integration_policy": "Submodule reference only by default. Review LGPL-2.1 and each bundled component's license before porting selected fixes; do not add a second runtime to the APK."
+    },
+    {
+      "name": "GameHub Lite",
+      "repository": "Producdevity/gamehub-lite",
+      "url": "https://github.com/Producdevity/gamehub-lite.git",
+      "path": "upstream/GameHub-Lite",
+      "tracking_branch": "master",
+      "pinned_commit": "9de742e3b53b3a2111e082cd5bca3c0ac3474064",
+      "license": null,
+      "license_file": null,
+      "role": "Reference-only community APK patcher; not original GameHub source",
+      "integration_policy": "Reference only. No repository LICENSE file or SPDX license was detected in this audit. Do not copy, adapt, redistribute, or bundle patch scripts/APKs until explicit compatible permission is verified."
+    }
+  ],
+  "policies": {
+    "app_build_does_not_link_submodules": true,
+    "automatic_code_copy": false,
+    "gamehub_lite_reuse_authorized": false,
+    "existing_adrenotools_submodule_preserved": true,
+    "submodule_checkout_mode": "direct non-recursive; nested upstream submodules are not required for Project Winlator app build"
+  }
+}
