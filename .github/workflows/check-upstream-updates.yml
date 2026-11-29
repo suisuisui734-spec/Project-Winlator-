@@ -1,6 +1,13 @@
 name: Check upstream source updates
 
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.gitmodules'
+      - 'upstream/**'
+      - 'scripts/validate-upstream-submodules.py'
   schedule:
     - cron: "17 4 * * 1"
   workflow_dispatch:
@@ -17,6 +24,8 @@ jobs:
         with:
           submodules: true
           fetch-depth: 0
+      - name: Validate pinned upstream submodules
+        run: python3 scripts/validate-upstream-submodules.py
       - name: Check upstream branch heads
         run: python3 scripts/check-upstream-updates.py
       - name: Publish report
