@@ -159,7 +159,7 @@ import java.util.regex.Pattern;
 import cn.sherlock.com.sun.media.sound.SF2Soundbank;
 
 public class XServerDisplayActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener, SensorEventListener {
-    public static String NOTIFICATION_CHANNEL_ID = "Winlator";
+    public static String NOTIFICATION_CHANNEL_ID = "NXFORGE_RUNTIME";
     public static int NOTIFICATION_ID = -1;
     private XServerView xServerView;
     private InputControlsView inputControlsView;
@@ -269,8 +269,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     };
 
     private void createNotifcationChannel() {
-        String name = "Winlator";
-        String description = "Winlator XServer Messages";
+        String name = "NXFORGE Runtime";
+        String description = "NXFORGE game session status";
         int importance = NotificationManager.IMPORTANCE_HIGH;
         NotificationChannel channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID, name, importance);
         channel.setDescription(description);
@@ -350,7 +350,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE);
 
         PowerManager powerManager = (PowerManager)getSystemService(Context.POWER_SERVICE);
-        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Winlator:WakeLock");
+        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "NXFORGE:GameSession");
         wakeLock.acquire(1000 * 60 * 60 * 24);
 
         preferences = PreferenceManager.getDefaultSharedPreferences(this);
@@ -561,7 +561,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         // previous run archived): Wine/Box64 output when on, DXVK/VKD3D logs, and logcat when the session ends.
         {
             com.winlator.cmod.logs.SessionLog.start(this, shortcut != null ? shortcut.name : container.getName(),
-                "Container: " + container.getName() + " (id " + container.id + ")\n"
+                "Runtime Profile: " + container.getName() + " (id " + container.id + ")\n"
                 + "Wine: " + wineVersion + "\n"
                 + "Graphics driver: " + container.getGraphicsDriver() + "\n"
                 + "DX wrapper: " + container.getDXWrapper() + " / " + container.getDXWrapperConfig() + "\n"
@@ -1190,7 +1190,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     private void showHUDConfigDialog() {
         if (container == null || !container.isShowFPS()) {
-            AppUtils.showToast(this, "Turn on 'Show FPS' in Container Settings");
+            AppUtils.showToast(this, "Enable Show FPS in Game Settings");
             return;
         }
 
