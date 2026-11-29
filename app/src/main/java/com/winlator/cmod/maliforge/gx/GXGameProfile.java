@@ -58,6 +58,28 @@ public final class GXGameProfile {
     public boolean isThermalAware() { return thermalAware; }
     public boolean isSafeMode() { return safeMode; }
 
+    /**
+     * Maps a saved game preset to existing, supported Android performance-policy hints.
+     * FPS and render-scale values remain references until a verified guest-renderer hook exists.
+     */
+    public String getAndroidPerformanceProfile() {
+        if (!thermalAware) return "global";
+        switch (mode) {
+            case ECO:
+            case COMPATIBILITY:
+                return "cool";
+            case BALANCED:
+                return "balanced";
+            case PERFORMANCE:
+                // Android's sustained-performance hint is intended for longer workloads;
+                // it does not set or overclock CPU/GPU frequencies.
+                return "sustained";
+            case CUSTOM:
+            default:
+                return "global";
+        }
+    }
+
     public String toStorageValue() {
         return STORAGE_VERSION + "|" + mode.name() + "|" + backendPreference.name() + "|"
                 + targetFps + "|" + renderScalePercent + "|"

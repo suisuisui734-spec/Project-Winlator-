@@ -886,6 +886,19 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
 
+    private String resolveThermalProfileForShortcut() {
+        String shortcutProfile = shortcut != null
+                ? shortcut.getExtra("thermalProfile", "global") : "global";
+        if (shortcut == null) return shortcutProfile;
+
+        com.winlator.cmod.maliforge.gx.GXGameProfile gameProfile =
+                com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.loadSavedProfile(this, shortcut);
+        if (gameProfile == null || gameProfile.getMode() == com.winlator.cmod.maliforge.gx.GXGameProfile.Mode.CUSTOM) {
+            return shortcutProfile;
+        }
+        return gameProfile.getAndroidPerformanceProfile();
+    }
+
     @Override
     public void onResume() {
         super.onResume();
@@ -902,7 +915,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         com.winlator.cmod.perf.PerformanceManager.onGameResume(
                 this,
                 com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent.getPid(),
-                shortcut != null ? shortcut.getExtra("thermalProfile", "global") : "global"
+                resolveThermalProfileForShortcut()
         );
         com.winlator.cmod.inputcontrols.DirectGamepHidRumbleEngine usbRumble = com.winlator.cmod.inputcontrols.DirectGamepHidRumbleEngine.getInstance(this);
         if (!usbRumbleClaimed) {

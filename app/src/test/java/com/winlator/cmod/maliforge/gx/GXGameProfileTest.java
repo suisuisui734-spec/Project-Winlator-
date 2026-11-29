@@ -23,6 +23,19 @@ public class GXGameProfileTest {
     }
 
     @Test
+    public void presetsMapToSupportedAndroidPerformancePolicies() {
+        assertEquals("cool", GXGameProfile.forMode(GXGameProfile.Mode.ECO).getAndroidPerformanceProfile());
+        assertEquals("balanced", GXGameProfile.forMode(GXGameProfile.Mode.BALANCED).getAndroidPerformanceProfile());
+        assertEquals("sustained", GXGameProfile.forMode(GXGameProfile.Mode.PERFORMANCE).getAndroidPerformanceProfile());
+        assertEquals("cool", GXGameProfile.forMode(GXGameProfile.Mode.COMPATIBILITY).getAndroidPerformanceProfile());
+
+        GXGameProfile customWithoutThermalHints = new GXGameProfile(
+                GXGameProfile.Mode.CUSTOM, GXGameProfile.BackendPreference.KEEP_CURRENT,
+                0, 100, true, false, true);
+        assertEquals("global", customWithoutThermalHints.getAndroidPerformanceProfile());
+    }
+
+    @Test
     public void storageRoundTripPreservesValues() {
         GXGameProfile expected = new GXGameProfile(
                 GXGameProfile.Mode.CUSTOM, GXGameProfile.BackendPreference.KEEP_CURRENT,
