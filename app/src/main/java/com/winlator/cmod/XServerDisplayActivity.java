@@ -939,10 +939,24 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         savePlaytimeData();
         handler.removeCallbacks(savePlaytimeRunnable);
+        saveGXFramePacingSession();
 
         com.winlator.cmod.perf.PerformanceManager.onGamePause(this);
     }
 
+
+    private void saveGXFramePacingSession() {
+        if (frameRating == null) return; // The Winlator guest-frame HUD is the timestamp source.
+        int targetFps = 60; // Analysis reference only; it is not a frame limiter.
+        com.winlator.cmod.maliforge.gx.GXGameProfile gameProfile =
+                com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.loadSavedProfile(this, shortcut);
+        if (gameProfile != null && gameProfile.getTargetFps() > 0) {
+            targetFps = gameProfile.getTargetFps();
+        }
+        com.winlator.cmod.maliforge.gx.GXFramePacingMonitor.Snapshot sample =
+                frameRating.getGXFramePacingSnapshot(targetFps);
+        com.winlator.cmod.maliforge.gx.GXFramePacingSessionStore.save(this, sample, targetFps);
+    }
 
     private void savePlaytimeData() {
         long endTime = System.currentTimeMillis();
