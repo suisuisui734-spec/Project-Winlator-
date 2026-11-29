@@ -121,7 +121,12 @@ tasks.register("prepareModularRootFs") {
                 try {
                     byte[] buffer = new byte[131072]
                     org.apache.commons.compress.archivers.tar.TarArchiveEntry entry
+                    long entryCount = 0L
                     while ((entry = tarIn.getNextTarEntry()) != null) {
+                        entryCount++
+                        if (!tarIn.canReadEntryData(entry)) {
+                            throw new GradleException("Unsupported TAR entry in upstream RootFS: " + entry.getName())
+                        }
                         String entryPath = entry.getName().replace('\\', '/').replaceFirst('^\\./', '').replaceFirst('^/+', '')
                         String layer = "system"
                         if (entryPath == "lib" || entryPath.startsWith("lib/") ||
@@ -138,12 +143,20 @@ tasks.register("prepareModularRootFs") {
                         def tarOut = layerStreams[layer]
                         tarOut.putArchiveEntry(entry)
                         if (entry.getSize() > 0L) {
+                            long copied = 0L
                             int count
                             while ((count = tarIn.read(buffer)) != -1) {
                                 tarOut.write(buffer, 0, count)
+                                copied += count
+                            }
+                            if (copied != entry.getSize()) {
+                                throw new GradleException("Truncated TAR entry in upstream RootFS: " + entry.getName())
                             }
                         }
                         tarOut.closeArchiveEntry()
+                    }
+                    if (entryCount == 0L) {
+                        throw new GradleException("The upstream RootFS archive contains no TAR entries")
                     }
                 } finally {
                     tarIn.close()
@@ -156,8 +169,13 @@ tasks.register("prepareModularRootFs") {
         }
 
         def sha256 = { File file ->
-            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(file.bytes)
-            digest.collect { String.format("%02x", it & 0xff) }.join()
+            def digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.withInputStream { input ->
+                byte[] buffer = new byte[131072]
+                int count
+                while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count)
+            }
+            digest.digest().collect { String.format("%02x", it & 0xff) }.join()
         }
         def modules = layerFiles.collect { layer, file ->
             [name: layer, asset: "rootfs/" + file.name, size: file.length(), sha256: sha256(file)]
@@ -186,7 +204,11 @@ android {
     }
     sourceSets {
         main {
-            assets.srcDir layout.buildDirectory.dir("generated/rootfs-assets")
+            assets {
+                srcDir layout.buildDirectory.dir("generated/rootfs-assets")
+                // Do not accidentally package an old local monolithic archive alongside the layers.
+                exclude "**/imagefs.tzst"
+            }
         }
     }
     // Keep compileSdk from your current config. If you want to match Termux-X11, you could set to 34.
