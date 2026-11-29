@@ -96,7 +96,7 @@ jobs:
           fetch-depth: 1
 
       - name: Initialize required native submodule only
-        run: git submodule update --init app/src/main/cpp/adrenotools
+        run: git submodule update --init --recursive app/src/main/cpp/adrenotools
 
       - name: Validate source structure and ARM64/Mali integration
         run: bash scripts/validate-source.sh
