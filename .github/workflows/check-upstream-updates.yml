@@ -1,0 +1,40 @@
+name: Check upstream source updates
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.gitmodules'
+      - 'upstream/**'
+      - 'scripts/validate-upstream-submodules.py'
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout NXForge and pinned upstreams
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+      - name: Validate pinned upstream submodules
+        run: python3 scripts/validate-upstream-submodules.py
+      - name: Check upstream branch heads
+        run: python3 scripts/check-upstream-updates.py
+      - name: Publish report
+        if: always()
+        run: cat upstream-update-report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload upstream update report
+        uses: actions/upload-artifact@v4
+        with:
+          name: nxforge-upstream-update-report
+          path: upstream-update-report.md
+          if-no-files-found: error
+          retention-days: 30

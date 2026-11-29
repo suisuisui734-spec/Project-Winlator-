@@ -70,6 +70,20 @@ These features do **not** mean a complete Vulkan renderer or guest graphics driv
 
 See [Functional Feature Roadmap](docs/PROJECT_WINLATOR_FUNCTIONAL_FEATURE_ROADMAP.md) and the documentation in [docs](docs/).
 
+## Registered upstream sources
+
+NXForge tracks external source repositories as pinned Git submodules under the upstream directory:
+
+- [GameNative](https://github.com/utkarshdalal/GameNative) — GPL-3.0; game-library and service-integration source reference.
+- [Winlator Classic](https://github.com/brunodev85/winlator) — LGPL-2.1; runtime source reference for selected compatible changes.
+- [GameHub Lite](https://github.com/Producdevity/gamehub-lite) — reference-only community APK patcher; no LICENSE file was detected, so its code and patches are not cleared for reuse.
+
+These submodules preserve provenance and reproducible commit pins; they are not linked into the Android APK as additional apps or runtimes. The existing Winlator Mali/Bionic runtime remains the app base. See upstream/UPSTREAMS.md for clone, validation, sync, and license instructions.
+
+Clone with source references:
+
+    git clone --recurse-submodules https://github.com/suisuisui734-spec/Project-Winlator-.git
+
 ## Installation
 
 No verified Project Winlator release APK is linked here yet. When releases are published, use the repository **Releases** page and review release notes and compatibility details.

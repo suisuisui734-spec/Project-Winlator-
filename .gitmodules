@@ -1,3 +1,18 @@
 [submodule "app/src/main/cpp/adrenotools"]
 	path = app/src/main/cpp/adrenotools
 	url = https://github.com/Pipetto-crypto/libadrenotools.git
+
+[submodule "upstream/GameNative"]
+	path = upstream/GameNative
+	url = https://github.com/utkarshdalal/GameNative.git
+	branch = master
+
+[submodule "upstream/Winlator-Classic"]
+	path = upstream/Winlator-Classic
+	url = https://github.com/brunodev85/winlator.git
+	branch = main
+
+[submodule "upstream/GameHub-Lite"]
+	path = upstream/GameHub-Lite
+	url = https://github.com/Producdevity/gamehub-lite.git
+	branch = master

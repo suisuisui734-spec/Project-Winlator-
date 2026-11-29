@@ -44,12 +44,23 @@ print("JSON assets: valid")
 PY
 
 if [[ -f .gitmodules ]]; then
-  submodules="$(git submodule status --recursive || true)"
+  # The app build only requires this direct native dependency. Upstream source-reference
+  # submodules are intentionally checked out non-recursively to avoid pulling in
+  # their independent nested build systems.
+  submodules="$(git submodule status -- app/src/main/cpp/adrenotools || true)"
   if grep -qE '^-' <<<"$submodules"; then
-    fail "A required Git submodule was not initialized"
+    fail "The adrenotools Git submodule was not initialized"
   fi
   [[ -f app/src/main/cpp/adrenotools/CMakeLists.txt ]] \
     || fail "The adrenotools submodule CMakeLists.txt is missing"
+
+  nested_submodules="$(git -C app/src/main/cpp/adrenotools submodule status --recursive || true)"
+  if grep -qE '^-' <<<"$nested_submodules"; then
+    fail "A required nested adrenotools submodule was not initialized"
+  fi
+  [[ -f app/src/main/cpp/adrenotools/lib/linkernsbypass/CMakeLists.txt ]] \
+    || fail "The linkernsbypass nested submodule CMakeLists.txt is missing"
+
 fi
 
 pass "Project structure, ARM64 configuration, Mali native source, and JSON assets validated"

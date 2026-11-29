@@ -1,0 +1,60 @@
+name: Sync pinned upstream sources
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Which upstream source to update
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - GameNative
+          - Winlator-Classic
+          - GameHub-Lite
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout NXForge with direct upstream submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Update selected submodule pins
+        env:
+          SOURCE: ${{ inputs.source }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$SOURCE" in
+            all) PATHS=(upstream/GameNative upstream/Winlator-Classic upstream/GameHub-Lite) ;;
+            GameNative) PATHS=(upstream/GameNative) ;;
+            Winlator-Classic) PATHS=(upstream/Winlator-Classic) ;;
+            GameHub-Lite) PATHS=(upstream/GameHub-Lite) ;;
+            *) echo "Unknown source: $SOURCE" >&2; exit 2 ;;
+          esac
+          git submodule update --remote --merge -- "${PATHS[@]}"
+          python3 scripts/refresh-upstream-pins.py
+          python3 scripts/validate-upstream-submodules.py
+      - name: Create review pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/sync-upstream-sources
+          delete-branch: true
+          commit-message: "chore: update pinned upstream sources"
+          title: "chore: sync pinned upstream source commits"
+          body: |
+            Automated update of selected Git submodule pins.
+
+            Review upstream changelogs, license/notice changes, and source diffs before merging.
+            GameHub Lite has no detected license in the registry and remains reference-only;
+            do not port or redistribute its code/patches without verified permission.
