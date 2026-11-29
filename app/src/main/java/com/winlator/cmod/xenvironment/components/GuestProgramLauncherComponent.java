@@ -33,11 +33,9 @@ import com.winlator.cmod.xconnector.UnixSocketConfig;
 import com.winlator.cmod.xenvironment.EnvironmentComponent;
 import com.winlator.cmod.xenvironment.RootFs;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.URL;
 import java.nio.file.Files;
@@ -98,7 +96,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
 
         // Set execute permissions for box64 just in case
         File box64File = new File(rootDir, "/usr/bin/box64");
-        if (box64File.exists()) {
+        if (box64File.isFile() && !box64File.canExecute()) {
             FileUtils.chmod(box64File, 0755);
         }
     }
@@ -215,41 +213,12 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
                 extractEmulatorsDlls();
             else
                 extractBox64Files();
-            checkDependencies();
+            // The previous standalone ldd probe only wrote diagnostic logs and never affected runtime selection.
             pid = execGuestProgram();
             if (pid > 0) {
                 com.winlator.cmod.perf.PerformanceManager.updateGuestPid(null, pid);
             }
         }
-    }
-
-
-    private String checkDependencies() {
-        String curlPath = environment.getRootFs().getRootDir().getPath() + "/usr/lib/libXau.so";
-        String lddCommand = "ldd " + curlPath;
-
-        StringBuilder output = new StringBuilder("Checking Curl dependencies...\n");
-
-        try {
-            java.lang.Process process = Runtime.getRuntime().exec(lddCommand);
-            BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
-            BufferedReader errorReader = new BufferedReader(new InputStreamReader(process.getErrorStream()));
-
-            String line;
-            while ((line = reader.readLine()) != null) {
-                output.append(line).append("\n");
-            }
-            while ((line = errorReader.readLine()) != null) {
-                output.append(line).append("\n");
-            }
-
-            process.waitFor();
-        } catch (Exception e) {
-            output.append("Error running ldd: ").append(e.getMessage());
-        }
-
-        Log.d("CurlDeps", output.toString()); // Log the full dependency output
-        return output.toString();
     }
 
 
@@ -559,13 +528,13 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             File[] binFiles = wineBinDir.listFiles();
             if (binFiles != null) {
                 for (File f : binFiles) {
-                    FileUtils.chmod(f, 0755);
-                }
+                if (f.isFile() && !f.canExecute()) FileUtils.chmod(f, 0755);
+            }
             }
         }
 
         File box64File = new File(rootDir, "/usr/bin/box64");
-        if (box64File.exists()) {
+        if (box64File.isFile() && !box64File.canExecute()) {
             FileUtils.chmod(box64File, 0755);
         }
 
