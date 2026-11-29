@@ -25,8 +25,6 @@ public class XEnvironment implements Iterable<EnvironmentComponent> {
         return context;
     }
 
-    /** Legacy accessor retained for existing components. */
-    @Deprecated
     /** Legacy accessor retained for components that have not migrated yet. */
     @Deprecated
     public ImageFs getImageFs() {
