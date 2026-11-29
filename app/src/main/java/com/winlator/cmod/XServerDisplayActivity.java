@@ -1418,6 +1418,34 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
     }
 
+    private String resolveConfiguredDXWrapper() {
+        String configured = dxwrapper == null ? "" : dxwrapper.trim();
+        if (configured.toLowerCase(java.util.Locale.ROOT).contains("dxvk")) {
+            String dxvkVersion = dxwrapperConfig.get("version");
+            String vkd3dVersion = dxwrapperConfig.get("vkd3dVersion");
+            String ddrawrapper = dxwrapperConfig.get("ddrawrapper");
+            if (dxvkVersion == null || dxvkVersion.trim().isEmpty()) dxvkVersion = DefaultVersion.DXVK;
+            if (vkd3dVersion == null || vkd3dVersion.trim().isEmpty()) vkd3dVersion = DefaultVersion.VKD3D;
+            if (ddrawrapper == null || ddrawrapper.trim().isEmpty()) ddrawrapper = Container.DEFAULT_DDRAWRAPPER;
+            // Keep the selected API wrappers separate. Capability fallback can disable only
+            // the unsupported API before any wrapper DLLs are copied into the Wine prefix.
+            return "dxvk-" + dxvkVersion + ";vkd3d-" + vkd3dVersion + ";" + ddrawrapper + ";2";
+        }
+        return configured;
+    }
+
+    private void installEffectiveDXWrapper(String effectiveWrapper) {
+        String installIdentity = effectiveWrapper + "|graphicsRevision=" + DefaultVersion.GRAPHICS_LAYER_REVISION;
+        if (installIdentity.equals(container.getExtra("dxwrapperRuntimeIdentity"))) return;
+
+        // Install only the route that survived capability selection. A DXVK fallback must
+        // restore Wine builtin DLLs instead of leaving stale DXVK/VKD3D overrides in a WineD3D session.
+        extractDXWrapperFiles(effectiveWrapper);
+        container.putExtra("dxwrapper", effectiveWrapper);
+        container.putExtra("dxwrapperRuntimeIdentity", installIdentity);
+        container.saveData();
+    }
+
     private void setupWineSystemFiles() {
         String appVersion = String.valueOf(AppUtils.getVersionCode(this));
         String imgVersion = String.valueOf(rootFs.getVersion());
@@ -1427,23 +1455,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             applyGeneralPatches(container);
             container.putExtra("appVersion", appVersion);
             container.putExtra("imgVersion", imgVersion);
-            containerDataChanged = true;
-        }
-
-        String dxwrapper = this.dxwrapper;
-
-        if (dxwrapper.contains("dxvk")) {
-            String dxvkWrapper = "dxvk-" + dxwrapperConfig.get("version");
-            String vkd3dWrapper = "vkd3d-" + dxwrapperConfig.get("vkd3dVersion");
-            String ddrawrapper = dxwrapperConfig.get("ddrawrapper");
-            // The trailing field marks how it was applied: containers that saved a downloaded VKD3D/DXVK before
-            // installed ones were found (it was silently skipped) apply it again once.
-            dxwrapper = dxvkWrapper + ";" + vkd3dWrapper + ";" + ddrawrapper + ";2";
-        }
-
-        if (!dxwrapper.equals(container.getExtra("dxwrapper"))) {
-            extractDXWrapperFiles(dxwrapper);
-            container.putExtra("dxwrapper", dxwrapper);
             containerDataChanged = true;
         }
 
@@ -1536,9 +1547,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         FileUtils.clear(rootFs.getTmpDir());
 
 
-        String requestedDxWrapper = dxwrapper;
-        String normalizedDxWrapper = requestedDxWrapper == null
-                ? "" : requestedDxWrapper.toLowerCase(java.util.Locale.ROOT);
+        String requestedDxWrapper = resolveConfiguredDXWrapper();
+        String effectiveDxWrapper = requestedDxWrapper;
+        String normalizedDxWrapper = requestedDxWrapper.toLowerCase(java.util.Locale.ROOT);
         boolean needsVulkanTranslation = normalizedDxWrapper.contains("dxvk")
                 || normalizedDxWrapper.contains("vkd3d");
         GraphicsCapabilities graphicsCapabilities = null;
@@ -1573,12 +1584,18 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
         }
         if (needsVulkanTranslation && graphicsCapabilities != null) {
-            dxwrapper = GraphicsFallbackManager.selectSafeDxWrapper(dxwrapper, graphicsCapabilities);
-            if (!java.util.Objects.equals(requestedDxWrapper, dxwrapper)) {
+            effectiveDxWrapper = GraphicsFallbackManager.selectSafeDxWrapper(
+                    requestedDxWrapper, graphicsCapabilities);
+            if (!java.util.Objects.equals(requestedDxWrapper, effectiveDxWrapper)) {
                 Log.w("XServerDisplayActivity", "Graphics capability fallback: " + requestedDxWrapper
-                        + " -> " + dxwrapper + " (system Vulkan " + graphicsCapabilities.getVulkanVersion() + ")");
+                        + " -> " + effectiveDxWrapper + " (system Vulkan " + graphicsCapabilities.getVulkanVersion() + ")");
             }
         }
+
+        // Resolve the active renderer before copying any wrapper DLLs. This prevents an unsupported
+        // Vulkan route from leaving DXVK/VKD3D DLL overrides active in a WineD3D session.
+        dxwrapper = effectiveDxWrapper;
+        installEffectiveDXWrapper(effectiveDxWrapper);
 
         guestProgramLauncherComponent = new GuestProgramLauncherComponent(
                 contentsManager,
