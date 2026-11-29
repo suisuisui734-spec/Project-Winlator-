@@ -722,4 +722,5 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="reset_hero_art">Reset loading screen art</string>
     <string name="search">Search</string>
     <string name="refresh">Refresh</string>
+    <string name="maliforge_game_profile">MaliForge GX Game Profile</string>
 </resources>
