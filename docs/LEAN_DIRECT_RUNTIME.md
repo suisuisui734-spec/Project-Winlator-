@@ -77,7 +77,7 @@ The default profile maps shared internal storage to the existing `F:` guest driv
 - RAM Booster/LMK synthetic pressure was removed from the Java runtime, settings UI, config model, community profile export, and native build.
 - Optional MaliForge GX diagnostics are hidden from the normal navigation by default.
 - Repeated driver/wrapper extraction is cached, and the active graphics route is capability-checked before wrapper DLL installation.
-- RootFS is the canonical runtime filesystem for the current compatibility backend; legacy ImageFS references are being removed from active runtime paths.
+- RootFS is the canonical runtime filesystem for the current compatibility backend. Wine/Proton catalog discovery, direct runtime installation, graphics compatibility payload destinations, and prefix-template paths now resolve through RootFS rather than `files/imagefs`.
 
 ## Compatibility backend retained internally
 
