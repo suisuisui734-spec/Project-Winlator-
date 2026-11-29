@@ -128,7 +128,6 @@ import com.winlator.cmod.xenvironment.RootFs;
 import com.winlator.cmod.xenvironment.XEnvironment;
 import com.winlator.cmod.xenvironment.components.ALSAServerComponent;
 import com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent;
-import com.winlator.cmod.xenvironment.components.RamBoosterComponent;
 import com.winlator.cmod.xenvironment.components.PulseAudioComponent;
 import com.winlator.cmod.xenvironment.components.SysVSharedMemoryComponent;
 import com.winlator.cmod.xserver.Drawable;
@@ -1204,10 +1203,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             xServer.setWinlatorHUD(frameRating);
             rootView.addView(frameRating);
 
-            if (environment != null) {
-                RamBoosterComponent ramBoosterComponent = environment.getComponent(RamBoosterComponent.class);
-                if (ramBoosterComponent != null) ramBoosterComponent.setHUD(frameRating);
-            }
         }
         frameRating.enableByUser();
 
@@ -1708,13 +1703,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         // Add the launcher to our environment
         environment.addComponent(guestProgramLauncherComponent);
-        RamBoosterComponent ramBoosterComponent = new RamBoosterComponent(container, shortcut);
-        environment.addComponent(ramBoosterComponent);
         environment.addComponent(new NetworkInfoUpdateComponent(container));
-
-        if (frameRating != null) {
-            ramBoosterComponent.setHUD(frameRating);
-        }
 
         // Initialize fake input for controller emulation - MUST be before Wine starts! Deleting old ones should also be done here ofc.
         // Initialize fake input for controller emulation - MUST be before Wine starts!
