@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Android Windows Gaming Environment · ARM64</strong><br/>
-  <em>Independent Project Winlator development with MaliForge GX graphics diagnostics and runtime work.</em>
+  <em>Android ARM64 Windows compatibility with a Lean Direct Runtime architecture.</em>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
 
 ## About
 
-Project Winlator is an Android ARM64 project based on the Winlator Mali (Bionic Edition) source tree. It is evolving with independent branding, Android UI improvements, diagnostics, and additive MaliForge GX graphics/runtime development.
+Project Winlator is an Android ARM64 project based on the Winlator Mali (Bionic Edition) source tree. Its runtime direction is **Lean Direct Runtime**: preserve the compatibility components Windows games require while eliminating repeated setup work and optional app-side overhead.
 
 The goal is to provide tools and runtime integration for running Windows software and games on Android. Compatibility and performance vary by device, game, driver, and container configuration.
 
@@ -32,19 +32,33 @@ The installer verifies the available upstream base bundle by expected size and S
 
 **Distribution limitation:** the only verified upstream base payload is still published as `imagefs.tzst`. The app now installs it into the RootFS runtime directory, but this change does not magically create independently downloadable base layers or remove the single base archive. The project must publish verified layer artifacts and a versioned manifest before that final packaging dependency can safely be removed.
 
+## Lean Direct Runtime architecture
+
+```text
+Windows game
+   → Wine + only the required CPU compatibility runtime
+   → one selected graphics translation path
+   → Android graphics driver
+   → GPU
+```
+
+The principle is to remove duplicate work, not compatibility that a game depends on. DXVK, VKD3D, and WineD3D are alternatives/paths selected for game requirements, not layers to stack indiscriminately. A universal Windows runtime cannot promise a fully native Android path for every game.
+
+See [Lean Direct Runtime design and validation](docs/LEAN_DIRECT_RUNTIME.md) for cache behavior, retained components, limitations, and the physical-device test plan.
+
 ## Features and status
 
 ### Game Settings Center
 
 The shortcut menu exposes a per-game settings editor for the selected game. It saves supported overrides in the shortcut's own desktop metadata and applies them through the existing launch configuration path. Available controls include display size/mode, graphics driver and configuration, DX wrapper configuration, audio, emulator options, environment variables, and supported per-game performance settings. This avoids manual INI editing for settings the app explicitly supports; it is not a universal editor for every game's private INI schema.
 
-### Winlator Lean Mode (initial implementation)
+### Lean Direct Runtime
 
-A user-selectable setting is available at **Settings → Performance → Winlator Lean Mode**. It is off by default to preserve existing behavior.
+The setting is available at **Settings → Performance → Lean Direct Runtime** and is enabled by default on a clean installation. An explicit saved user choice is preserved.
 
-When enabled for a game session, it bypasses optional guest thread-priority/process scans, optional big-core affinity scans, Android sustained-performance requests, and OEM-specific boost hooks managed by the app. Android Game Mode signaling remains independently configurable. The mode does not remove or disable Wine, Box64/FEX, graphics drivers, Vulkan, audio, input, container management, or Android thermal safeguards.
+It skips optional thread-priority scans, big-core affinity scans, sustained-performance requests, and OEM boost hooks managed by the app. Android Game Mode signaling remains independently configurable. Wine, Box64/FEX, the selected graphics path, audio, input, containers, and Android thermal protection remain available.
 
-This is an initial, focused implementation. It reduces work performed by Winlator's optional performance-management path; it is **not** a claim of higher FPS, lower measured RAM, or lower device temperature. Those outcomes require repeatable testing on physical devices.
+The launch path now avoids PE preflight work in release builds, probes Vulkan capability only when DXVK/VKD3D is selected, caches unchanged wrapper/Gladio/BCn payload extraction, and avoids recreating correct GL/GLX symlinks. This is a setup/overhead reduction; it is **not** a measured FPS or temperature improvement claim.
 
 ### App
 - Android ARM64 source project based on Winlator Mali (Bionic Edition).
