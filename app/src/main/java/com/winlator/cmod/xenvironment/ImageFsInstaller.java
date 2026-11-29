@@ -28,8 +28,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 public abstract class ImageFsInstaller {
-    public static final byte LATEST_VERSION = 21;
+    public static final byte LATEST_VERSION = 22;
     private static final AtomicBoolean isInstalling = new AtomicBoolean(false);
+    private static final String[] ROOT_FS_MODULE_ASSETS = {
+            "rootfs/system.tzst",
+            "rootfs/libraries.tzst",
+            "rootfs/shared-data.tzst"
+    };
 
     private static void resetContainerImgVersions(Context context) {
         ContainerManager manager = new ContainerManager(context);
@@ -68,6 +73,68 @@ public abstract class ImageFsInstaller {
             adrenotoolsManager.extractDriverFromResources(driver);
     }
 
+    private static boolean hasAsset(Context context, String assetName) {
+        try (java.io.InputStream input = context.getAssets().open(assetName)) {
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static boolean hasModularRootFsAssets(Context context) {
+        if (!hasAsset(context, "rootfs/manifest.json")) return false;
+        for (String assetName : ROOT_FS_MODULE_ASSETS) {
+            if (!hasAsset(context, assetName)) return false;
+        }
+        return true;
+    }
+
+    private static boolean hasLegacyRootFsAsset(Context context) {
+        return hasAsset(context, "imagefs.tzst");
+    }
+
+    private static boolean extractModularRootFs(MainActivity activity, File rootDir, DownloadProgressDialog dialog) {
+        final byte compressionRatio = 30;
+        long compressedSize = 0L;
+        for (String assetName : ROOT_FS_MODULE_ASSETS) {
+            compressedSize += FileUtils.getSize(activity, assetName);
+        }
+        final long contentLength = (long)(compressedSize * (100.0f / compressionRatio));
+        AtomicLong totalSizeRef = new AtomicLong();
+
+        for (String assetName : ROOT_FS_MODULE_ASSETS) {
+            boolean success = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, assetName, rootDir, (file, size) -> {
+                if (size > 0) {
+                    long totalSize = totalSizeRef.addAndGet(size);
+                    final int progress = contentLength > 0L
+                            ? Math.min(100, (int)(((float)totalSize / contentLength) * 100))
+                            : 0;
+                    activity.runOnUiThread(() -> dialog.setProgress(progress));
+                }
+                return file;
+            });
+            if (!success) return false;
+        }
+        return true;
+    }
+
+    private static boolean extractLegacyRootFs(MainActivity activity, File rootDir, DownloadProgressDialog dialog) {
+        final byte compressionRatio = 30;
+        final long contentLength = (long)(FileUtils.getSize(activity, "imagefs.tzst") * (100.0f / compressionRatio));
+        AtomicLong totalSizeRef = new AtomicLong();
+
+        return TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, "imagefs.tzst", rootDir, (file, size) -> {
+            if (size > 0) {
+                long totalSize = totalSizeRef.addAndGet(size);
+                final int progress = contentLength > 0L
+                        ? Math.min(100, (int)(((float)totalSize / contentLength) * 100))
+                        : 0;
+                activity.runOnUiThread(() -> dialog.setProgress(progress));
+            }
+            return file;
+        });
+    }
+
     public static void installFromAssets(final MainActivity activity) {
         if (!isInstalling.compareAndSet(false, true)) return;
         AppUtils.keepScreenOn(activity);
@@ -81,18 +148,17 @@ public abstract class ImageFsInstaller {
         Executors.newSingleThreadExecutor().execute(() -> {
             try {
                 clearRootDir(rootDir);
-                final byte compressionRatio = 30;
-                final long contentLength = (long)(FileUtils.getSize(activity, "imagefs.tzst") * (100.0f / compressionRatio));
-                AtomicLong totalSizeRef = new AtomicLong();
-
-                boolean success = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, "imagefs.tzst", rootDir, (file, size) -> {
-                    if (size > 0) {
-                        long totalSize = totalSizeRef.addAndGet(size);
-                        final int progress = (int)(((float)totalSize / contentLength) * 100);
-                        activity.runOnUiThread(() -> dialog.setProgress(progress));
+                boolean success = false;
+                if (hasModularRootFsAssets(activity)) {
+                    success = extractModularRootFs(activity, rootDir, dialog);
+                    // A partial modular extraction must never be mixed with a legacy archive.
+                    if (!success && hasLegacyRootFsAsset(activity)) {
+                        clearRootDir(rootDir);
+                        success = extractLegacyRootFs(activity, rootDir, dialog);
                     }
-                    return file;
-                });
+                } else if (hasLegacyRootFsAsset(activity)) {
+                    success = extractLegacyRootFs(activity, rootDir, dialog);
+                }
 
                 if (success) {
                     installWineFromAssets(activity);
