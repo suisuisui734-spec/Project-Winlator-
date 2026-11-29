@@ -51,6 +51,14 @@ The diagram describes the intended shape, not a claim that every game uses Vulka
 - Separate D8VK and NGlide legacy shims are opt-in and default off. Disabling D8VK restores Wine's builtin `d3d8.dll`; custom Wine-prefix files are not broadly deleted to avoid damaging unrelated game installations.
 - Lean Direct Runtime is the default for a clean installation. The saved preference is respected under Global/Balanced policies; a per-game Cool or Sustained profile remains an explicit override. The setting disables optional app-managed thread-priority scans, big-core affinity scans, sustained-performance requests, and OEM boost hooks; it does not disable compatibility components or Android thermal protection.
 
+## Game-Only launch mode
+
+Shortcut launches default to **Game-Only**: Winlator invokes the existing game handler through Wine directly and does not start the extra `wine explorer /desktop=...` shell command first. This avoids starting the Windows desktop shell for ordinary game shortcuts.
+
+A per-shortcut **Game-Only Launch** option is available in Game Settings Center. Turn it off to use the Wine Explorer desktop path for applications, installers, or launchers that rely on Explorer or desktop-shell behavior. This mode does not remove Wine, Box64/FEX, wineserver, RPC, device services, audio/input services, or other compatibility dependencies. The number of remaining processes is therefore game- and prefix-dependent; no fixed process count is promised.
+
+The launch handler (`winhandler.exe`) remains in place because it owns the existing shortcut argument/working-directory behavior. Bypassing it requires a separate, validated direct-executable launch path, including correct handling for .lnk shortcuts, DOS drive mappings, working directories, and child-process tracking.
+
 ## Deliberately retained
 
 - Wine, the selected Box64/FEX runtime, Wine prefixes, and required Linux userspace.
