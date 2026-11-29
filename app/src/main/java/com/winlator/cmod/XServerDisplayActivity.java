@@ -896,6 +896,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (gameProfile == null || gameProfile.getMode() == com.winlator.cmod.maliforge.gx.GXGameProfile.Mode.CUSTOM) {
             return shortcutProfile;
         }
+        if (gameProfile.getMode() == com.winlator.cmod.maliforge.gx.GXGameProfile.Mode.ADAPTIVE) {
+            com.winlator.cmod.maliforge.gx.GXGameProfile.Mode recommended =
+                    com.winlator.cmod.maliforge.gx.GXAdaptiveProfileStore.loadRecommendedMode(this, shortcut);
+            return com.winlator.cmod.maliforge.gx.GXGameProfile.forMode(recommended)
+                    .getAndroidPerformanceProfile();
+        }
         return gameProfile.getAndroidPerformanceProfile();
     }
 
@@ -946,16 +952,27 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
 
     private void saveGXFramePacingSession() {
-        if (frameRating == null) return; // The Winlator guest-frame HUD is the timestamp source.
-        int targetFps = 60; // Analysis reference only; it is not a frame limiter.
+        if (shortcut == null) return;
+        int targetFps = 60; // Analysis reference only; this is not a frame limiter.
         com.winlator.cmod.maliforge.gx.GXGameProfile gameProfile =
                 com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.loadSavedProfile(this, shortcut);
         if (gameProfile != null && gameProfile.getTargetFps() > 0) {
             targetFps = gameProfile.getTargetFps();
         }
-        com.winlator.cmod.maliforge.gx.GXFramePacingMonitor.Snapshot sample =
-                frameRating.getGXFramePacingSnapshot(targetFps);
-        com.winlator.cmod.maliforge.gx.GXFramePacingSessionStore.save(this, sample, targetFps);
+
+        // WinlatorHUD's guest-frame callback is the only FPS/frame-time source used here.
+        com.winlator.cmod.maliforge.gx.GXFramePacingMonitor.Snapshot sample = frameRating != null
+                ? frameRating.getGXFramePacingSnapshot(targetFps) : null;
+        if (sample != null) {
+            com.winlator.cmod.maliforge.gx.GXFramePacingSessionStore.save(this, sample, targetFps);
+        }
+
+        // Adaptive mode observes this session and adjusts only the Android hint used next launch.
+        if (gameProfile != null
+                && gameProfile.getMode() == com.winlator.cmod.maliforge.gx.GXGameProfile.Mode.ADAPTIVE) {
+            com.winlator.cmod.maliforge.gx.GXAdaptiveProfileStore.observe(
+                    this, shortcut, gameProfile, sample, targetFps);
+        }
     }
 
     private void savePlaytimeData() {

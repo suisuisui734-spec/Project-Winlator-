@@ -84,10 +84,45 @@ public final class GXAdaptiveProfileController {
                 "The same adaptive candidate persisted across the configured observation window.");
     }
 
+    /** Captures bounded state so hysteresis can continue after an app process restart. */
+    public synchronized State snapshotState() {
+        return new State(pendingMode, pendingCount, lastSuggestedAtMillis, lastEvaluationAtMillis);
+    }
+
+    /** Restores only valid state; malformed or stale values are ignored. */
+    public synchronized void restoreState(State state) {
+        reset();
+        if (state == null || state.pendingCount < 0
+                || state.pendingCount >= requiredStableObservations
+                || state.lastSuggestedAtMillis < -1L || state.lastEvaluationAtMillis < -1L
+                || (state.pendingCount > 0 && state.pendingMode == null)) {
+            return;
+        }
+        pendingMode = state.pendingCount == 0 ? null : state.pendingMode;
+        pendingCount = state.pendingCount;
+        lastSuggestedAtMillis = state.lastSuggestedAtMillis;
+        lastEvaluationAtMillis = state.lastEvaluationAtMillis;
+    }
+
     public synchronized void reset() {
         resetPending();
         lastSuggestedAtMillis = -1L;
         lastEvaluationAtMillis = -1L;
+    }
+
+    public static final class State {
+        public final GXGameProfile.Mode pendingMode;
+        public final int pendingCount;
+        public final long lastSuggestedAtMillis;
+        public final long lastEvaluationAtMillis;
+
+        public State(GXGameProfile.Mode pendingMode, int pendingCount,
+                     long lastSuggestedAtMillis, long lastEvaluationAtMillis) {
+            this.pendingMode = pendingMode;
+            this.pendingCount = pendingCount;
+            this.lastSuggestedAtMillis = lastSuggestedAtMillis;
+            this.lastEvaluationAtMillis = lastEvaluationAtMillis;
+        }
     }
 
     private GXGameProfile.Mode selectCandidate(Input input) {

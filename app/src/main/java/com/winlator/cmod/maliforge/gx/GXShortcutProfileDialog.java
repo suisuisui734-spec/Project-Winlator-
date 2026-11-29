@@ -43,6 +43,9 @@ public final class GXShortcutProfileDialog {
 
         if (current != null) {
             currentText += "\nAndroid power policy: " + current.getAndroidPerformanceProfile().toUpperCase(java.util.Locale.ROOT);
+            if (current.getMode() == GXGameProfile.Mode.ADAPTIVE) {
+                currentText += "\n\n" + GXAdaptiveProfileStore.describeRecommendation(context, shortcut);
+            }
         }
 
         String message = currentText + "\n\n"
@@ -56,6 +59,7 @@ public final class GXShortcutProfileDialog {
                 "BALANCED — balanced policy (85% scale / 60 FPS reference)",
                 "PERFORMANCE — sustained Android hint (100% scale reference)",
                 "COMPATIBILITY — conservative policy; keep current graphics backend",
+                "ADAPTIVE — learn from real frame pacing and Android device state",
                 "Clear saved profile"
         };
 
@@ -63,7 +67,7 @@ public final class GXShortcutProfileDialog {
                 .setTitle(R.string.maliforge_game_profile)
                 .setMessage(message)
                 .setItems(options, (dialog, which) -> {
-                    if (which == 4) {
+                    if (which == 5) {
                         boolean removed = store.delete(containerId, gameId);
                         Toast.makeText(context,
                                 removed ? "Saved game profile cleared." : "Unable to clear the saved game profile.",
@@ -76,11 +80,15 @@ public final class GXShortcutProfileDialog {
                         case 0: mode = GXGameProfile.Mode.ECO; break;
                         case 2: mode = GXGameProfile.Mode.PERFORMANCE; break;
                         case 3: mode = GXGameProfile.Mode.COMPATIBILITY; break;
+                        case 4: mode = GXGameProfile.Mode.ADAPTIVE; break;
                         case 1:
                         default: mode = GXGameProfile.Mode.BALANCED; break;
                     }
 
                     boolean saved = store.save(containerId, gameId, GXGameProfile.forMode(mode));
+                    if (mode != GXGameProfile.Mode.ADAPTIVE) {
+                        GXAdaptiveProfileStore.clear(context, shortcut);
+                    }
                     Toast.makeText(context,
                             saved ? mode.name() + " profile saved for " + shortcut.name
                                     : "Unable to save the game profile.",
