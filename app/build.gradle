@@ -194,6 +194,11 @@ tasks.register("prepareModularRootFs") {
     }
 }
 
+// Keep the previous task name available for local scripts and CI callers.
+tasks.register("downloadAssets") {
+    dependsOn("prepareModularRootFs")
+}
+
 tasks.register("prepareKotlinBuildScriptModel"){}
 preBuild.dependsOn(prepareModularRootFs)
 
