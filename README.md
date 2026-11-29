@@ -36,6 +36,7 @@ The native-style goal is to remove duplicate wrappers, repeated setup work, and 
 ## Current implementation status
 
 - Game Library is the default home screen.
+- **Add PC Game** imports a `.exe` from shared internal storage and creates the first default Runtime Profile automatically when an installed Windows runtime is available.
 - **Add PC Game** imports a selected Windows `.exe` directly from shared internal storage, creates a default compatibility profile on first use when needed, and adds the game to the library without requiring manual profile setup.
 - Game-Only launch skips the extra Wine Explorer desktop shell for ordinary game shortcuts.
 - Runtime Profiles are a secondary configuration surface.
@@ -50,7 +51,7 @@ The native-style goal is to remove duplicate wrappers, repeated setup work, and 
 
 This repository retains an existing ARM64 Windows-compatibility backend and gradually changes its front end and runtime architecture into a separate game launcher product. Internal source package names and some compatibility modules still reflect that legacy code lineage; they are implementation details, not the intended product experience.
 
-## Current implementation status
+## Technical implementation details
 
 ### Game Settings Center
 
