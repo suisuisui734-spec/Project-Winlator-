@@ -92,21 +92,10 @@ public abstract class ImageFsInstaller {
         Executors.newSingleThreadExecutor().execute(() -> {
             try {
                 File imageFsArchive = obtainImageFsArchive(activity, dialog);
-                SettingsFragment.resetEmulatorsVersion(activity);
-                clearRootDir(rootDir);
-                final long estimatedExtractedSize = Math.max(imageFsArchive.length() * 100L / 30L, 1L);
-                AtomicLong totalSizeRef = new AtomicLong();
-
-                boolean success = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, imageFsArchive, rootDir, (file, size) -> {
-                    if (size > 0) {
-                        long totalSize = totalSizeRef.addAndGet(size);
-                        final int progress = 25 + (int)Math.min(75L, (totalSize * 75L) / estimatedExtractedSize);
-                        activity.runOnUiThread(() -> dialog.setProgress(progress));
-                    }
-                    return file;
-                });
+                boolean success = installRootFsTransactionally(activity, imageFsArchive, rootDir, dialog);
 
                 if (success) {
+                    SettingsFragment.resetEmulatorsVersion(activity);
                     installWineFromAssets(activity);
                     installDriversFromAssets(activity);
                     imageFs.createImgVersionFile(LATEST_VERSION);
@@ -132,6 +121,75 @@ public abstract class ImageFsInstaller {
         });
     }
 
+
+    /**
+     * Install into a staging directory first, then swap it into place. A failed extraction
+     * leaves the existing RootFS intact. The existing home directory is moved into the
+     * staged tree so user files survive a successful version migration.
+     */
+    private static boolean installRootFsTransactionally(MainActivity activity, File archive, File rootDir,
+                                                        DownloadProgressDialog dialog) {
+        File parent = rootDir.getParentFile();
+        if (parent == null) return false;
+        File staging = new File(parent, rootDir.getName() + ".installing");
+        File backup = new File(parent, rootDir.getName() + ".backup");
+
+        // Recover a previous interrupted swap before beginning a new installation.
+        if (!rootDir.exists() && backup.exists() && !backup.renameTo(rootDir)) {
+            Log.e(TAG, "Unable to recover previous RootFS backup");
+            return false;
+        }
+        if (rootDir.exists() && backup.exists()) FileUtils.delete(backup);
+        FileUtils.delete(staging);
+        if (!staging.mkdirs() && !staging.isDirectory()) {
+            Log.e(TAG, "Unable to create RootFS staging directory");
+            return false;
+        }
+
+        final long estimatedExtractedSize = Math.max(archive.length() * 100L / 30L, 1L);
+        AtomicLong totalSizeRef = new AtomicLong();
+        boolean extracted = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, archive, staging, (file, size) -> {
+            if (size > 0) {
+                long totalSize = totalSizeRef.addAndGet(size);
+                final int progress = 25 + (int)Math.min(75L, (totalSize * 75L) / estimatedExtractedSize);
+                activity.runOnUiThread(() -> dialog.setProgress(progress));
+            }
+            return file;
+        });
+        if (!extracted) {
+            FileUtils.delete(staging);
+            return false;
+        }
+
+        boolean oldRootMoved = false;
+        boolean homeMoved = false;
+        File oldHome = new File(backup, "home");
+        File stagedHome = new File(staging, "home");
+        try {
+            if (rootDir.exists()) {
+                if (!rootDir.renameTo(backup)) throw new IOException("Unable to move current RootFS to backup");
+                oldRootMoved = true;
+            }
+
+            File backupHome = new File(backup, "home");
+            if (oldRootMoved && backupHome.exists()) {
+                FileUtils.delete(stagedHome);
+                if (!backupHome.renameTo(stagedHome)) throw new IOException("Unable to preserve existing home directory");
+                homeMoved = true;
+            }
+
+            if (!staging.renameTo(rootDir)) throw new IOException("Unable to activate staged RootFS");
+            if (backup.exists()) FileUtils.delete(backup);
+            return true;
+        } catch (Exception error) {
+            Log.e(TAG, "RootFS swap failed; restoring previous installation", error);
+            if (homeMoved && stagedHome.exists()) stagedHome.renameTo(oldHome);
+            if (rootDir.exists() && !rootDir.equals(staging)) FileUtils.delete(rootDir);
+            if (oldRootMoved && backup.exists()) backup.renameTo(rootDir);
+            FileUtils.delete(staging);
+            return false;
+        }
+    }
 
     private static File obtainImageFsArchive(MainActivity activity, DownloadProgressDialog dialog) throws Exception {
         File runtimeDir = new File(activity.getFilesDir(), "runtime-assets");
