@@ -49,118 +49,108 @@ The native-style goal is to remove duplicate wrappers, repeated setup work, and 
 
 This repository retains an existing ARM64 Windows-compatibility backend and gradually changes its front end and runtime architecture into a separate game launcher product. Internal source package names and some compatibility modules still reflect that legacy code lineage; they are implementation details, not the intended product experience.
 
-## Features and status
+## Current implementation status
 
 ### Game Settings Center
 
-The shortcut menu exposes a per-game settings editor for the selected game. It saves supported overrides in the shortcut's own desktop metadata and applies them through the existing launch configuration path. Available controls include display size/mode, graphics driver and configuration, DX wrapper configuration, audio, emulator options, environment variables, and supported per-game performance settings. This avoids manual INI editing for settings the app explicitly supports; it is not a universal editor for every game's private INI schema.
+The Game Library exposes per-game launch settings for supported options: display size/mode, graphics path, audio, CPU translation preferences, environment variables, controls, and thermal policy. Settings are applied through the game's saved profile. The editor does not claim to understand every game's private INI format.
 
-### Lean Direct Runtime
+### Lean execution backend
 
-The setting is available at **Settings → Performance → Lean Direct Runtime** and is enabled by default on a clean installation. The saved choice is respected under Global/Balanced policies; choosing a per-game Cool or Sustained profile is an explicit profile override.
+The current Windows compatibility provider:
+- Skips the extra Wine Explorer desktop shell for ordinary Game-Only launches.
+- Checks graphics capability before installing/activating a selected wrapper.
+- Caches unchanged wrapper/Gladio/BCn payloads rather than decompressing on every launch.
+- Avoids advisory PE preflight and redundant `ldd` work in normal release launches.
+- Keeps required Wine, Box64/FEX, graphics, audio, input, and display components.
+- Has removed the synthetic RAM Booster/LMK-pressure feature.
 
-It skips optional thread-priority scans, big-core affinity scans, sustained-performance requests, and OEM boost hooks managed by the app. Android Game Mode signaling remains independently configurable. Wine, Box64/FEX, the selected graphics path, audio, input, containers, and Android thermal protection remain available.
+This reduces avoidable setup work and optional background activity. It is not proof of native execution or a measured FPS/temperature gain.
 
-The launch path now avoids PE preflight work in release builds, probes Vulkan capability only when DXVK/VKD3D is selected, caches unchanged wrapper/Gladio/BCn payload extraction, and avoids recreating correct GL/GLX symlinks. This is a setup/overhead reduction; it is **not** a measured FPS or temperature improvement claim.
+### Graphics diagnostics status
 
-### App
-- Android ARM64 source project based on Winlator Mali (Bionic Edition).
-- Project Winlator branding and refreshed navigation.
-- Existing drivers, wrappers, and defaults are to be preserved; new work should be additive and reversible.
-
-### MaliForge GX
-MaliForge GX is the graphics diagnostics and native-runtime integration workstream.
+MaliForge GX remains an optional development diagnostics workstream, not a production game renderer.
 
 | Component | Status |
 |---|---|
-| Host Vulkan diagnostics and GPU/driver information | Implemented in code; CI validation |
-| Vulkan instance creation and GPU/queue-family discovery | Implemented |
-| Minimal host Vulkan logical-device and graphics-queue bootstrap | Implemented diagnostic/bootstrap path |
-| Host Vulkan command-buffer buffer-copy smoke test | Implemented in native runtime; device result depends on execution |
-| Host Vulkan offscreen image clear/read-back smoke test | Implemented in native runtime; device result depends on execution |
-| Host Vulkan color-attachment render-pass execution/read-back test | Implemented in native runtime; device result depends on execution |
-| Guest Vulkan queue-submit/present pass-through telemetry | Implemented in diagnostic layer; per-game results require opt-in launch and hardware runtime |
-| Diagnostics report copy/share | Implemented |
-| Guest Vulkan renderer / complete game rendering path | Not complete or verified |
-| Surface/swapchain, shaders, full guest ICD integration | Not yet complete |
-| Physical Mali/MediaTek device testing | Pending |
+| Host Vulkan diagnostics and device/queue discovery | Implemented in code; CI validation |
+| Basic host Vulkan buffer-copy and offscreen image smoke tests | Implemented; device result depends on execution |
+| Guest Vulkan queue/present diagnostics | Opt-in diagnostic layer; per-game results require hardware testing |
+| Complete guest Vulkan renderer / replacement ICD | Not implemented or verified |
+| Full native game renderer | Not implemented |
+| Physical MediaTek/Mali device testing | Pending |
 
-These features do **not** mean a complete Vulkan renderer or guest graphics driver is ready. Device compatibility, stability, and performance require real-device validation.
+Diagnostics are hidden from the normal navigation by default. They must not run as a required layer in the standard Game-Only path.
 
-## Functional roadmap
+## Product roadmap
 
-- **Diagnostics:** structured report/export, privacy-aware information handling, environment summary.
-- **Profiles & recovery:** compatibility profiles, configuration snapshots, safe profile import/export.
-- **Launch troubleshooting:** launch status, common error explanations, optional recovery.
-- **Performance & thermal:** measured telemetry and reversible presets; no unverified FPS claims.
-- **Storage:** usage visibility and safer maintenance.
-- **Controls:** layout backup/restore, controller checks, accessibility.
-- **Graphics runtime:** staged tests and integration after prerequisites and device validation.
+- **Game Library:** import flows, artwork, search, sorting, play history, and stable shortcut lifecycle.
+- **Execution providers:** define a small provider contract separating genuine ARM64/native builds from Windows compatibility launches.
+- **Automatic routing:** inspect executable architecture and supported graphics API requirements, then choose only the minimum compatible route.
+- **Per-game profiles:** keep CPU, graphics, audio, controller, and display configuration attached to each game.
+- **Session management:** launch state, reliable child-process tracking, return-to-library behavior, and crash recovery.
+- **Device validation:** repeatable sustained-session benchmarks for FPS, 1% lows, frame times, CPU/GPU use, temperature, battery, and crashes.
+- **Native ports:** integrate only when a real Android/ARM64 game build or game-specific port is available.
 
-See [Functional Feature Roadmap](docs/PROJECT_WINLATOR_FUNCTIONAL_FEATURE_ROADMAP.md) and the documentation in [docs](docs/).
+See [the universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md), [runtime implementation and validation](docs/LEAN_DIRECT_RUNTIME.md), and the documentation in [docs](docs/).
 
-## Registered upstream sources
+## Technical provenance
 
-NXForge tracks external source repositories as pinned Git submodules under the upstream directory:
+The current Windows compatibility backend descends from the Winlator Mali/Bionic source tree and selected upstream components. This is implementation lineage, not the intended NXFORGE user experience. Third-party components retain their respective licenses and attribution.
 
+Registered upstream references:
+- [Winlator Mali/Bionic](https://github.com/Pipetto-crypto/winlator) — source lineage for the current compatibility backend.
+- [Winlator Classic](https://github.com/brunodev85/winlator) — LGPL-2.1; runtime source reference for compatible components.
 - [GameNative](https://github.com/utkarshdalal/GameNative) — GPL-3.0; game-library and service-integration source reference.
-- [Winlator Classic](https://github.com/brunodev85/winlator) — LGPL-2.1; runtime source reference for selected compatible changes.
-- [GameHub Lite](https://github.com/Producdevity/gamehub-lite) — reference-only community APK patcher; no LICENSE file was detected, so its code and patches are not cleared for reuse.
+- [GameHub Lite](https://github.com/Producdevity/gamehub-lite) — reference-only; no license clearance for reuse of its code or patches.
 
-These submodules preserve provenance and reproducible commit pins; they are not linked into the Android APK as additional apps or runtimes. The existing Winlator Mali/Bionic runtime remains the app base. See upstream/UPSTREAMS.md for clone, validation, sync, and license instructions.
-
-Clone with source references:
-
-    git clone --recurse-submodules https://github.com/suisuisui734-spec/Project-Winlator-.git
+Submodules preserve provenance and reproducible source pins; they are not shipped as separate Android apps. See `upstream/UPSTREAMS.md` for clone, validation, synchronization, and license instructions.
 
 ## Installation
 
-No verified Project Winlator release APK is linked here yet. When releases are published, use the repository **Releases** page and review release notes and compatibility details.
-
-Do not assume an APK from an upstream Winlator Mali release is a Project Winlator build.
+A verified NXFORGE FUSION release APK is not available yet. Do not treat an upstream Windows-compatibility app build as a NXFORGE release. When releases are published, use the repository **Releases** page and review device compatibility notes.
 
 ## Build from source
 
-Clone this repository:
-
 ```bash
-git clone https://github.com/suisuisui734-spec/Project-Winlator-.git
+git clone --recurse-submodules https://github.com/suisuisui734-spec/Project-Winlator-.git
 cd Project-Winlator-
-./gradlew tasks
+./gradlew :app:testStandardDebugUnitTest :app:lintStandardDebug
+./gradlew :app:assembleStandardDebug
 ```
 
-Use the Gradle tasks and CI workflow files to confirm the current Android SDK, JDK, NDK, build variants, and APK output paths. On Windows, use `gradlew.bat`.
+Use the CI workflow to confirm the active JDK, Android SDK, NDK, flavor, and APK output path. On Windows, use `gradlew.bat`.
 
 ## Compatibility and testing
 
 - Platform: Android.
-- Primary architecture: ARM64 (arm64-v8a).
-- Compatibility depends on device, Android version, GPU, driver, and game.
-- CI validates build integration but cannot replace physical-device tests.
-- Performance gains are not guaranteed; claims require repeatable measurements.
+- Primary host ABI: ARM64 (arm64-v8a).
+- A true native route requires a real compatible Android/ARM64 game build.
+- Windows x86/x64 game support depends on CPU translation, Windows APIs, graphics APIs, device drivers, and game-specific requirements.
+- CI validates source/build integration; it cannot replace physical-device testing.
+- No universal compatibility, native-equivalent FPS, or thermal guarantee is claimed.
 
 ## Development principles
 
-Preserve upstream source modifications, drivers, wrappers, and existing defaults. Prefer additive, reversible changes and document any user-selectable option and its impact.
+Keep the normal user flow launcher-first. Hide internal compatibility machinery behind execution providers, avoid redundant runtime layers, preserve user game data, and make every optimization measurable and reversible.
 
 ## Roadmap
 
-- [x] Project Winlator branding foundation (launcher resources, palette, drawer cover/header, toolbar and navigation)
-- [x] Vulkan host diagnostics/preflight
-- [x] Minimal host Vulkan logical-device bootstrap
-- [x] Diagnostics report copy/share
-- [ ] Full dashboard and library redesign
-- [ ] Profiles, recovery, troubleshooting, storage and controls features
-- [x] Host Vulkan command-buffer transfer smoke test (buffer copy, queue submit, fence and data verification)
-- [x] Host Vulkan image allocation/layout-transition/clear/read-back smoke test
-- [ ] Offscreen Vulkan shader/graphics-pipeline test harness and game-renderer integration
-- [ ] Renderer/runtime validation on physical devices
-- [ ] Publish verified releases and device-specific test reports
+- [x] NXFORGE application branding and application ID for the standard build.
+- [x] Game Library as the default home screen.
+- [x] Game-Only launch path without the extra Wine Explorer shell.
+- [x] Runtime Profiles moved to a secondary navigation section.
+- [x] Synthetic RAM-pressure booster removed.
+- [x] Universal native-style execution architecture documented.
+- [ ] Execution-provider contract and separate native/Windows compatibility providers.
+- [ ] Automatic per-game CPU and graphics route selection.
+- [ ] Full physical-device validation on MediaTek/Mali hardware.
+- [ ] Verified NXFORGE APK release and game compatibility reports.
 
-## Credits and upstream
+## Credits
 
-Project Winlator builds on Winlator Mali/Bionic and upstream Winlator components. Third-party components retain their respective licenses and attribution. Refer to source headers, bundled license files, and upstream documentation for specific credits and licensing.
+NXFORGE FUSION uses third-party open-source components for its current Windows compatibility backend. Their copyright notices, license files, and upstream attributions must remain intact. Refer to source headers and bundled license files for the applicable terms.
 
 ---
 
-<p align="center"><strong>Project Winlator</strong><br/>Android ARM64 Windows gaming development</p>
+<p align="center"><strong>NXFORGE FUSION</strong><br/>Universal PC Game Launcher for Android</p>
