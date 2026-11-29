@@ -24,6 +24,12 @@ The goal is to provide tools and runtime integration for running Windows softwar
 
 The app is adopting a distinct navy, cyan, and amber visual identity. Launcher icon resources, drawer cover/header, palette, toolbar, and navigation styling have been refreshed. The full screen redesign is still in progress.
 
+## Modular RootFS (development branch)
+
+The `feature/modular-rootfs-runtime` branch builds three Zstandard-compressed RootFS layers from the current upstream RootFS archive: system files, libraries, and shared data. The APK receives the generated layers under `rootfs/`; the source archive stays under the Gradle build directory and is not added as an app asset. At install time, the layers are extracted in order into the existing private RootFS directory, after which Wine and graphics-driver installation continue through the existing path.
+
+This is a modular packaging and installation change, not a replacement for the Linux filesystem itself. The runtime still needs a coherent RootFS, and the initial layer generation still uses the existing upstream archive as its source. Separate compression can increase or decrease total bytes; APK-size, install-time, RAM, thermal, and FPS changes must be measured rather than assumed. See [Modular RootFS design](docs/MODULAR_ROOTFS.md).
+
 ## Features and status
 
 ### Winlator Lean Mode (initial implementation)
