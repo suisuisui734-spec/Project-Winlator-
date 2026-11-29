@@ -8,12 +8,12 @@
     <string name="edit">Edit</string>
     <string name="remove">Remove</string>
     <string name="add">Add</string>
-    <string name="shortcuts">Shortcuts</string>
-    <string name="containers">Containers</string>
+    <string name="shortcuts">Game Library</string>
+    <string name="containers">Runtime Profiles</string>
     <string name="input_controls">Input Controls</string>
     <string name="no_items_to_display">No items to display</string>
-    <string name="new_container">New Container</string>
-    <string name="edit_container">Edit Container</string>
+    <string name="new_container">New Runtime Profile</string>
+    <string name="edit_container">Edit Runtime Profile</string>
     <string name="creating_container">Creating Container…</string>
     <string name="removing_container">Removing Container…</string>
     <string name="duplicating_container">Duplicating Container…</string>
@@ -728,11 +728,11 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="maliforge_game_profile">MaliForge GX Game Profile</string>
 
     <string name="nxforge_brand_name">NXFORGE FUSION</string>
-    <string name="nxforge_brand_tagline">MEDIATEK PERFORMANCE EDITION</string>
+    <string name="nxforge_brand_tagline">UNIVERSAL PC GAME LAUNCHER · ANDROID</string>
     <string name="nxforge_library_kicker">NXFORGE // GAME LIBRARY</string>
     <string name="nxforge_library_title">Your games</string>
     <string name="nxforge_library_subtitle">One library for your PC games and launch profiles.</string>
     <string name="nxforge_runtime_kicker">NXFORGE // RUNTIME</string>
-    <string name="nxforge_runtime_title">Your containers</string>
-    <string name="nxforge_runtime_subtitle">Keep each Windows environment isolated and ready to launch.</string>
+    <string name="nxforge_runtime_title">Runtime profiles</string>
+    <string name="nxforge_runtime_subtitle">Manage the execution profiles used by your PC games.</string>
 </resources>
