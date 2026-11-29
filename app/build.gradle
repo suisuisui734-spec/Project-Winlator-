@@ -169,7 +169,7 @@ android {
         standard {
             dimension "version"
             applicationId "com.winlator.mali"
-            resValue "string", "app_name", "Project Winlator"
+            resValue "string", "app_name", "NXForge Fusion"
         }
         ludashi {
             dimension "version"

@@ -1,4 +1,5 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/shortcut_game_profile" android:title="@string/maliforge_game_profile" android:icon="@drawable/icon_info" android:iconTint="?attr/colorAccent" />
     <item android:id="@+id/shortcut_settings" android:title="@string/settings" android:icon="@drawable/icon_popup_menu_settings" android:iconTint="?attr/colorAccent" />
     <item android:id="@+id/shortcut_manage_cover_art" android:title="@string/manage_cover_art" android:icon="@drawable/icon_image_picker" android:iconTint="?attr/colorAccent" />
     <item android:id="@+id/shortcut_manage_hero_art" android:title="@string/manage_hero_art" android:icon="@drawable/icon_image_picker" android:iconTint="?attr/colorAccent" />

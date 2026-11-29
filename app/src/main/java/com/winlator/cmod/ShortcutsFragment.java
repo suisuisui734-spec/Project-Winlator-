@@ -635,7 +635,10 @@ public class ShortcutsFragment extends Fragment {
 
             listItemMenu.setOnMenuItemClickListener((menuItem) -> {
                 int itemId = menuItem.getItemId();
-                if (itemId == R.id.shortcut_settings) {
+                if (itemId == R.id.shortcut_game_profile) {
+                    com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.show(context, shortcut);
+                }
+                else if (itemId == R.id.shortcut_settings) {
                     (new ShortcutSettingsDialog(ShortcutsFragment.this, shortcut)).show();
                 }
                 else if (itemId == R.id.shortcut_remove) {

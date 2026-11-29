@@ -16,7 +16,7 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:id="@+id/Toolbar"
-            android:background="#111C2C"
+            android:background="?attr/gamingToolbarColor"
             android:elevation="0dp"
             app:layout_scrollFlags="enterAlways|scroll"
             app:title=""
@@ -52,7 +52,7 @@
     </LinearLayout>
 
     <com.google.android.material.navigation.NavigationView
-        android:layout_width="272dp"
+        android:layout_width="288dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
         android:id="@+id/NavigationView"

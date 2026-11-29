@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/nxforge-fusion-profiles
       - nxforge-helio-g99-g100
       - feature/helio-g100-mali-optimization
       - feature/helio-g100-performance-phase2
