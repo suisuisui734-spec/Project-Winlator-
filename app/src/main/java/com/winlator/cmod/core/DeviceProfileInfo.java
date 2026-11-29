@@ -21,9 +21,11 @@ public final class DeviceProfileInfo {
         StringBuilder summary = new StringBuilder();
         summary.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL);
 
+        String socModel = "";
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && Build.SOC_MODEL != null
                 && !Build.SOC_MODEL.trim().isEmpty()) {
-            summary.append("\nSoC: ").append(Build.SOC_MODEL);
+            socModel = Build.SOC_MODEL;
+            summary.append("\nSoC: ").append(socModel);
         } else {
             summary.append("\nSoC: Not exposed by Android");
         }
@@ -74,6 +76,14 @@ public final class DeviceProfileInfo {
         } else {
             summary.append("\nGraphics profile: capability recommendations only; no driver is installed or replaced.");
         }
+
+        if (HelioSocProfile.isG99G100MaliTarget(
+                socModel, Build.HARDWARE, Build.BOARD, Build.PRODUCT, renderer)) {
+            summary.append("\nTarget SoC family: MediaTek Helio G99/G100 (MT6789 + Mali-G57) detected.");
+            summary.append("\nTarget profile status: diagnostics only; game settings and drivers are unchanged.");
+            summary.append("\nCPU policy: leave core scheduling to Android by default and keep thermal protections enabled.");
+        }
+
         return summary.toString();
     }
 
