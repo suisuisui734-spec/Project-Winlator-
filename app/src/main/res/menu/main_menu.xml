@@ -16,7 +16,7 @@
         </menu>
     </item>
 
-    <item android:title="RUNTIME TOOLS">
+    <item android:title="RUNTIME &amp; DRIVERS">
         <menu>
             <group android:id="@+id/group_tools" android:checkableBehavior="single">
                 <item
@@ -30,7 +30,7 @@
                 <item
                     android:id="@+id/main_menu_community_configs"
                     android:icon="@drawable/ic_community_configs"
-                    android:title="Community Configs" />
+                    android:title="Game Profiles" />
                 <item
                     android:id="@+id/main_menu_file_manager"
                     android:icon="@drawable/icon_menu_file_manager"
@@ -42,7 +42,8 @@
                 <item
                     android:id="@+id/main_menu_maliforge_gx"
                     android:icon="@drawable/ic_graphics_management"
-                    android:title="MaliForge GX Control Center" />
+                    android:title="MaliForge GX Diagnostics"
+                    android:visible="false" />
                 <item
                     android:id="@+id/main_menu_adrenotools_gpu_drivers"
                     android:icon="@drawable/ic_graphics_enhancements"
@@ -51,7 +52,7 @@
         </menu>
     </item>
 
-    <item android:title="LAUNCHER">
+    <item android:title="ADVANCED">
         <menu>
             <group android:id="@+id/group_system" android:checkableBehavior="single">
                 <item
