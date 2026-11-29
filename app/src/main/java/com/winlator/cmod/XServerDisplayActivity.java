@@ -124,7 +124,7 @@ import com.winlator.cmod.winhandler.MouseEventFlags;
 import com.winlator.cmod.winhandler.TaskManagerDialog;
 import com.winlator.cmod.winhandler.WinHandler;
 import com.winlator.cmod.xconnector.UnixSocketConfig;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 import com.winlator.cmod.xenvironment.XEnvironment;
 import com.winlator.cmod.xenvironment.components.ALSAServerComponent;
 import com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent;
@@ -171,7 +171,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     protected Container container;
     private XServer xServer;
     private InputControlsManager inputControlsManager;
-    private ImageFs imageFs;
+    private RootFs rootFs;
     private WinlatorHUD frameRating = null;
     private HudDataSource hudDataSource = null;
     private Runnable editInputControlsCallback;
@@ -454,10 +454,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
         });
 
-        imageFs = ImageFs.find(this);
+        rootFs = RootFs.find(this);
 
         // Prepare dev/input directory - actual event files created after shortcut is loaded
-        File devInputDir = new File(imageFs.getRootDir(), "dev/input");
+        File devInputDir = new File(rootFs.getRootDir(), "dev/input");
         if (devInputDir.exists() || devInputDir.mkdirs()) {
             for (int i = 0; i < 4; i++) {
                 File eventFile = new File(devInputDir, "event" + i);
@@ -551,7 +551,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         String wineVersion = container.getWineVersion();
         wineInfo = WineInfo.fromIdentifier(this, contentsManager, wineVersion);
 
-        imageFs.setWinePath(wineInfo.path);
+        rootFs.setWinePath(wineInfo.path);
 
         ProcessHelper.removeAllDebugCallbacks();
         if (enableLogs) {
@@ -1386,7 +1386,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     // private void extractInputDLLs() {
     //     String inputAsset = "input_dlls.tzst";
-    //     File wineFolder = new File(imageFs.getWinePath() + "/lib/wine/");
+    //     File wineFolder = new File(rootFs.getWinePath() + "/lib/wine/");
     //     boolean success = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, inputAsset, wineFolder);
     //     if (!success)
     //         Log.d("XServerDisplayActivity", "Failed to extract input dlls");
@@ -1420,7 +1420,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     private void setupWineSystemFiles() {
         String appVersion = String.valueOf(AppUtils.getVersionCode(this));
-        String imgVersion = String.valueOf(imageFs.getVersion());
+        String imgVersion = String.valueOf(rootFs.getVersion());
         boolean containerDataChanged = false;
 
         if (!container.getExtra("appVersion").equals(appVersion) || !container.getExtra("imgVersion").equals(imgVersion)) {
@@ -1510,7 +1510,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         // Set environment variables
         envVars.put("LC_ALL", lc_all);
-        envVars.put("WINEPREFIX", imageFs.wineprefix);
+        envVars.put("WINEPREFIX", rootFs.wineprefix);
 
         boolean enableWineDebug = com.winlator.cmod.logs.LogFiles.isOn(this, "enable_wine_debug");
         String wineDebugChannels = preferences.getString("wine_debug_channels", SettingsFragment.DEFAULT_WINE_DEBUG_CHANNELS);
@@ -1532,8 +1532,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         // Clear any temporary directory
-        String rootPath = imageFs.getRootDir().getPath();
-        FileUtils.clear(imageFs.getTmpDir());
+        String rootPath = rootFs.getRootDir().getPath();
+        FileUtils.clear(rootFs.getTmpDir());
 
 
         GraphicsCapabilities graphicsCapabilities = GraphicsCapabilityDetector.detect(this);
@@ -1622,7 +1622,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
 
         // Create our overall XEnvironment with various components
-        environment = new XEnvironment(this, imageFs);
+        environment = new XEnvironment(this, rootFs);
         if (emulationService != null) emulationService.setEnvironment(environment);
         environment.addComponent(
                 new SysVSharedMemoryComponent(
@@ -1674,7 +1674,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         // Initialize fake input for controller emulation - MUST be before Wine starts! Deleting old ones should also be done here ofc.
         // Initialize fake input for controller emulation - MUST be before Wine starts!
-        File devInputDir = new File(imageFs.getRootDir(), "dev/input");
+        File devInputDir = new File(rootFs.getRootDir(), "dev/input");
         if (devInputDir.exists() || devInputDir.mkdirs()) {
              // Cleanup moved to onCreate
         }
@@ -2411,7 +2411,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         Log.d("GraphicsDriverExtraction", "Adrenotools DriverID: " + adrenoToolsDriverId);
 
-        File rootDir = imageFs.getRootDir();
+        File rootDir = rootFs.getRootDir();
 
         if (dxwrapper.contains("dxvk")) {
             DXVKConfigDialog.setEnvVars(this, dxwrapperConfig, envVars);
@@ -2430,13 +2430,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             envVars.put("MESA_VK_WSI_DEBUG", "sw");
         }
 
-        envVars.put("VK_ICD_FILENAMES", imageFs.getShareDir() + "/vulkan/icd.d/wrapper_icd.aarch64.json");
+        envVars.put("VK_ICD_FILENAMES", rootFs.getShareDir() + "/vulkan/icd.d/wrapper_icd.aarch64.json");
         envVars.put("GLADIO_NO_ERROR", "1");
 
         Log.d("XServerDisplayActivity", "Extracting graphics driver files");
         // The selected wrapper build; all of them install as the same ICD, so the chosen one is written each launch.
         String driverFile = "graphics_driver/" + (Container.isSupportedGraphicsDriver(graphicsDriver) ? graphicsDriver : Container.DEFAULT_GRAPHICS_DRIVER) + ".tzst";
-        // Two of the 1.1-era archives were packed on macOS and carry ._* / .DS_Store metadata; keep it out of imagefs.
+        // Two of the 1.1-era archives were packed on macOS and carry ._* / .DS_Store metadata; keep it out of rootfs.
         com.winlator.cmod.core.OnExtractFileListener skipMacMetadata = (file, size) ->
             file.getName().startsWith("._") || file.getName().equals(".DS_Store") ? null : file;
 
@@ -2487,7 +2487,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         if (adrenoToolsDriverId != "System") {
             AdrenotoolsManager adrenotoolsManager = new AdrenotoolsManager(this);
-            adrenotoolsManager.setDriverById(envVars, imageFs, adrenoToolsDriverId);
+            adrenotoolsManager.setDriverById(envVars, rootFs, adrenoToolsDriverId);
         }
 
         String vulkanVersion = graphicsDriverConfig.get("vulkanVersion");
@@ -2614,8 +2614,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private void extractDXWrapperFiles(String dxwrapper) {
         final String[] dlls = {"d3d10.dll", "d3d10_1.dll", "d3d10core.dll", "d3d11.dll", "d3d12.dll", "d3d12core.dll", "d3d8.dll", "d3d9.dll", "dxgi.dll", "ddraw.dll", "d3dimm.dll"};
 
-        File rootDir = imageFs.getRootDir();
-        File windowsDir = new File(rootDir, ImageFs.WINEPREFIX + "/drive_c/windows");
+        File rootDir = rootFs.getRootDir();
+        File windowsDir = new File(rootDir, RootFs.WINEPREFIX + "/drive_c/windows");
 
         if (dxwrapper.contains("dxvk")) {
             Log.d(TAG, "Extracting DXVK wrapper files, version: " + dxwrapper);
@@ -2733,9 +2733,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     
     private void extractWinComponentFiles() {
         Log.d("XServerDisplayActivity", "Extracting WinComponents");
-        File rootDir = imageFs.getRootDir();
-        File windowsDir = new File(rootDir, ImageFs.WINEPREFIX+"/drive_c/windows");
-        File systemRegFile = new File(rootDir, ImageFs.WINEPREFIX+"/system.reg");
+        File rootDir = rootFs.getRootDir();
+        File windowsDir = new File(rootDir, RootFs.WINEPREFIX+"/drive_c/windows");
+        File systemRegFile = new File(rootDir, RootFs.WINEPREFIX+"/system.reg");
 
         try {
             JSONObject wincomponentsJSONObject = new JSONObject(FileUtils.readString(this, "wincomponents/wincomponents.json"));
@@ -2770,17 +2770,17 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private void restoreOriginalDllFiles(final String... dlls) {
-        File rootDir = imageFs.getRootDir();
-        File windowsDir = new File(rootDir, ImageFs.WINEPREFIX+"/drive_c/windows");
+        File rootDir = rootFs.getRootDir();
+        File windowsDir = new File(rootDir, RootFs.WINEPREFIX+"/drive_c/windows");
         File system32dlls = null;
         File syswow64dlls = null;
 
         if (wineInfo.isArm64EC())
-            system32dlls = new File(imageFs.getWinePath() + "/lib/wine/aarch64-windows");
+            system32dlls = new File(rootFs.getWinePath() + "/lib/wine/aarch64-windows");
         else
-            system32dlls = new File(imageFs.getWinePath() + "/lib/wine/x86_64-windows");
+            system32dlls = new File(rootFs.getWinePath() + "/lib/wine/x86_64-windows");
 
-        syswow64dlls = new File(imageFs.getWinePath() + "/lib/wine/i386-windows");
+        syswow64dlls = new File(rootFs.getWinePath() + "/lib/wine/i386-windows");
 
 
         for (String dll : dlls) {
@@ -2880,8 +2880,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     private void changeWineAudioDriver() {
         if (!audioDriver.equals(container.getExtra("audioDriver"))) {
-            File rootDir = imageFs.getRootDir();
-            File userRegFile = new File(rootDir, ImageFs.WINEPREFIX+"/user.reg");
+            File rootDir = rootFs.getRootDir();
+            File userRegFile = new File(rootDir, RootFs.WINEPREFIX+"/user.reg");
             try (WineRegistryEditor registryEditor = new WineRegistryEditor(userRegFile)) {
                 if (audioDriver.equals("alsa")) {
                     registryEditor.setStringValue("Software\\Wine\\Drivers", "Audio", "alsa");
@@ -2902,7 +2902,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private void applyWineModeEmulation() {
         final String x11DriverKey = "Software\\Wine\\X11 Driver";
         final boolean xrandrCapable = isSelectedWineXrandrCapable();
-        File userRegFile = new File(imageFs.getRootDir(), ImageFs.WINEPREFIX + "/user.reg");
+        File userRegFile = new File(rootFs.getRootDir(), RootFs.WINEPREFIX + "/user.reg");
 
         try (WineRegistryEditor registryEditor = new WineRegistryEditor(userRegFile)) {
             if (xrandrCapable) {
@@ -2985,7 +2985,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private void applyGeneralPatches(Container container) {
-        File rootDir = imageFs.getRootDir();
+        File rootDir = rootFs.getRootDir();
         TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "container_pattern_common.tzst", rootDir);
         TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "pulseaudio.tzst", new File(getFilesDir(), "pulseaudio"));
         WineUtils.applySystemTweaks(this, wineInfo);
