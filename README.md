@@ -40,7 +40,7 @@ The native-style goal is to remove duplicate wrappers, repeated setup work, and 
 - Runtime Profiles are a secondary configuration surface.
 - Graphics-wrapper installation is cached and the effective route is capability-checked before DLL setup.
 - RAM Booster/LMK synthetic memory pressure has been removed.
-- The Android app identity is NXFORGE FUSION; the standard package ID is `com.nxforge.fusion`.
+- The Android app identity is NXFORGE FUSION; the Universal package ID is `com.nxforge.fusion`.
 - The current execution backend still uses Windows compatibility components where required. This is not yet a general native ARM64 port system.
 
 **Build status, compatibility, FPS, temperatures, and stability must be confirmed by CI and physical-device tests. No native-equivalent performance claim is made without those tests.**
@@ -80,7 +80,7 @@ MaliForge GX remains an optional development diagnostics workstream, not a produ
 | Full native game renderer | Not implemented |
 | Physical MediaTek/Mali device testing | Pending |
 
-Diagnostics are hidden from the normal navigation by default. They must not run as a required layer in the standard Game-Only path.
+Diagnostics are hidden from the normal navigation by default. They must not run as a required layer in the Universal Game-Only path.
 
 ## Product roadmap
 
@@ -115,8 +115,8 @@ A verified NXFORGE FUSION release APK is not available yet. Do not treat an upst
 ```bash
 git clone --recurse-submodules https://github.com/suisuisui734-spec/Project-Winlator-.git
 cd Project-Winlator-
-./gradlew :app:testStandardDebugUnitTest :app:lintStandardDebug
-./gradlew :app:assembleStandardDebug
+./gradlew :app:testUniversalDebugUnitTest :app:lintUniversalDebug
+./gradlew :app:assembleUniversalDebug
 ```
 
 Use the CI workflow to confirm the active JDK, Android SDK, NDK, flavor, and APK output path. On Windows, use `gradlew.bat`.
@@ -136,7 +136,7 @@ Keep the normal user flow launcher-first. Hide internal compatibility machinery 
 
 ## Roadmap
 
-- [x] NXFORGE application branding and application ID for the standard build.
+- [x] NXFORGE application branding and application ID for the Universal build.
 - [x] Game Library as the default home screen.
 - [x] Game-Only launch path without the extra Wine Explorer shell.
 - [x] Runtime Profiles moved to a secondary navigation section.
