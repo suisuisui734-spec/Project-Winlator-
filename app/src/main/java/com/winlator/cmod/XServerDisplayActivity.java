@@ -899,7 +899,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         startTime = System.currentTimeMillis();
         handler.postDelayed(savePlaytimeRunnable, SAVE_INTERVAL_MS);
 
-        com.winlator.cmod.perf.PerformanceManager.onGameResume(this, com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent.getPid());
+        com.winlator.cmod.perf.PerformanceManager.onGameResume(
+                this,
+                com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent.getPid(),
+                shortcut != null ? shortcut.getExtra("thermalProfile", "global") : "global"
+        );
         com.winlator.cmod.inputcontrols.DirectGamepHidRumbleEngine usbRumble = com.winlator.cmod.inputcontrols.DirectGamepHidRumbleEngine.getInstance(this);
         if (!usbRumbleClaimed) {
             usbRumble.acquire();

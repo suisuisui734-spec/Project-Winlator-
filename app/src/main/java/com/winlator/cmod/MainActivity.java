@@ -502,6 +502,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             case R.id.main_menu_adrenotools_gpu_drivers:
                 show(new AdrenotoolsFragment(), false);
                 break;
+            case R.id.main_menu_performance_center:
+                show(new ThermalPerformanceFragment(), false);
+                break;
             case R.id.main_menu_settings:
                 show(new SettingsFragment(), false);  // Forward animation
                 break;

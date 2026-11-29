@@ -55,6 +55,10 @@
         <menu>
             <group android:id="@+id/group_system" android:checkableBehavior="single">
                 <item
+                    android:id="@+id/main_menu_performance_center"
+                    android:icon="@drawable/icon_cpu"
+                    android:title="Thermal &amp; Power" />
+                <item
                     android:id="@+id/main_menu_settings"
                     android:icon="@drawable/icon_settings"
                     android:title="@string/settings" />

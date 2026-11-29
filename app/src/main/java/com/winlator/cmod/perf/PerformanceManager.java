@@ -28,11 +28,17 @@ public class PerformanceManager {
     public static final String PREF_SAMSUNG_PERF_BOOST = "perf_samsung_boost";
     public static final String PREF_THERMAL_GUARD = "perf_thermal_guard";
     public static final String PREF_LEAN_MODE = "perf_lean_mode";
+    public static final String PREF_PROFILE = "perf_profile";
+    public static final String PROFILE_GLOBAL = "global";
+    public static final String PROFILE_COOL = "cool";
+    public static final String PROFILE_BALANCED = "balanced";
+    public static final String PROFILE_SUSTAINED = "sustained";
 
     private static SamsungSPerfDriver samsungDriver = null;
     private static int currentGuestPid = -1;
     private static boolean isSessionActive = false;
     private static boolean thermalThrottled = false;
+    private static String currentGameProfile = PROFILE_GLOBAL;
     private static PowerManager thermalPowerManager;
     private static PowerManager.OnThermalStatusChangedListener thermalStatusListener;
 
@@ -49,27 +55,70 @@ public class PerformanceManager {
         if (prefs == null) prefs = PreferenceManager.getDefaultSharedPreferences(activity);
 
         configureThermalGuard(activity, prefs);
-        if (prefs.getBoolean(PREF_GAME_MODE_SIGNAL, true)) {
+        if (getEffectiveBoolean(prefs, PREF_GAME_MODE_SIGNAL, true)) {
             GameModeSignal.enterGameplay(activity);
         }
         applyOptionalBoosts(activity, prefs, true);
 
         Log.d(TAG, "Performance hints applied (pid=" + guestRootPid
-                + ", thermalGuard=" + prefs.getBoolean(PREF_THERMAL_GUARD, true)
+                + ", thermalGuard=" + getEffectiveBoolean(prefs, PREF_THERMAL_GUARD, true)
                 + ", throttled=" + thermalThrottled + ")");
     }
 
     public static void onGameResume(Activity activity, int guestRootPid) {
+        onGameResume(activity, guestRootPid, PROFILE_GLOBAL);
+    }
+
+    public static void onGameResume(Activity activity, int guestRootPid, String gameProfile) {
         if (activity == null) return;
+        currentGameProfile = normalizeProfile(gameProfile);
         if (guestRootPid > 0) currentGuestPid = guestRootPid;
         isSessionActive = true;
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
 
         configureThermalGuard(activity, prefs);
-        if (prefs.getBoolean(PREF_GAME_MODE_SIGNAL, true)) {
+        if (getEffectiveBoolean(prefs, PREF_GAME_MODE_SIGNAL, true)) {
             GameModeSignal.enterGameplay(activity);
         }
         applyOptionalBoosts(activity, prefs, true);
+    }
+
+    public static String normalizeProfile(String profile) {
+        if (PROFILE_COOL.equals(profile) || PROFILE_BALANCED.equals(profile)
+                || PROFILE_SUSTAINED.equals(profile)) return profile;
+        return PROFILE_GLOBAL;
+    }
+
+    private static boolean getEffectiveBoolean(SharedPreferences prefs, String key, boolean fallback) {
+        switch (currentGameProfile) {
+            case PROFILE_COOL:
+                if (PREF_THERMAL_GUARD.equals(key)) return true;
+                if (PREF_LEAN_MODE.equals(key)) return true;
+                if (PREF_THREAD_PRIORITY_BOOST.equals(key)
+                        || PREF_PREFER_BIG_CORES.equals(key)
+                        || PREF_SUSTAINED_PERFORMANCE.equals(key)
+                        || PREF_SAMSUNG_PERF_BOOST.equals(key)) return false;
+                break;
+            case PROFILE_BALANCED:
+                if (PREF_THERMAL_GUARD.equals(key)) return true;
+                if (PREF_LEAN_MODE.equals(key)) return false;
+                if (PREF_THREAD_PRIORITY_BOOST.equals(key)) return true;
+                if (PREF_PREFER_BIG_CORES.equals(key)
+                        || PREF_SUSTAINED_PERFORMANCE.equals(key)
+                        || PREF_SAMSUNG_PERF_BOOST.equals(key)) return false;
+                break;
+            case PROFILE_SUSTAINED:
+                if (PREF_THERMAL_GUARD.equals(key)) return true;
+                if (PREF_LEAN_MODE.equals(key)) return false;
+                if (PREF_THREAD_PRIORITY_BOOST.equals(key)) return true;
+                if (PREF_PREFER_BIG_CORES.equals(key)
+                        || PREF_SAMSUNG_PERF_BOOST.equals(key)) return false;
+                if (PREF_SUSTAINED_PERFORMANCE.equals(key)) return true;
+                break;
+            default:
+                break;
+        }
+        return prefs.getBoolean(key, fallback);
     }
 
     public static void onGamePause(Activity activity) {
@@ -91,6 +140,7 @@ public class PerformanceManager {
         if (samsungDriver != null && samsungDriver.isSupported()) samsungDriver.stopBoost();
         currentGuestPid = -1;
         thermalThrottled = false;
+        currentGameProfile = PROFILE_GLOBAL;
         Log.d(TAG, "Performance hints restored on game stop");
     }
 
@@ -99,7 +149,7 @@ public class PerformanceManager {
         if (prefs == null) prefs = PreferenceManager.getDefaultSharedPreferences(activity);
 
         configureThermalGuard(activity, prefs);
-        if (prefs.getBoolean(PREF_GAME_MODE_SIGNAL, true)) {
+        if (getEffectiveBoolean(prefs, PREF_GAME_MODE_SIGNAL, true)) {
             GameModeSignal.enterGameplay(activity);
         } else {
             GameModeSignal.exitGameplay(activity);
@@ -112,11 +162,11 @@ public class PerformanceManager {
         currentGuestPid = pid;
         if (activity != null && isSessionActive) {
             SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
-            boolean leanMode = prefs.getBoolean(PREF_LEAN_MODE, false);
-            if (!leanMode && !thermalThrottled && prefs.getBoolean(PREF_THREAD_PRIORITY_BOOST, true)) {
+            boolean leanMode = getEffectiveBoolean(prefs, PREF_LEAN_MODE, false);
+            if (!leanMode && !thermalThrottled && getEffectiveBoolean(prefs, PREF_THREAD_PRIORITY_BOOST, true)) {
                 PerfPriority.boost(pid);
             }
-            if (!leanMode && !thermalThrottled && prefs.getBoolean(PREF_PREFER_BIG_CORES, false)) {
+            if (!leanMode && !thermalThrottled && getEffectiveBoolean(prefs, PREF_PREFER_BIG_CORES, false)) {
                 CpuTopology.applyBigCoreAffinity(pid);
             }
         }
@@ -131,7 +181,7 @@ public class PerformanceManager {
     }
 
     private static void applyOptionalBoosts(Activity activity, SharedPreferences prefs, boolean applyAffinity) {
-        boolean leanMode = prefs.getBoolean(PREF_LEAN_MODE, false);
+        boolean leanMode = getEffectiveBoolean(prefs, PREF_LEAN_MODE, false);
         if (PerformancePolicy.shouldSkipOptionalBoosts(leanMode, thermalThrottled)) {
             // Avoid /proc thread/process walks and all app-controlled optional boost hooks.
             suspendOptionalBoosts(activity);
@@ -141,20 +191,20 @@ public class PerformanceManager {
         // Defer OEM performance SDK initialization until the corresponding profile is actually active.
         init(activity);
 
-        if (prefs.getBoolean(PREF_THREAD_PRIORITY_BOOST, true) && currentGuestPid > 0) {
+        if (getEffectiveBoolean(prefs, PREF_THREAD_PRIORITY_BOOST, true) && currentGuestPid > 0) {
             PerfPriority.boost(currentGuestPid);
         } else {
             PerfPriority.restore();
         }
 
         // Affinity is opt-in. CpuTopology now refuses to infer cluster layout when sysfs is unavailable.
-        if (applyAffinity && prefs.getBoolean(PREF_PREFER_BIG_CORES, false) && currentGuestPid > 0) {
+        if (applyAffinity && getEffectiveBoolean(prefs, PREF_PREFER_BIG_CORES, false) && currentGuestPid > 0) {
             CpuTopology.applyBigCoreAffinity(currentGuestPid);
         }
 
-        setSustainedPerformance(activity, prefs.getBoolean(PREF_SUSTAINED_PERFORMANCE, false));
+        setSustainedPerformance(activity, getEffectiveBoolean(prefs, PREF_SUSTAINED_PERFORMANCE, false));
         if (samsungDriver != null && samsungDriver.isSupported()) {
-            if (prefs.getBoolean(PREF_SAMSUNG_PERF_BOOST, true)) {
+            if (getEffectiveBoolean(prefs, PREF_SAMSUNG_PERF_BOOST, true)) {
                 samsungDriver.startBoost();
             } else {
                 samsungDriver.stopBoost();
@@ -176,7 +226,7 @@ public class PerformanceManager {
             return;
         }
 
-        if (!prefs.getBoolean(PREF_THERMAL_GUARD, true)) {
+        if (!getEffectiveBoolean(prefs, PREF_THERMAL_GUARD, true)) {
             thermalThrottled = false;
             unregisterThermalGuard();
             return;
@@ -213,7 +263,7 @@ public class PerformanceManager {
 
     private static void updateThermalState(Activity activity, int status) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
-        if (!prefs.getBoolean(PREF_THERMAL_GUARD, true)) {
+        if (!getEffectiveBoolean(prefs, PREF_THERMAL_GUARD, true)) {
             thermalThrottled = false;
             return;
         }
