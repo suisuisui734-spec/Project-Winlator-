@@ -207,6 +207,10 @@ android {
     buildFeatures {
         buildConfig true
     }
+    // RootFS modules are already Zstandard-compressed; avoid ZIP recompression in the APK.
+    androidResources {
+        noCompress 'tzst'
+    }
     sourceSets {
         main {
             assets {
