@@ -13,8 +13,13 @@
     <item
         android:id="@+id/shortcuts_menu_import"
         android:icon="@drawable/icon_action_bar_import"
-        android:title="Import Shortcut"
+        android:title="@string/add_pc_game"
         app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/shortcuts_menu_import_shortcut"
+        android:title="@string/import_existing_shortcut"
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/shortcuts_menu_sort"
