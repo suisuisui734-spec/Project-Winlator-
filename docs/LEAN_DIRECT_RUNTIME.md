@@ -76,6 +76,8 @@ The default profile maps shared internal storage to the existing `F:` guest driv
 - Runtime Profiles remain available for compatibility setup, but are no longer the first screen or the main product concept.
 - RAM Booster/LMK synthetic pressure was removed from the Java runtime, settings UI, config model, community profile export, and native build.
 - Optional MaliForge GX diagnostics are hidden from the normal navigation by default.
+- Each Windows game launch performs a bounded PE preflight in release and debug builds using the resolved host executable path. The plan checks the PE machine type, static graphics DLL imports, and the installed Wine runtime's WoW64/ARM64EC capability.
+- The preflight result is persisted in the game's `.desktop` metadata and can be viewed from **Automatic Execution Profile** in the game's library menu.
 - Repeated driver/wrapper extraction is cached, and the active graphics route is capability-checked before wrapper DLL installation.
 - RootFS is the canonical runtime filesystem for the current compatibility backend. Wine/Proton catalog discovery, direct runtime installation, graphics compatibility payload destinations, and prefix-template paths now resolve through RootFS rather than `files/imagefs`.
 
