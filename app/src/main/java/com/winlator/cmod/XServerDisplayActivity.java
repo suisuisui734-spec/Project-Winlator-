@@ -1536,7 +1536,17 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         FileUtils.clear(rootFs.getTmpDir());
 
 
-        GraphicsCapabilities graphicsCapabilities = GraphicsCapabilityDetector.detect(this);
+        String requestedDxWrapper = dxwrapper;
+        String normalizedDxWrapper = requestedDxWrapper == null
+                ? "" : requestedDxWrapper.toLowerCase(java.util.Locale.ROOT);
+        boolean needsVulkanTranslation = normalizedDxWrapper.contains("dxvk")
+                || normalizedDxWrapper.contains("vkd3d");
+        GraphicsCapabilities graphicsCapabilities = null;
+        if (needsVulkanTranslation || BuildConfig.DEBUG) {
+            graphicsCapabilities = GraphicsCapabilityDetector.detect(this);
+        }
+
+        if (BuildConfig.DEBUG) {
         if (shortcut != null && shortcut.path != null && !shortcut.path.trim().isEmpty()) {
             File hostExecutable = new File(shortcut.path);
             if (hostExecutable.isFile() && hostExecutable.canRead()) {
@@ -1561,11 +1571,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 }
             }
         }
-        String requestedDxWrapper = dxwrapper;
-        dxwrapper = GraphicsFallbackManager.selectSafeDxWrapper(dxwrapper, graphicsCapabilities);
-        if (!java.util.Objects.equals(requestedDxWrapper, dxwrapper)) {
-            Log.w("XServerDisplayActivity", "Graphics capability fallback: " + requestedDxWrapper
-                    + " -> " + dxwrapper + " (system Vulkan " + graphicsCapabilities.getVulkanVersion() + ")");
+        }
+        if (needsVulkanTranslation && graphicsCapabilities != null) {
+            dxwrapper = GraphicsFallbackManager.selectSafeDxWrapper(dxwrapper, graphicsCapabilities);
+            if (!java.util.Objects.equals(requestedDxWrapper, dxwrapper)) {
+                Log.w("XServerDisplayActivity", "Graphics capability fallback: " + requestedDxWrapper
+                        + " -> " + dxwrapper + " (system Vulkan " + graphicsCapabilities.getVulkanVersion() + ")");
+            }
         }
 
         guestProgramLauncherComponent = new GuestProgramLauncherComponent(
@@ -2406,6 +2418,74 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
     }
 
+
+    /**
+     * Installs a graphics payload only when its source variant changed or its primary output is missing.
+     * The marker lives beside RootFS metadata, not inside the game prefix. Failed extraction never updates
+     * the marker, so the next launch retries instead of treating a partial install as complete.
+     */
+    private boolean extractGraphicsArchiveIfChanged(
+            String cacheKey,
+            String assetFile,
+            File internalArchive,
+            File destination,
+            String versionToken,
+            File requiredOutput,
+            com.winlator.cmod.core.OnExtractFileListener filter) {
+        File cacheDir = new File(rootFs.getConfigDir(), "layer-cache");
+        String safeKey = cacheKey.replaceAll("[^A-Za-z0-9._-]", "_");
+        File marker = new File(cacheDir, safeKey + ".stamp");
+
+        String sourceIdentity;
+        if (internalArchive != null && internalArchive.isFile()) {
+            sourceIdentity = "file|" + internalArchive.getAbsolutePath()
+                    + "|" + internalArchive.length() + "|" + internalArchive.lastModified();
+        } else {
+            sourceIdentity = "asset|" + BuildConfig.VERSION_CODE + "|" + assetFile;
+        }
+        String expected = "schema=1|app=" + BuildConfig.VERSION_CODE
+                + "|source=" + sourceIdentity + "|variant=" + String.valueOf(versionToken);
+
+        boolean outputReady = requiredOutput == null || requiredOutput.isFile();
+        if (outputReady && marker.isFile() && expected.equals(FileUtils.readString(marker))) {
+            Log.d("LeanDirectRuntime", "Graphics payload already installed: " + cacheKey);
+            return true;
+        }
+
+        boolean extracted;
+        if (internalArchive != null && internalArchive.isFile()) {
+            extracted = TarCompressorUtils.extract(
+                    TarCompressorUtils.Type.ZSTD, internalArchive, destination, filter);
+        } else {
+            extracted = TarCompressorUtils.extract(
+                    TarCompressorUtils.Type.ZSTD, this, assetFile, destination, filter);
+        }
+        if (!extracted) {
+            Log.w("LeanDirectRuntime", "Graphics payload extraction failed; retry next launch: " + assetFile);
+            return false;
+        }
+
+        if (!cacheDir.isDirectory() && !cacheDir.mkdirs()) {
+            Log.w("LeanDirectRuntime", "Unable to create graphics layer cache metadata directory.");
+            return true;
+        }
+        File pending = new File(cacheDir, safeKey + ".stamp.tmp");
+        if (FileUtils.writeString(pending, expected)) {
+            if (marker.exists()) marker.delete();
+            if (!pending.renameTo(marker)) {
+                FileUtils.writeString(marker, expected);
+                pending.delete();
+            }
+        }
+        return true;
+    }
+
+    /** Avoid unlinking and recreating already-correct RootFS compatibility symlinks on every launch. */
+    private void ensureRootFsSymlink(String target, File link) {
+        if (FileUtils.isSymlink(link) && target.equals(FileUtils.readSymlink(link))) return;
+        FileUtils.symlink(target, link.getAbsolutePath());
+    }
+
     private void extractGraphicsDriverFiles() {
         String adrenoToolsDriverId = graphicsDriverConfig.get("version");
 
@@ -2441,26 +2521,25 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             file.getName().startsWith("._") || file.getName().equals(".DS_Store") ? null : file;
 
         File internalDriverFile = new File(getFilesDir(), driverFile);
-        if (internalDriverFile.exists()) {
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, internalDriverFile, rootDir, skipMacMetadata);
-        } else {
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, driverFile, rootDir, skipMacMetadata);
-        }
+        File wrapperIcdManifest = new File(rootDir, "usr/share/vulkan/icd.d/wrapper_icd.aarch64.json");
+        extractGraphicsArchiveIfChanged(
+                "active-graphics-driver", driverFile, internalDriverFile, rootDir,
+                graphicsDriver, wrapperIcdManifest, skipMacMetadata);
 
         File libDir = new File(rootDir, "usr/lib");
         File gladioLib = new File(libDir, "libGL.so.1.7.0");
         // A Gladio updated from Manage Graphics Drivers is applied on every launch (it was only ever read from the
         // built-in asset, and only on a container's first boot, so updating it there never took effect).
         File internalGladio = new File(getFilesDir(), "graphics_driver/gladio-" + DefaultVersion.GLADIO + ".tzst");
-        if (internalGladio.exists()) {
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, internalGladio, rootDir);
-        } else if (firstTimeBoot || !gladioLib.exists()) {
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "graphics_driver/gladio-" + DefaultVersion.GLADIO + ".tzst", rootDir);
+        if (internalGladio.isFile() || firstTimeBoot || !gladioLib.isFile()) {
+            extractGraphicsArchiveIfChanged(
+                    "gladio", "graphics_driver/gladio-" + DefaultVersion.GLADIO + ".tzst",
+                    internalGladio, rootDir, DefaultVersion.GLADIO, gladioLib, null);
         }
-        FileUtils.symlink("libGL.so.1.7.0", new File(libDir, "libGL.so.1").getAbsolutePath());
-        FileUtils.symlink("libGL.so.1.7.0", new File(libDir, "libGL.so").getAbsolutePath());
-        FileUtils.symlink("libGL.so.1.7.0", new File(libDir, "libGLX.so.0").getAbsolutePath());
-        FileUtils.symlink("libGL.so.1.7.0", new File(libDir, "libGLX.so").getAbsolutePath());
+        ensureRootFsSymlink("libGL.so.1.7.0", new File(libDir, "libGL.so.1"));
+        ensureRootFsSymlink("libGL.so.1.7.0", new File(libDir, "libGL.so"));
+        ensureRootFsSymlink("libGL.so.1.7.0", new File(libDir, "libGLX.so.0"));
+        ensureRootFsSymlink("libGL.so.1.7.0", new File(libDir, "libGLX.so"));
 
         if (firstTimeBoot) {
             Log.d("XServerDisplayActivity", "First time container boot, re-extracting layers and extra libs");
@@ -2482,10 +2561,15 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         // A copy updated from Manage Graphics Drivers (files/graphics_driver/<name>) replaces the built-in one.
         String bcnFile = bcnLegacy ? "graphics_driver/leegao_bcn_legacy.tzst" : "graphics_driver/leegao_bcn.tzst";
         File internalLeegaoBcn = new File(getFilesDir(), bcnFile);
-        if (internalLeegaoBcn.exists()) TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, internalLeegaoBcn, rootDir, skipBcnVersionFile);
-        else TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, bcnFile, rootDir, skipBcnVersionFile);
+        boolean bcnEnabled = !"0".equals(graphicsDriverConfig.getOrDefault("bcnEnabled", "1"))
+                && GPUInformation.getVendorID(null, null) != 0x5143;
+        if (bcnEnabled) {
+            extractGraphicsArchiveIfChanged(
+                    "active-bcn-layer", bcnFile, internalLeegaoBcn, rootDir,
+                    bcnLegacy ? "legacy" : "current", null, skipBcnVersionFile);
+        }
 
-        if (adrenoToolsDriverId != "System") {
+        if (!"System".equals(adrenoToolsDriverId)) {
             AdrenotoolsManager adrenotoolsManager = new AdrenotoolsManager(this);
             adrenotoolsManager.setDriverById(envVars, rootFs, adrenoToolsDriverId);
         }
@@ -2538,8 +2622,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         // ENABLE_BCN_COMPUTE loads the layer, DISABLE_BCN_COMPUTE force-stops it (both builds). Qualcomm devices
         // already handle BC natively (Adreno/Turnip), so the layer is skipped there even when enabled.
-        boolean bcnEnabled = !"0".equals(graphicsDriverConfig.getOrDefault("bcnEnabled", "1"))
-                && GPUInformation.getVendorID(null, null) != 0x5143;
         envVars.put(bcnEnabled ? "ENABLE_BCN_COMPUTE" : "DISABLE_BCN_COMPUTE", "1");
         if (!bcnEnabled) return;
         if (bcnLegacy) {
