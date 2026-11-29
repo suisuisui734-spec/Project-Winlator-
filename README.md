@@ -24,11 +24,13 @@ The goal is to provide tools and runtime integration for running Windows softwar
 
 The app is adopting a distinct navy, cyan, and amber visual identity. Launcher icon resources, drawer cover/header, palette, toolbar, and navigation styling have been refreshed. The full screen redesign is still in progress.
 
-### RootFS installation safety
+### RootFS runtime migration
 
-The current branch retains the existing verified upstream RootFS download (temporary archive, size/SHA-256 verification) and improves installation safety: extraction occurs in a staging directory, the active RootFS is swapped only after successful extraction, and the existing `home` directory is preserved during migration. Unsafe archive paths are rejected by the shared TAR extraction helper.
+The active Linux runtime directory is now `files/rootfs`. On first startup, an existing `files/imagefs` directory is renamed in place (not copied), and a compatibility symlink keeps older code paths working. The `ImageFs` Java API remains as a deprecated adapter while new startup and installer code use `RootFs` and `RootFsInstaller`. Existing `home` and container data are preserved.
 
-This does **not** replace the upstream monolithic download with separately published RootFS layers. The project currently has no verified modular upstream payloads; packaging generated layers inside the APK would contradict the newer runtime-download design and increase APK payload. A true independent layer source needs release assets and a compatible manifest first.
+The installer verifies the available upstream base bundle by expected size and SHA-256, extracts into a staging directory, then activates it with backup/rollback. Wine and graphics-driver assets continue to be installed separately.
+
+**Distribution limitation:** the only verified upstream base payload is still published as `imagefs.tzst`. The app now installs it into the RootFS runtime directory, but this change does not magically create independently downloadable base layers or remove the single base archive. The project must publish verified layer artifacts and a versioned manifest before that final packaging dependency can safely be removed.
 
 ## Features and status
 
