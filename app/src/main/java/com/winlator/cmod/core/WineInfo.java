@@ -10,7 +10,7 @@ import androidx.annotation.NonNull;
 import com.winlator.cmod.R;
 import com.winlator.cmod.contents.ContentProfile;
 import com.winlator.cmod.contents.ContentsManager;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 
 import java.io.File;
 import java.util.regex.Matcher;
@@ -116,11 +116,11 @@ public class WineInfo implements Parcelable {
 
     @NonNull
     public static WineInfo fromIdentifier(Context context, ContentsManager contentsManager, String identifier) {
-        ImageFs imageFs = ImageFs.find(context);
+        RootFs rootFs = RootFs.find(context);
         Log.d("WineInfo", "Creating WineInfo from identifier: " + identifier);
 
         if (identifier == null || identifier.isEmpty()) {
-            return new WineInfo(MAIN_WINE_VERSION.type, MAIN_WINE_VERSION.version, MAIN_WINE_VERSION.arch, imageFs.getRootDir().getPath() + "/opt/" + MAIN_WINE_VERSION.identifier());
+            return new WineInfo(MAIN_WINE_VERSION.type, MAIN_WINE_VERSION.version, MAIN_WINE_VERSION.arch, rootFs.getRootDir().getPath() + "/opt/" + MAIN_WINE_VERSION.identifier());
         }
 
         String cleanId = identifier;
@@ -141,8 +141,8 @@ public class WineInfo implements Parcelable {
 
         // Resolve absolute path on disk
         String path = "";
-        File optPath = new File(imageFs.getRootDir(), "opt/" + cleanId);
-        File optRaw = new File(imageFs.getRootDir(), "opt/" + identifier);
+        File optPath = new File(rootFs.getRootDir(), "opt/" + cleanId);
+        File optRaw = new File(rootFs.getRootDir(), "opt/" + identifier);
         if (optPath.exists() && (new File(optPath, "bin").exists() || new File(optPath, "lib").exists())) {
             path = optPath.getAbsolutePath();
         } else if (optRaw.exists() && (new File(optRaw, "bin").exists() || new File(optRaw, "lib").exists())) {
@@ -184,7 +184,7 @@ public class WineInfo implements Parcelable {
         }
 
         if (path.isEmpty()) {
-            File optDir = new File(imageFs.getRootDir(), "opt");
+            File optDir = new File(rootFs.getRootDir(), "opt");
             File[] optChildren = optDir.listFiles();
             if (optChildren != null) {
                 for (File child : optChildren) {
@@ -199,7 +199,7 @@ public class WineInfo implements Parcelable {
         }
 
         if (path.isEmpty()) {
-            path = imageFs.getRootDir().getPath() + "/opt/" + cleanId;
+            path = rootFs.getRootDir().getPath() + "/opt/" + cleanId;
         }
 
         Log.d("WineInfo", "Resolved WineInfo: type=" + type + ", ver=" + version + ", arch=" + arch + ", path=" + path);
