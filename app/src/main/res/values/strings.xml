@@ -723,4 +723,13 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="search">Search</string>
     <string name="refresh">Refresh</string>
     <string name="maliforge_game_profile">MaliForge GX Game Profile</string>
+
+    <string name="nxforge_brand_name">NXFORGE FUSION</string>
+    <string name="nxforge_brand_tagline">MEDIATEK PERFORMANCE EDITION</string>
+    <string name="nxforge_library_kicker">NXFORGE // GAME LIBRARY</string>
+    <string name="nxforge_library_title">Your games</string>
+    <string name="nxforge_library_subtitle">One library for your PC games and launch profiles.</string>
+    <string name="nxforge_runtime_kicker">NXFORGE // RUNTIME</string>
+    <string name="nxforge_runtime_title">Your containers</string>
+    <string name="nxforge_runtime_subtitle">Keep each Windows environment isolated and ready to launch.</string>
 </resources>
