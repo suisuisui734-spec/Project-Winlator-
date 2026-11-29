@@ -112,18 +112,18 @@ android {
     productFlavors {
         standard {
             dimension "version"
-            applicationId "com.winlator.mali"
-            resValue "string", "app_name", "NXForge Fusion"
+            applicationId "com.nxforge.fusion"
+            resValue "string", "app_name", "NXFORGE FUSION"
         }
         ludashi {
             dimension "version"
-            applicationId "com.ludashi.benchmark"
-            resValue "string", "app_name", "Project Winlator Ludashi"
+            applicationId "com.nxforge.fusion.ludashi"
+            resValue "string", "app_name", "NXFORGE FUSION"
         }
         antutu {
             dimension "version"
-            applicationId "com.antutu.ABenchMark"
-            resValue "string", "app_name", "Project Winlator AnTuTu"
+            applicationId "com.nxforge.fusion.antutu"
+            resValue "string", "app_name", "NXFORGE FUSION"
         }
     }
 
