@@ -59,6 +59,14 @@ This is the **target architecture**, not a claim that both providers are fully i
 9. **Cache only what is reusable.** Do not unpack unchanged drivers, wrappers, or runtime assets every launch.
 10. **Protect game data.** Runtime migration and profile changes must preserve game files and offer recovery paths.
 
+## Add PC Game flow
+
+The Game Library's **Add PC Game** action accepts a Windows `.exe` selected from Android shared internal storage. It records the original executable path in a library shortcut rather than copying only the executable, so adjacent game files remain in the installation directory.
+
+If a Runtime Profile already exists, the game is added to the first profile. If none exists, NXFORGE selects an installed Wine/Proton runtime and creates one default profile automatically. If no Windows runtime is installed, the runtime setup dialog is opened first.
+
+The default profile maps shared internal storage to the existing `F:` guest drive. Removable SD/USB volumes and arbitrary cloud document providers are not automatically mapped yet; the current importer therefore requires the executable to be located under shared internal storage. This is still a Windows compatibility launch, not a native Android port.
+
 ## Implemented in this branch
 
 - The application branding/application IDs now identify NXFORGE FUSION rather than Winlator/benchmark-package identities.
