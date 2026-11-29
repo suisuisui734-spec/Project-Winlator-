@@ -192,7 +192,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                     com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
                 }
             } else {
-                AppUtils.showToast(this, "Storage permission is recommended for container drives.");
+                AppUtils.showToast(this, "Storage access is recommended for game files and runtime profiles.");
                 if (!RootFsInstaller.installIfNeeded(this)) {
                     com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
                 }
@@ -571,7 +571,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             String branchFeaturesHTML = String.join("<br />",
                     "<b>• BCn Texture Emulation &amp; Disk Cache:</b> Hardware-accelerated Vulkan BCn layer with ASTC/ETC2 transcode, Native Direct toggle, and persistent disk caching for Mali GPUs.",
                     "<b>• ZeroFG Frame Generation:</b> Custom Mali-optimized frame interpolation engine for higher perceived framerates.",
-                    "<b>• Winlator Telemetry HUD:</b> Direct Mali GPU load and clock telemetry via sysfs, real CPU usage, thermal status, battery watts, 1% and 0.1% lows, frame-time graph, and Madeira Glass styling.",
+                    "<b>• NXFORGE Session HUD:</b> Direct Mali GPU load and clock telemetry via sysfs, real CPU usage, thermal status, battery watts, 1% and 0.1% lows, frame-time graph, and Madeira Glass styling.",
                     "<b>• USB Gamepad &amp; Vibration:</b> True USB controller attachment, auto-grant permission persistence, rumble feedback, and full D-Pad/controller UI navigation.",
                     "<b>• Community Configs &amp; Ratings:</b> Cloud config sync, automated Mali/Adreno badges, unbundled Wine downloader flow, and real-time community Helpful / Didn't Work ratings.",
                     "<b>• Save Manager &amp; Hero Art:</b> 16:9 SteamGridDB hero art, fullscreen launch screens, and automatic save detection &amp; restoration for standard and cracked games."
