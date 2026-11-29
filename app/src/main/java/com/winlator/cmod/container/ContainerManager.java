@@ -14,7 +14,7 @@ import com.winlator.cmod.core.MSLink;
 import com.winlator.cmod.core.OnExtractFileListener;
 import com.winlator.cmod.core.TarCompressorUtils;
 import com.winlator.cmod.core.WineInfo;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 
 import java.util.Arrays;
 import java.util.List;
@@ -42,7 +42,7 @@ public class ContainerManager {
 
     public ContainerManager(Context context) {
         this.context = context;
-        File rootDir = ImageFs.find(context).getRootDir();
+        File rootDir = RootFs.find(context).getRootDir();
         homeDir = new File(rootDir, "home");
         loadContainers();
         isInitialized = true;
@@ -63,13 +63,13 @@ public class ContainerManager {
         File[] files = homeDir.listFiles();
         if (files != null) {
             for (File file : files) {
-                if (file.isDirectory() && file.getName().startsWith(ImageFs.USER + "-")) {
+                if (file.isDirectory() && file.getName().startsWith(RootFs.USER + "-")) {
                     int id = -1;
                     try {
-                        id = Integer.parseInt(file.getName().replace(ImageFs.USER + "-", ""));
+                        id = Integer.parseInt(file.getName().replace(RootFs.USER + "-", ""));
 
                         Container container = new Container(id, this);
-                        container.setRootDir(new File(homeDir, ImageFs.USER + "-" + container.id));
+                        container.setRootDir(new File(homeDir, RootFs.USER + "-" + container.id));
 
                         File configFile = container.getConfigFile();
                         if (configFile.exists()) {
@@ -100,10 +100,10 @@ public class ContainerManager {
 
 
     public void activateContainer(Container container) {
-        container.setRootDir(new File(homeDir, ImageFs.USER+"-"+container.id));
-        File file = new File(homeDir, ImageFs.USER);
+        container.setRootDir(new File(homeDir, RootFs.USER+"-"+container.id));
+        File file = new File(homeDir, RootFs.USER);
         file.delete();
-        FileUtils.symlink("./"+ImageFs.USER+"-"+container.id, file.getPath());
+        FileUtils.symlink("./"+RootFs.USER+"-"+container.id, file.getPath());
     }
 
     public void createContainerAsync(final JSONObject data, ContentsManager contentsManager, Callback<Container> callback) {
@@ -150,7 +150,7 @@ public class ContainerManager {
                 data.put("name", getNextDefaultContainerName());
             }
 
-            File containerDir = new File(homeDir, ImageFs.USER+"-"+id);
+            File containerDir = new File(homeDir, RootFs.USER+"-"+id);
             if (!containerDir.exists() && !containerDir.mkdirs()) return null;
 
             Container container = new Container(id, this);
@@ -184,7 +184,7 @@ public class ContainerManager {
     private void duplicateContainer(Container srcContainer) {
         int id = getNextContainerId();
 
-        File dstDir = new File(homeDir, ImageFs.USER + "-" + id);
+        File dstDir = new File(homeDir, RootFs.USER + "-" + id);
         if (!dstDir.exists() && !dstDir.mkdirs()) return;
 
         // Use the refactored copy method that doesn't require a Context for File operations
@@ -270,7 +270,7 @@ public class ContainerManager {
     public int getNextContainerId() {
         int id = 1;
         while (true) {
-            File file = new File(homeDir, ImageFs.USER + "-" + id);
+            File file = new File(homeDir, RootFs.USER + "-" + id);
             if (!file.exists()) return id;
             
             // Check if it's a "ghost" directory (exists but no config)
