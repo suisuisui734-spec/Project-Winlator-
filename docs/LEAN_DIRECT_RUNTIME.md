@@ -46,7 +46,7 @@ The diagram describes the intended shape, not a claim that every game uses Vulka
 - Bundled asset cache identities include the app build and `DefaultVersion.GRAPHICS_LAYER_REVISION`. Increment that revision whenever bundled wrapper, Gladio, or BCn archive contents change without changing their versioned filename. Downloaded archive overrides use their file size and modification time.
 - Failed extraction does not write a success marker. The next launch therefore retries the installation.
 - Vulkan capability probing is skipped when the selected DX wrapper does not contain DXVK or VKD3D. PE import/runtime preflight is debug-build-only because it is advisory and does not change the selected runtime.
-- Lean Direct Runtime is the default for a clean installation. An explicit saved preference remains respected. The setting disables optional app-managed thread-priority scans, big-core affinity scans, sustained-performance requests, and OEM boost hooks; it does not disable compatibility components or Android thermal protection.
+- Lean Direct Runtime is the default for a clean installation. The saved preference is respected under Global/Balanced policies; a per-game Cool or Sustained profile remains an explicit override. The setting disables optional app-managed thread-priority scans, big-core affinity scans, sustained-performance requests, and OEM boost hooks; it does not disable compatibility components or Android thermal protection.
 
 ## Deliberately retained
 
