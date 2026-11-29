@@ -55,7 +55,7 @@ NXFORGE should hide these implementation details from the user and choose the sh
                            GPU
 ```
 
-This is the target architecture. The current branch implements the launcher-facing changes and a lean Windows compatibility path; the general native provider and automatic route selector are not yet complete.
+This is the target architecture. The current branch implements the launcher-facing changes and a lean Windows compatibility path. A release-build PE preflight now resolves a shortcut's host executable through its profile drive map, checks the PE architecture and static graphics imports, and inspects the installed Wine runtime for WoW64/ARM64EC capability. Its result is saved with the per-game shortcut and exposed through **Automatic Execution Profile** in the game menu. This is a conservative route/diagnostic step; it does not convert Windows binaries or dynamically rewrite every game's runtime settings. Complete capability-driven provider selection and the native Android provider remain unfinished.
 
 ## User-facing application
 
@@ -116,6 +116,10 @@ A native route is available only when a real native game build or supported game
 - Diagnostic tools hidden from the normal launcher navigation.
 
 ### Phase 2 — Execution provider separation
+- Release-build PE preflight now resolves DOS/drive-mapped shortcuts to their actual host files rather than treating a DOS path as an Android file path.
+- Detect PE machine architecture and static imports for Direct3D, OpenGL, and Vulkan; persist the conservative execution plan per game.
+- Check installed Wine runtime layout for WoW64 files and verify ARM64EC runtime selection before reporting support.
+- Show the saved route, status, CPU translator, and graphics API hints in the library's per-game menu.
 - Define an execution request containing game path, working directory, arguments, architecture, graphics requirements, and profile reference.
 - Separate native Android execution from the existing Windows compatibility backend.
 - Keep the existing Windows launch path working while the provider contract is introduced.
