@@ -94,25 +94,21 @@ public class PerformanceManager {
             case PROFILE_COOL:
                 if (PREF_THERMAL_GUARD.equals(key)) return true;
                 if (PREF_LEAN_MODE.equals(key)) return true;
-                if (PREF_THREAD_PRIORITY_BOOST.equals(key)
-                        || PREF_PREFER_BIG_CORES.equals(key)
-                        || PREF_SUSTAINED_PERFORMANCE.equals(key)
-                        || PREF_SAMSUNG_PERF_BOOST.equals(key)) return false;
+                if (PREF_THREAD_PRIORITY_BOOST.equals(key) || PREF_PREFER_BIG_CORES.equals(key)
+                        || PREF_SUSTAINED_PERFORMANCE.equals(key) || PREF_SAMSUNG_PERF_BOOST.equals(key)) return false;
                 break;
             case PROFILE_BALANCED:
                 if (PREF_THERMAL_GUARD.equals(key)) return true;
                 if (PREF_LEAN_MODE.equals(key)) return false;
                 if (PREF_THREAD_PRIORITY_BOOST.equals(key)) return true;
-                if (PREF_PREFER_BIG_CORES.equals(key)
-                        || PREF_SUSTAINED_PERFORMANCE.equals(key)
+                if (PREF_PREFER_BIG_CORES.equals(key) || PREF_SUSTAINED_PERFORMANCE.equals(key)
                         || PREF_SAMSUNG_PERF_BOOST.equals(key)) return false;
                 break;
             case PROFILE_SUSTAINED:
                 if (PREF_THERMAL_GUARD.equals(key)) return true;
                 if (PREF_LEAN_MODE.equals(key)) return false;
                 if (PREF_THREAD_PRIORITY_BOOST.equals(key)) return true;
-                if (PREF_PREFER_BIG_CORES.equals(key)
-                        || PREF_SAMSUNG_PERF_BOOST.equals(key)) return false;
+                if (PREF_PREFER_BIG_CORES.equals(key) || PREF_SAMSUNG_PERF_BOOST.equals(key)) return false;
                 if (PREF_SUSTAINED_PERFORMANCE.equals(key)) return true;
                 break;
             default:

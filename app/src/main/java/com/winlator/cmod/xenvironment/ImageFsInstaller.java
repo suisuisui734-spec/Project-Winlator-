@@ -25,6 +25,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -91,7 +92,6 @@ public abstract class ImageFsInstaller {
         Executors.newSingleThreadExecutor().execute(() -> {
             try {
                 File imageFsArchive = obtainImageFsArchive(activity, dialog);
-                // Verify and download before changing an existing filesystem.
                 SettingsFragment.resetEmulatorsVersion(activity);
                 clearRootDir(rootDir);
                 final long estimatedExtractedSize = Math.max(imageFsArchive.length() * 100L / 30L, 1L);
@@ -112,6 +112,9 @@ public abstract class ImageFsInstaller {
                     imageFs.createImgVersionFile(LATEST_VERSION);
                     FileUtils.symlink("libSDL2-2.0.so", new File(imageFs.getLibDir(), "libSDL2-2.0.so.0").getAbsolutePath());
                     resetContainerImgVersions(activity);
+                    if (imageFsArchive.exists() && !imageFsArchive.delete()) {
+                        Log.w(TAG, "Unable to remove temporary ImageFS archive after installation");
+                    }
                 }
                 else AppUtils.showToast(activity, R.string.unable_to_install_system_files);
             } catch (Exception error) {
@@ -130,44 +133,30 @@ public abstract class ImageFsInstaller {
     }
 
 
-    /**
-     * Downloads the immutable base image only when the user first installs the runtime.
-     * The APK no longer carries this ~200 MB archive. A private cache plus a pinned digest
-     * prevents partial or substituted downloads from being extracted.
-     */
     private static File obtainImageFsArchive(MainActivity activity, DownloadProgressDialog dialog) throws Exception {
         File runtimeDir = new File(activity.getFilesDir(), "runtime-assets");
-        if (!runtimeDir.exists() && !runtimeDir.mkdirs()) {
-            throw new IOException("Unable to create runtime asset directory");
-        }
+        if (!runtimeDir.exists() && !runtimeDir.mkdirs()) throw new IOException("Unable to create runtime asset directory");
 
         File archive = new File(runtimeDir, "imagefs.tzst");
-        File checksumFile = new File(runtimeDir, "imagefs.tzst.sha256");
-        if (archive.isFile() && archive.length() == IMAGEFS_SIZE && checksumFile.isFile()) {
-            String cachedDigest = readSmallTextFile(checksumFile).trim();
-            if (IMAGEFS_SHA256.equalsIgnoreCase(cachedDigest)) return archive;
+        File partial = new File(runtimeDir, "imagefs.tzst.part");
+        if (archive.isFile() && archive.length() == IMAGEFS_SIZE) {
+            String actual = sha256(archive);
+            if (IMAGEFS_SHA256.equalsIgnoreCase(actual)) return archive;
         }
 
-        File partial = new File(runtimeDir, "imagefs.tzst.part");
         HttpURLConnection connection = null;
         try {
-            URL url = new URL(IMAGEFS_URL);
-            connection = (HttpURLConnection)url.openConnection();
+            connection = (HttpURLConnection)new URL(IMAGEFS_URL).openConnection();
             connection.setInstanceFollowRedirects(true);
             connection.setRequestMethod("GET");
             connection.setRequestProperty("User-Agent", "NXForge-Fusion-Android");
             connection.setConnectTimeout(20000);
             connection.setReadTimeout(120000);
             connection.connect();
-
-            int responseCode = connection.getResponseCode();
-            if (responseCode != HttpURLConnection.HTTP_OK) {
-                throw new IOException("ImageFS server returned HTTP " + responseCode);
-            }
-            long responseLength = connection.getContentLengthLong();
-            if (responseLength > 0 && responseLength != IMAGEFS_SIZE) {
-                throw new IOException("Unexpected ImageFS archive size: " + responseLength);
-            }
+            int status = connection.getResponseCode();
+            if (status != HttpURLConnection.HTTP_OK) throw new IOException("ImageFS server returned HTTP " + status);
+            long contentLength = connection.getContentLengthLong();
+            if (contentLength > 0 && contentLength != IMAGEFS_SIZE) throw new IOException("Unexpected ImageFS archive size");
 
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             long total = 0;
@@ -180,33 +169,21 @@ public abstract class ImageFsInstaller {
                     if (total > IMAGEFS_SIZE) throw new IOException("ImageFS download exceeded expected size");
                     digest.update(buffer, 0, read);
                     output.write(buffer, 0, read);
-                    final int progress = (int)Math.min(25L, (total * 25L) / IMAGEFS_SIZE);
+                    final int progress = (int)Math.min(25L, total * 25L / IMAGEFS_SIZE);
                     activity.runOnUiThread(() -> dialog.setProgress(progress));
                 }
-                output.flush();
             }
+            if (total != IMAGEFS_SIZE) throw new IOException("Incomplete ImageFS download: " + total + " bytes");
+            if (!IMAGEFS_SHA256.equalsIgnoreCase(toHex(digest.digest()))) throw new IOException("ImageFS SHA-256 verification failed");
 
-            if (total != IMAGEFS_SIZE) {
-                throw new IOException("Incomplete ImageFS download: " + total + " bytes");
-            }
-            String actualDigest = toHex(digest.digest());
-            if (!IMAGEFS_SHA256.equalsIgnoreCase(actualDigest)) {
-                throw new IOException("ImageFS SHA-256 verification failed");
-            }
-
-            if (archive.exists() && !archive.delete()) {
-                throw new IOException("Unable to replace cached ImageFS archive");
-            }
+            if (archive.exists() && !archive.delete()) throw new IOException("Unable to replace cached ImageFS archive");
             if (!partial.renameTo(archive)) {
                 try (InputStream input = new FileInputStream(partial);
                      OutputStream output = new FileOutputStream(archive, false)) {
                     int read;
                     while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
                 }
-                if (!partial.delete()) Log.w(TAG, "Unable to remove temporary ImageFS archive");
-            }
-            try (OutputStream output = new FileOutputStream(checksumFile, false)) {
-                output.write(IMAGEFS_SHA256.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                if (!partial.delete()) Log.w(TAG, "Unable to remove partial ImageFS archive");
             }
             activity.runOnUiThread(() -> dialog.setProgress(25));
             return archive;
@@ -216,12 +193,14 @@ public abstract class ImageFsInstaller {
         }
     }
 
-    private static String readSmallTextFile(File file) throws IOException {
-        byte[] bytes = new byte[(int)Math.min(file.length(), 128L)];
+    private static String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] buffer = new byte[131072];
         try (InputStream input = new FileInputStream(file)) {
-            int read = input.read(bytes);
-            return read <= 0 ? "" : new String(bytes, 0, read, java.nio.charset.StandardCharsets.US_ASCII);
+            int read;
+            while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
         }
+        return toHex(digest.digest());
     }
 
     private static String toHex(byte[] bytes) {

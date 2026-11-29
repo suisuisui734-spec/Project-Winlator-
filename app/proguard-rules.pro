@@ -18,8 +18,7 @@
 
 #-dontobfuscate
 
-# Preserve app entry points, JNI names and runtime classes discovered dynamically.
-# allowoptimization lets R8 optimize code while keeping class/member names stable.
+# Keep app runtime classes whose names may be discovered by Wine/Box64 or JNI.
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keep,allowoptimization class com.winlator.cmod.** { *; }
 -keepclassmembers class * { native <methods>; }
