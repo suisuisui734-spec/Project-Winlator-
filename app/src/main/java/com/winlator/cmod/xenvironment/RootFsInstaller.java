@@ -160,6 +160,13 @@ public abstract class RootFsInstaller {
             return false;
         }
 
+        // Do not activate an empty, truncated, or wrong-format archive as a RootFS.
+        if (!new File(staging, "usr").isDirectory() || !new File(staging, "opt").isDirectory()) {
+            Log.e(TAG, "Extracted base bundle is missing required usr/opt directories");
+            FileUtils.delete(staging);
+            return false;
+        }
+
         boolean oldRootMoved = false;
         boolean homeMoved = false;
         File oldHome = new File(backup, "home");
