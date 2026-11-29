@@ -175,7 +175,7 @@ public class ShortcutsFragment extends Fragment {
             "Name (Z to A)",
             "Most Played",
             "Longest Playtime",
-            "Container Name"
+            "Runtime Profile Name"
         };
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         ContentDialog.showSingleChoiceList(context, "Sort Shortcuts", sortOptions, (index) -> {
@@ -292,7 +292,7 @@ public class ShortcutsFragment extends Fragment {
 
         final ArrayList<Container> containers = new ArrayList<>(manager.getContainers());
         if (containers.isEmpty()) {
-            ContentDialog.alert(context, "No containers available. Please create a container first.", null);
+            ContentDialog.alert(context, "No Runtime Profiles are available. Create a profile first.", null);
             return;
         }
 
@@ -377,7 +377,7 @@ public class ShortcutsFragment extends Fragment {
             for (int i = 0; i < containers.size(); i++) {
                 containerNames[i] = containers.get(i).getName();
             }
-            ContentDialog.showSingleChoiceList(context, "Target Container", containerNames, index -> {
+            ContentDialog.showSingleChoiceList(context, "Target Runtime Profile", containerNames, index -> {
                 doCopyDesktop(sourceFile, containers.get(index));
             });
         }
@@ -392,10 +392,10 @@ public class ShortcutsFragment extends Fragment {
 
         File targetFile = new File(targetDir, sourceFile.getName());
         if (FileUtils.copy(sourceFile, targetFile)) {
-            Toast.makeText(context, "Shortcut '" + sourceFile.getName().replace(".desktop", "") + "' imported into " + targetContainer.getName(), Toast.LENGTH_LONG).show();
+            Toast.makeText(context, "Game shortcut added to Runtime Profile " + targetContainer.getName(), Toast.LENGTH_LONG).show();
             loadShortcutsList();
         } else {
-            Toast.makeText(context, "Failed to import shortcut into container.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, "Failed to add the game to the selected Runtime Profile.", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1109,7 +1109,7 @@ public class ShortcutsFragment extends Fragment {
 
             StringBuilder sb = new StringBuilder();
             sb.append("<b>Name:</b> ").append(shortcut.name).append("<br/>");
-            sb.append("<b>Container:</b> ").append(shortcut.container.getName()).append("<br/>");
+            sb.append("<b>Runtime Profile:</b> ").append(shortcut.container.getName()).append("<br/>");
 
             String rawWine = shortcut.getExtra("wineVersion", shortcut.container.getWineVersion());
             String displayWine = formatWineVersionForDisplay(rawWine);
