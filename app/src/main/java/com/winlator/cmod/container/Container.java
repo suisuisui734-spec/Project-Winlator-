@@ -14,7 +14,7 @@ import com.winlator.cmod.core.WineInfo;
 import com.winlator.cmod.core.WineThemeManager;
 import com.winlator.cmod.fexcore.FEXCorePreset;
 import com.winlator.cmod.winhandler.WinHandler;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -383,7 +383,7 @@ public class Container {
     }
 
     public File getDesktopDir() {
-        return new File(rootDir, ".wine/drive_c/users/"+ImageFs.USER+"/Desktop/");
+        return new File(rootDir, ".wine/drive_c/users/"+RootFs.USER+"/Desktop/");
     }
 
     public File getStartMenuDir() {
