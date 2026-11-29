@@ -3,7 +3,6 @@ package com.winlator.cmod.xenvironment;
 import android.content.Context;
 import android.util.Log;
 
-import androidx.appcompat.app.AppCompatActivity;
 
 import com.winlator.cmod.MainActivity;
 import com.winlator.cmod.R;
@@ -14,13 +13,9 @@ import com.winlator.cmod.contents.AdrenotoolsManager;
 import com.winlator.cmod.core.AppUtils;
 import com.winlator.cmod.core.DownloadProgressDialog;
 import com.winlator.cmod.core.FileUtils;
-import com.winlator.cmod.core.PreloaderDialog;
 import com.winlator.cmod.core.TarCompressorUtils;
 import com.winlator.cmod.core.WineInfo;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -31,7 +26,6 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
-import java.util.ArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -86,24 +80,24 @@ public abstract class RootFsInstaller {
     public static void installFromAssets(final MainActivity activity) {
         if (!isInstalling.compareAndSet(false, true)) return;
         AppUtils.keepScreenOn(activity);
-        RootFs imageFs = RootFs.find(activity);
-        File rootDir = imageFs.getRootDir();
+        RootFs rootFs = RootFs.find(activity);
+        File rootDir = rootFs.getRootDir();
 
         final DownloadProgressDialog dialog = new DownloadProgressDialog(activity);
         dialog.show(R.string.installing_system_files);
         Executors.newSingleThreadExecutor().execute(() -> {
             try {
-                File imageFsArchive = obtainRootFsBaseArchive(activity, dialog);
-                boolean success = installRootFsTransactionally(activity, imageFsArchive, rootDir, dialog);
+                File rootFsArchive = obtainRootFsBaseArchive(activity, dialog);
+                boolean success = installRootFsTransactionally(activity, rootFsArchive, rootDir, dialog);
 
                 if (success) {
                     SettingsFragment.resetEmulatorsVersion(activity);
                     installWineFromAssets(activity);
                     installDriversFromAssets(activity);
-                    imageFs.createRootFsVersionFile(LATEST_VERSION);
-                    FileUtils.symlink("libSDL2-2.0.so", new File(imageFs.getLibDir(), "libSDL2-2.0.so.0").getAbsolutePath());
+                    rootFs.createRootFsVersionFile(LATEST_VERSION);
+                    FileUtils.symlink("libSDL2-2.0.so", new File(rootFs.getLibDir(), "libSDL2-2.0.so.0").getAbsolutePath());
                     resetContainerImgVersions(activity);
-                    if (imageFsArchive.exists() && !imageFsArchive.delete()) {
+                    if (rootFsArchive.exists() && !rootFsArchive.delete()) {
                         Log.w(TAG, "Unable to remove temporary RootFS archive after installation");
                     }
                 }
@@ -276,8 +270,8 @@ public abstract class RootFsInstaller {
 
     public static boolean installIfNeeded(final MainActivity activity) {
         if (isInstalling.get()) return true;
-        RootFs imageFs = RootFs.find(activity);
-        if (!imageFs.isValid() || imageFs.getVersion() < LATEST_VERSION) {
+        RootFs rootFs = RootFs.find(activity);
+        if (!rootFs.isValid() || rootFs.getVersion() < LATEST_VERSION) {
             installFromAssets(activity);
             return true;
         }
