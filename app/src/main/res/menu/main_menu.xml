@@ -8,10 +8,6 @@
                     android:id="@+id/main_menu_shortcuts"
                     android:icon="@drawable/icon_shortcut"
                     android:title="@string/shortcuts" />
-                <item
-                    android:id="@+id/main_menu_containers"
-                    android:icon="@drawable/icon_container"
-                    android:title="@string/containers" />
             </group>
         </menu>
     </item>
@@ -19,6 +15,10 @@
     <item android:title="RUNTIME &amp; DRIVERS">
         <menu>
             <group android:id="@+id/group_tools" android:checkableBehavior="single">
+                <item
+                    android:id="@+id/main_menu_containers"
+                    android:icon="@drawable/icon_container"
+                    android:title="@string/containers" />
                 <item
                     android:id="@+id/main_menu_input_controls"
                     android:icon="@drawable/icon_input_controls"
@@ -52,7 +52,7 @@
         </menu>
     </item>
 
-    <item android:title="ADVANCED">
+    <item android:title="SYSTEM">
         <menu>
             <group android:id="@+id/group_system" android:checkableBehavior="single">
                 <item
