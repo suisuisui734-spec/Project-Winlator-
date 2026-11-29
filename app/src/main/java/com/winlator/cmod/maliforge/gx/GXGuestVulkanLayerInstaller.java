@@ -3,7 +3,7 @@ package com.winlator.cmod.maliforge.gx;
 import android.content.Context;
 
 import com.winlator.cmod.core.FileUtils;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -16,20 +16,20 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
-/** Installs only MaliForge-owned guest layer files under ImageFS; no Vulkan driver files are touched. */
+/** Installs only MaliForge-owned guest layer files under RootFS; no Vulkan driver files are touched. */
 public final class GXGuestVulkanLayerInstaller {
     public static final String ASSET_LIBRARY = "maliforge-gx/libmaliforge_gx_layer_x86_64.so";
     public static final String LIBRARY_NAME = "libmaliforge_gx_layer_x86_64.so";
     public static final String MANIFEST_NAME = "MaliForge-GX.json";
 
-    public InstallResult install(Context context, ImageFs imageFs) {
-        if (context == null || imageFs == null) {
-            return InstallResult.failure("Android context or ImageFS is unavailable.");
+    public InstallResult install(Context context, RootFs rootFs) {
+        if (context == null || rootFs == null) {
+            return InstallResult.failure("Android context or RootFS is unavailable.");
         }
 
-        File root = imageFs.getRootDir();
-        File library = new File(imageFs.getLibDir(), LIBRARY_NAME);
-        File manifestDirectory = new File(imageFs.getShareDir(), "vulkan/implicit_layer.d");
+        File root = rootFs.getRootDir();
+        File library = new File(rootFs.getLibDir(), LIBRARY_NAME);
+        File manifestDirectory = new File(rootFs.getShareDir(), "vulkan/implicit_layer.d");
         File manifest = new File(manifestDirectory, MANIFEST_NAME);
         File logDirectory = new File(root, "usr/var/log/maliforge-gx");
         File log = new File(logDirectory, "vulkan-layer.log");
@@ -37,7 +37,7 @@ public final class GXGuestVulkanLayerInstaller {
         File libraryTemp = new File(library.getParentFile(), LIBRARY_NAME + ".tmp");
         File manifestTemp = new File(manifestDirectory, MANIFEST_NAME + ".tmp");
         try {
-            if (!imageFs.getLibDir().exists() && !imageFs.getLibDir().mkdirs()) {
+            if (!rootFs.getLibDir().exists() && !rootFs.getLibDir().mkdirs()) {
                 return InstallResult.failure("Unable to create the guest library directory.");
             }
             if (!manifestDirectory.exists() && !manifestDirectory.mkdirs()) {
