@@ -1515,6 +1515,24 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (containerDataChanged) container.saveData();
     }
 
+    private boolean hasWineWow64Runtime() {
+        if (wineInfo == null || wineInfo.path == null || wineInfo.path.trim().isEmpty() || !wineInfo.isWin64()) {
+            return false;
+        }
+        File wineRoot = new File(wineInfo.path);
+        String[] runtimeLayouts = {
+                "lib/wine/i386-windows",
+                "lib64/wine/i386-windows",
+                "usr/lib/wine/i386-windows",
+                "usr/lib64/wine/i386-windows"
+        };
+        for (String relative : runtimeLayouts) {
+            File directory = new File(wineRoot, relative);
+            if (directory.isDirectory()) return true;
+        }
+        return false;
+    }
+
     private void setupXEnvironment() throws PackageManager.NameNotFoundException {
 
         // Set environment variables
@@ -1555,32 +1573,42 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             graphicsCapabilities = GraphicsCapabilityDetector.detect(this);
         }
 
-        if (BuildConfig.DEBUG) {
-        if (shortcut != null && shortcut.path != null && !shortcut.path.trim().isEmpty()) {
-            File hostExecutable = new File(shortcut.path);
-            if (hostExecutable.isFile() && hostExecutable.canRead()) {
+        // Build a per-game execution plan in release and debug builds. Resolve DOS paths through
+        // the profile's drive map; shortcut.path itself is commonly an F:\\ path, not a host File.
+        if (shortcut != null) {
+            File hostExecutable = shortcut.resolveExeFile();
+            if (hostExecutable != null && hostExecutable.isFile() && hostExecutable.canRead()) {
                 try {
-                    // Only inspect shortcuts that resolve to a readable host file; DOS paths from .desktop
-                    // entries are deliberately not treated as Android filesystem paths.
+                    boolean wow64Available = hasWineWow64Runtime();
                     ExecutionManager.Analysis preflight = ExecutionManager.analyze(
-                            hostExecutable, emulator, false, wineInfo != null && wineInfo.isArm64EC());
-                    Log.i(TAG, "Windows EXE preflight: " + preflight.getSummary());
+                            hostExecutable, emulator, wow64Available, wineInfo != null && wineInfo.isArm64EC());
+                    Log.i(TAG, "Windows execution plan: " + preflight.getSummary()
+                            + ", wow64Available=" + wow64Available);
                     for (DependencyDetector.GraphicsApi api : preflight.executable.dependencies.graphicsApis) {
+                        if (graphicsCapabilities == null) continue;
                         com.winlator.cmod.graphics.MaliBackendSelector.Recommendation recommendation =
                                 GraphicsBackendSelector.select(graphicsCapabilities, api);
                         Log.i(TAG, "Graphics hint " + api + " -> " + recommendation.backend
                                 + " (baselineValidated=" + recommendation.baselineValidated + "): "
                                 + recommendation.reason);
                     }
+                    shortcut.putExtra("nxforge_execution_route", preflight.runtime.runtime.name());
+                    shortcut.putExtra("nxforge_execution_supported", Boolean.toString(preflight.runtime.supported));
+                    shortcut.putExtra("nxforge_execution_reason", preflight.runtime.reason);
+                    shortcut.putExtra("nxforge_cpu_translator", preflight.runtime.emulator);
+                    shortcut.putExtra("nxforge_graphics_apis", preflight.executable.dependencies.graphicsApis.toString());
+                    shortcut.saveData();
                     if (!preflight.runtime.supported) {
-                        Log.w(TAG, "EXE runtime preflight is conservative; existing launch behavior is unchanged.");
+                        Log.w(TAG, "Execution plan reports a compatibility limitation; preserving the configured runtime and attempting the normal launch.");
                     }
                 } catch (Exception e) {
-                    Log.w(TAG, "Skipping PE preflight for " + hostExecutable.getName() + ": " + e.getMessage());
+                    Log.w(TAG, "Skipping PE execution planning for " + hostExecutable.getName() + ": " + e.getMessage());
                 }
+            } else {
+                Log.w(TAG, "Cannot resolve a readable host executable for the selected game; using its saved runtime profile.");
             }
         }
-        }
+
         if (needsVulkanTranslation && graphicsCapabilities != null) {
             effectiveDxWrapper = GraphicsFallbackManager.selectSafeDxWrapper(
                     requestedDxWrapper, graphicsCapabilities);
