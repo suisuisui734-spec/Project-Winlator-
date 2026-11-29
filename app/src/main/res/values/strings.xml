@@ -9,6 +9,13 @@
     <string name="remove">Remove</string>
     <string name="add">Add</string>
     <string name="shortcuts">Game Library</string>
+    <string name="add_pc_game">Add PC Game</string>
+    <string name="import_existing_shortcut">Import Existing Shortcut</string>
+    <string name="select_windows_game_executable">Select a Windows game executable (.exe)</string>
+    <string name="game_executable_not_found">The selected executable could not be accessed. Choose a game file from shared internal storage.</string>
+    <string name="game_must_be_exe">Choose a Windows .exe file.</string>
+    <string name="default_profile_create_failed">The default game runtime could not be prepared. Check that a Wine/Proton runtime is installed.</string>
+    <string name="game_added_to_library">Game added to your library.</string>
     <string name="containers">Runtime Profiles</string>
     <string name="input_controls">Controller &amp; Touch Controls</string>
     <string name="no_items_to_display">No items to display</string>
