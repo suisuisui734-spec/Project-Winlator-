@@ -73,7 +73,7 @@ public class WineDownloader {
 
     public static List<String> getInstalledWineVersions(Context context) {
         List<String> installed = new ArrayList<>();
-        File optDir = new File(context.getFilesDir(), "imagefs/opt");
+        File optDir = new File(com.winlator.cmod.xenvironment.RootFs.find(context).getRootDir(), "opt");
         File[] files = optDir.listFiles();
         if (files != null) {
             for (File f : files) {
@@ -121,8 +121,8 @@ public class WineDownloader {
             return;
         }
 
-        com.winlator.cmod.xenvironment.ImageFs imageFs = com.winlator.cmod.xenvironment.ImageFs.find(activity);
-        if (!imageFs.isValid() || imageFs.getVersion() < com.winlator.cmod.xenvironment.ImageFsInstaller.LATEST_VERSION) {
+        com.winlator.cmod.xenvironment.RootFs rootFs = com.winlator.cmod.xenvironment.RootFs.find(activity);
+        if (!rootFs.isValid() || rootFs.getVersion() < com.winlator.cmod.xenvironment.RootFsInstaller.LATEST_VERSION) {
             return;
         }
         List<String> installed = getInstalledWineVersions(activity);
@@ -413,7 +413,7 @@ public class WineDownloader {
                                     if (!patternsDir.exists()) patternsDir.mkdirs();
                                     FileUtils.copy(finalSavedPatternFile, new File(patternsDir, versionName + "_container_pattern.tzst"));
 
-                                    File optDir = new File(activity.getFilesDir(), "imagefs/opt/" + versionName);
+                                    File optDir = new File(com.winlator.cmod.xenvironment.RootFs.find(activity).getRootDir(), "opt/" + versionName);
                                     if (optDir.exists()) {
                                         FileUtils.copy(finalSavedPatternFile, new File(optDir, "prefixPack.tzst"));
                                         FileUtils.copy(finalSavedPatternFile, new File(optDir, "container_pattern.tzst"));
@@ -514,7 +514,7 @@ public class WineDownloader {
     }
 
     private static void deleteWineVersion(Context context, String verName) {
-        File optDir = new File(context.getFilesDir(), "imagefs/opt/" + verName);
+        File optDir = new File(com.winlator.cmod.xenvironment.RootFs.find(context).getRootDir(), "opt/" + verName);
         if (optDir.exists()) FileUtils.delete(optDir);
 
         File wineDir = new File(ContentsManager.getContentTypeDir(context, ContentProfile.ContentType.CONTENT_TYPE_WINE), verName);
@@ -650,7 +650,7 @@ public class WineDownloader {
             ImageButton btDelete = convertView.findViewById(R.id.BTWineItemDelete);
 
             tvTitle.setText(verName);
-            tvSub.setText("Active runtime in imagefs/opt or contents folder");
+            tvSub.setText("Active runtime in rootfs/opt or contents folder");
 
             btAction.setVisibility(View.GONE);
             btDelete.setVisibility(View.VISIBLE);
