@@ -876,6 +876,9 @@ public class ShortcutsFragment extends Fragment {
                 if (itemId == R.id.shortcut_game_profile) {
                     com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.show(context, shortcut);
                 }
+                else if (itemId == R.id.shortcut_execution_profile) {
+                    showExecutionProfile(shortcut);
+                }
                 else if (itemId == R.id.shortcut_settings) {
                     (new ShortcutSettingsDialog(ShortcutsFragment.this, shortcut)).show();
                 }
@@ -974,6 +977,24 @@ public class ShortcutsFragment extends Fragment {
             ContentDialog.showSingleChoiceList(getContext(), R.string.containers, containerNames, (index) -> {
                 listener.onContainerSelected(containers.get(index));
             });
+        }
+
+        private void showExecutionProfile(Shortcut shortcut) {
+            if (shortcut == null || getContext() == null) return;
+            String route = shortcut.getExtra("nxforge_execution_route", "Not analyzed yet");
+            String supported = shortcut.getExtra("nxforge_execution_supported", "Pending first launch");
+            String reason = shortcut.getExtra("nxforge_execution_reason",
+                    "Launch this game once so NXFORGE can inspect its PE architecture and available runtime files.");
+            String cpu = shortcut.getExtra("nxforge_cpu_translator", shortcut.container.getEmulator());
+            String graphics = shortcut.getExtra("nxforge_graphics_apis", "Not detected");
+            String message = "AUTOMATIC EXECUTION PROFILE\n\n"
+                    + "Route: " + route + "\n"
+                    + "Runtime status: " + supported + "\n"
+                    + "CPU translator: " + cpu + "\n"
+                    + "Graphics APIs: " + graphics + "\n\n"
+                    + reason + "\n\n"
+                    + "This is a compatibility plan, not a native conversion. The game still uses the required Windows runtime.";
+            ContentDialog.alert(getContext(), message, null);
         }
 
         private void runFromShortcut(Shortcut shortcut) {
