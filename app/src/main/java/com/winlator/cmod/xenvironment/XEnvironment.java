@@ -23,7 +23,14 @@ public class XEnvironment implements Iterable<EnvironmentComponent> {
         return context;
     }
 
+    /** Legacy accessor retained for existing components. */
+    @Deprecated
     public ImageFs getImageFs() {
+        return imageFs;
+    }
+
+    /** Canonical RootFS accessor for new runtime code. */
+    public RootFs getRootFs() {
         return imageFs;
     }
 
