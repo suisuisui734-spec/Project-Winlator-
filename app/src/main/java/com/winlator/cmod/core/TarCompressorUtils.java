@@ -159,9 +159,20 @@ public abstract class TarCompressorUtils {
         try (InputStream inStream = getCompressorInputStream(type, source);
              ArchiveInputStream tar = new TarArchiveInputStream(inStream)) {
             TarArchiveEntry entry;
+            File destinationRoot = destination.getCanonicalFile();
+            String destinationRootPath = destinationRoot.getPath();
             while ((entry = (TarArchiveEntry)tar.getNextEntry()) != null) {
                 if (!tar.canReadEntryData(entry)) continue;
-                File file = new File(destination, entry.getName());
+
+                String archivePath = entry.getName().replace('\\\\', '/');
+                if (archivePath.startsWith("/") || archivePath.split("/").length == 0) return false;
+                for (String pathPart : archivePath.split("/")) {
+                    if (pathPart.equals("..")) return false;
+                }
+                File file = new File(destinationRoot, archivePath).getCanonicalFile();
+                String targetPath = file.getPath();
+                if (!targetPath.equals(destinationRootPath) &&
+                        !targetPath.startsWith(destinationRootPath + File.separator)) return false;
 
                 if (onExtractFileListener != null) {
                     file = onExtractFileListener.onExtractFile(file, entry.getSize());
