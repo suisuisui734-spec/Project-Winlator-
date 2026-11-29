@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/thermal-center-lean-apk-20261129
       - feature/nxforge-fusion-profiles
       - nxforge-helio-g99-g100
       - feature/helio-g100-mali-optimization
