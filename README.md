@@ -26,13 +26,17 @@ The app is adopting a distinct navy, cyan, and amber visual identity. Launcher i
 
 ### RootFS runtime migration
 
-The active Linux runtime directory is now `files/rootfs`. On first startup, an existing `files/imagefs` directory is renamed in place (not copied), and a compatibility symlink keeps older code paths working. The `ImageFs` Java API remains as a deprecated adapter while new startup and installer code use `RootFs` and `RootFsInstaller`. Existing `home` and container data are preserved.
+The active Linux runtime directory is `files/rootfs`. On first lookup, an existing `files/imagefs` installation is renamed in place to `files/rootfs`; no compatibility symlink is created. Internal runtime callers use `RootFs` and `RootFsInstaller`. The old `ImageFs` classes remain only as deprecated source-compatibility adapters and are no longer used by the app's runtime path. Existing container home data is preserved by the directory rename. Previous-build symlinks are removed without following them.
 
 The installer verifies the available upstream base bundle by expected size and SHA-256, extracts into a staging directory, then activates it with backup/rollback. Wine and graphics-driver assets continue to be installed separately.
 
 **Distribution limitation:** the only verified upstream base payload is still published as `imagefs.tzst`. The app now installs it into the RootFS runtime directory, but this change does not magically create independently downloadable base layers or remove the single base archive. The project must publish verified layer artifacts and a versioned manifest before that final packaging dependency can safely be removed.
 
 ## Features and status
+
+### Game Settings Center
+
+The shortcut menu exposes a per-game settings editor for the selected game. It saves supported overrides in the shortcut's own desktop metadata and applies them through the existing launch configuration path. Available controls include display size/mode, graphics driver and configuration, DX wrapper configuration, audio, emulator options, environment variables, and supported per-game performance settings. This avoids manual INI editing for settings the app explicitly supports; it is not a universal editor for every game's private INI schema.
 
 ### Winlator Lean Mode (initial implementation)
 
