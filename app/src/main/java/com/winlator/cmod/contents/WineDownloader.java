@@ -111,52 +111,282 @@ public class WineDownloader {
     private static AlertDialog sActiveWelcomeDialog = null;
     private static boolean sPromptShownThisSession = false;
 
-    public static void checkFirstLaunchWineSetup(Activity activity) {
+    private static final String AUTO_SETUP_COMPLETE_KEY = "auto_runtime_container_setup_complete";
+    private static volatile boolean sAutomaticSetupInProgress = false;
+    private static boolean sAutomaticSetupAttemptedThisSession = false;
+    private static String sAutomaticFallbackRuntime = null;
+
+    /**
+     * First-run setup: obtain the recommended ARM64EC runtime automatically, then
+     * create one default container. Existing user containers are never overwritten.
+     */
+    public static synchronized void checkFirstLaunchWineSetup(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-        if (sActiveWelcomeDialog != null && sActiveWelcomeDialog.isShowing()) return;
-        if (sPromptShownThisSession) return;
+        if (sAutomaticSetupInProgress || sAutomaticSetupAttemptedThisSession) return;
 
-        SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(activity);
-        if (sp.getBoolean("first_wine_prompt_shown", false)) {
+        SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(activity);
+        if (preferences.getBoolean(AUTO_SETUP_COMPLETE_KEY, false)) return;
+
+        com.winlator.cmod.xenvironment.RootFs rootFs =
+                com.winlator.cmod.xenvironment.RootFs.find(activity);
+        if (!rootFs.isValid()
+                || rootFs.getVersion() < com.winlator.cmod.xenvironment.RootFsInstaller.LATEST_VERSION) return;
+
+        com.winlator.cmod.container.ContainerManager manager =
+                new com.winlator.cmod.container.ContainerManager(activity);
+        if (!manager.getContainers().isEmpty()) {
+            preferences.edit().putBoolean(AUTO_SETUP_COMPLETE_KEY, true)
+                    .putBoolean("first_wine_prompt_shown", true).apply();
             return;
         }
 
-        com.winlator.cmod.xenvironment.RootFs rootFs = com.winlator.cmod.xenvironment.RootFs.find(activity);
-        if (!rootFs.isValid() || rootFs.getVersion() < com.winlator.cmod.xenvironment.RootFsInstaller.LATEST_VERSION) {
-            return;
-        }
+        sAutomaticSetupAttemptedThisSession = true;
+        sAutomaticSetupInProgress = true;
+
         List<String> installed = getInstalledWineVersions(activity);
-        if (!installed.isEmpty()) {
-            sp.edit().putBoolean("first_wine_prompt_shown", true).apply();
+        sAutomaticFallbackRuntime = choosePreferredInstalledRuntime(installed);
+
+        if (isRecommendedRuntimeInstalled(installed)) {
+            createDefaultContainerAutomatically(activity, sAutomaticFallbackRuntime);
+        } else {
+            startAutomaticRuntimeSetup(activity, sAutomaticFallbackRuntime);
+        }
+    }
+
+    private static boolean isRecommendedRuntimeInstalled(List<String> versions) {
+        if (versions == null) return false;
+        for (String version : versions) {
+            if (version == null) continue;
+            String name = version.toLowerCase(Locale.ROOT);
+            if (name.contains("proton") && name.contains("11.0-2") && name.contains("arm64ec")) return true;
+        }
+        return false;
+    }
+
+    private static String choosePreferredInstalledRuntime(List<String> versions) {
+        if (versions == null || versions.isEmpty()) return null;
+
+        for (String version : versions) {
+            String name = version == null ? "" : version.toLowerCase(Locale.ROOT);
+            if (name.contains("proton") && name.contains("11.0-2") && name.contains("arm64ec")) return version;
+        }
+        for (String version : versions) {
+            String name = version == null ? "" : version.toLowerCase(Locale.ROOT);
+            if (name.contains("proton") && name.contains("arm64ec")) return version;
+        }
+        for (String version : versions) {
+            String name = version == null ? "" : version.toLowerCase(Locale.ROOT);
+            if (name.contains("wine") && name.contains("arm64ec")) return version;
+        }
+        // x86_64 is a last-resort translator path; don't silently select a 32-bit-only runtime.
+        for (String version : versions) {
+            String name = version == null ? "" : version.toLowerCase(Locale.ROOT);
+            if (name.contains("x86_64")) return version;
+        }
+        return null;
+    }
+
+    private static CloudWineOption chooseRecommendedRuntime(List<CloudWineOption> options) {
+        if (options == null) return null;
+        CloudWineOption proton112 = null;
+        CloudWineOption proton104 = null;
+        CloudWineOption otherArm64Ec = null;
+
+        for (CloudWineOption option : options) {
+            if (option == null) continue;
+            String name = ((option.targetVersionName == null ? "" : option.targetVersionName)
+                    + " " + (option.title == null ? "" : option.title)).toLowerCase(Locale.ROOT);
+            if (!name.contains("proton") || !name.contains("arm64ec")) continue;
+            if (name.contains("11.0-2")) proton112 = option;
+            else if (name.contains("10.0-4")) proton104 = option;
+            else if (otherArm64Ec == null) otherArm64Ec = option;
+        }
+
+        return proton112 != null ? proton112 : (proton104 != null ? proton104 : otherArm64Ec);
+    }
+
+    private static void startAutomaticRuntimeSetup(Activity activity, String fallbackRuntime) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            sAutomaticSetupInProgress = false;
             return;
         }
 
-        sPromptShownThisSession = true;
-        sp.edit().putBoolean("first_wine_prompt_shown", true).apply();
+        ContentDialog dialog = new ContentDialog(activity, R.layout.wine_downloader_dialog);
+        dialog.setTitle("Automatic Windows Runtime Setup");
+        dialog.setIcon(R.drawable.icon_wine);
+        View view = dialog.getContentView();
 
-        boolean isModern = android.os.Build.VERSION.SDK_INT >= 34;
-        String defaultTitle = "Proton 10.0-4 arm64ec (" + (isModern ? "SDK 35" : "SDK 28") + ")";
+        Spinner sourceSpinner = view.findViewById(R.id.SCatalogSource);
+        ImageButton refresh = view.findViewById(R.id.BTRefreshSources);
+        ProgressBar sourceProgress = view.findViewById(R.id.PBSourcesLoading);
+        TextView emptyList = view.findViewById(R.id.TVEmptyList);
+        ListView wineList = view.findViewById(R.id.LVWineList);
+        LinearLayout progressPanel = view.findViewById(R.id.LLDownloadProgressPanel);
+        TextView progressTitle = view.findViewById(R.id.TVProgressTitle);
+        ProgressBar downloadProgress = view.findViewById(R.id.PBDownload);
+        TextView progressStatus = view.findViewById(R.id.TVProgressStatus);
+        TextView progressPercent = view.findViewById(R.id.TVProgressPercent);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-            .setTitle("Welcome to NXFORGE FUSION")
-            .setMessage("No Windows compatibility runtime is installed yet.\n\nInstall a Wine/Proton runtime to launch supported Windows PC games:")
-            .setPositiveButton("Download " + defaultTitle, (dialog, which) -> {
-                sActiveWelcomeDialog = null;
-                showDownloadDialog(activity, null);
-            })
-            .setNeutralButton("Choose from Sources", (dialog, which) -> {
-                sActiveWelcomeDialog = null;
-                showDownloadDialog(activity, null);
-            })
-            .setNegativeButton("Later", (dialog, which) -> {
-                sActiveWelcomeDialog = null;
-            })
-            .setOnDismissListener(dialog -> {
-                sActiveWelcomeDialog = null;
+        if (sourceSpinner != null) sourceSpinner.setVisibility(View.GONE);
+        if (refresh != null) refresh.setVisibility(View.GONE);
+        if (sourceProgress != null) sourceProgress.setVisibility(View.GONE);
+        if (emptyList != null) emptyList.setVisibility(View.GONE);
+        if (wineList != null) wineList.setVisibility(View.GONE);
+
+        progressPanel.setVisibility(View.VISIBLE);
+        progressTitle.setText("Finding Proton 11.0-2 ARM64EC");
+        downloadProgress.setIndeterminate(true);
+        progressStatus.setText("Checking the runtime catalog...");
+        progressPercent.setText("Preparing");
+        dialog.setCancelable(false);
+        dialog.show();
+
+        Executors.newSingleThreadExecutor().execute(() -> {
+            List<CloudWineOption> options = fetchRemoteWineList(ContentsManager.BANNERLATOR_PROFILES);
+            CloudWineOption selected = chooseRecommendedRuntime(options);
+
+            activity.runOnUiThread(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) {
+                    if (dialog.isShowing()) dialog.dismiss();
+                    sAutomaticSetupInProgress = false;
+                    return;
+                }
+
+                if (selected == null) {
+                    if (dialog.isShowing()) dialog.dismiss();
+                    if (fallbackRuntime != null) {
+                        AppUtils.showToast(activity, "Recommended runtime unavailable; using the installed fallback.");
+                        createDefaultContainerAutomatically(activity, fallbackRuntime);
+                    } else {
+                        automaticSetupFailed(activity,
+                                "No compatible Proton ARM64EC runtime was found in the catalog.");
+                    }
+                    return;
+                }
+
+                progressTitle.setText("Installing " + selected.title);
+                progressStatus.setText("Downloading and registering the runtime...");
+                downloadProgress.setIndeterminate(false);
+                progressPercent.setText("0%");
+
+                startDownload(activity, selected, dialog, progressPanel, progressTitle,
+                        downloadProgress, progressStatus, progressPercent, () -> {
+                            String installedRuntime =
+                                    choosePreferredInstalledRuntime(getInstalledWineVersions(activity));
+                            if (installedRuntime == null) {
+                                automaticSetupFailed(activity,
+                                        "The runtime download finished, but no compatible installation was detected.");
+                            } else {
+                                createDefaultContainerAutomatically(activity, installedRuntime);
+                            }
+                        });
             });
+        });
+    }
 
-        sActiveWelcomeDialog = builder.create();
-        sActiveWelcomeDialog.show();
+    private static void createDefaultContainerAutomatically(Activity activity, String wineVersion) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            sAutomaticSetupInProgress = false;
+            return;
+        }
+        if (wineVersion == null || wineVersion.trim().isEmpty()) {
+            automaticSetupFailed(activity, "No compatible Wine/Proton runtime is available.");
+            return;
+        }
+
+        com.winlator.cmod.container.ContainerManager manager =
+                new com.winlator.cmod.container.ContainerManager(activity);
+        SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(activity);
+
+        // Re-check immediately before creation; this prevents duplicate containers if startup
+        // callbacks arrive from both MainActivity and ContainersFragment.
+        if (!manager.getContainers().isEmpty()) {
+            preferences.edit().putBoolean(AUTO_SETUP_COMPLETE_KEY, true)
+                    .putBoolean("first_wine_prompt_shown", true).apply();
+            sAutomaticSetupInProgress = false;
+            return;
+        }
+
+        android.app.ProgressDialog progressDialog = new android.app.ProgressDialog(activity);
+        progressDialog.setMessage("Creating the default Windows container...");
+        progressDialog.setIndeterminate(true);
+        progressDialog.setCancelable(false);
+        progressDialog.show();
+
+        try {
+            ContentsManager contentsManager = new ContentsManager(activity);
+            contentsManager.syncContents();
+
+            com.winlator.cmod.core.WineInfo wineInfo =
+                    com.winlator.cmod.core.WineInfo.fromIdentifier(activity, contentsManager, wineVersion);
+
+            JSONObject data = new JSONObject();
+            data.put("name", "Container-1");
+            data.put("screenSize", "960x544");
+            data.put("wineVersion", wineVersion);
+            data.put("emulator", wineInfo.isArm64EC() ? "FEXCore" : "Box64");
+            data.put("startupSelection",
+                    com.winlator.cmod.container.Container.STARTUP_SELECTION_ESSENTIAL);
+            data.put("fexcorePreset", com.winlator.cmod.fexcore.FEXCorePreset.STABILITY);
+            data.put("box64Preset", com.winlator.cmod.box64.Box64Preset.STABILITY);
+
+            manager.createContainerAsync(data, contentsManager, container -> {
+                if (progressDialog.isShowing()) progressDialog.dismiss();
+
+                if (container == null) {
+                    automaticSetupFailed(activity,
+                            "The runtime is installed, but its prefix template could not create a container.");
+                    return;
+                }
+
+                manager.activateContainer(container);
+                container.saveData();
+                preferences.edit().putBoolean(AUTO_SETUP_COMPLETE_KEY, true)
+                        .putBoolean("first_wine_prompt_shown", true)
+                        .putString("auto_setup_wine_version", wineVersion).apply();
+
+                sAutomaticFallbackRuntime = null;
+                sAutomaticSetupInProgress = false;
+                AppUtils.showToast(activity, "Runtime and default container are ready.");
+            });
+        } catch (Exception error) {
+            if (progressDialog.isShowing()) progressDialog.dismiss();
+            Log.e(TAG, "Automatic container creation failed", error);
+            automaticSetupFailed(activity, "Unable to create the default container: " + error.getMessage());
+        }
+    }
+
+    private static void handleAutomaticSetupFailure(Activity activity, ContentDialog dialog, String message) {
+        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            sAutomaticSetupInProgress = false;
+            return;
+        }
+
+        String fallbackRuntime = sAutomaticFallbackRuntime;
+        if (fallbackRuntime != null) {
+            AppUtils.showToast(activity, "Using installed fallback runtime.");
+            createDefaultContainerAutomatically(activity, fallbackRuntime);
+        } else {
+            automaticSetupFailed(activity, message);
+        }
+    }
+
+    private static void automaticSetupFailed(Activity activity, String message) {
+        sAutomaticSetupInProgress = false;
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+
+        new AlertDialog.Builder(activity)
+                .setTitle("Automatic setup could not finish")
+                .setMessage(message + "\n\nOpen Runtime Setup to select a compatible runtime manually.")
+                .setPositiveButton("Open Runtime Setup", (dialog, which) ->
+                        showDownloadDialog(activity, () -> {
+                            String runtime = choosePreferredInstalledRuntime(getInstalledWineVersions(activity));
+                            createDefaultContainerAutomatically(activity, runtime);
+                        }))
+                .setNegativeButton("Later", null)
+                .show();
     }
 
     public static void showDownloadDialog(Activity activity, Runnable onInstalledCallback) {
@@ -387,6 +617,10 @@ public class WineDownloader {
                         activity.runOnUiThread(() -> {
                             llProgress.setVisibility(View.GONE);
                             AppUtils.showToast(activity, "Installation failed: " + reason);
+                            if (sAutomaticSetupInProgress) {
+                                handleAutomaticSetupFailure(activity, dialog,
+                                        "Runtime package installation failed (" + reason + ").");
+                            }
                         });
                     }
 
@@ -400,6 +634,10 @@ public class WineDownloader {
                                 activity.runOnUiThread(() -> {
                                     llProgress.setVisibility(View.GONE);
                                     AppUtils.showToast(activity, "Installation failed: " + reason);
+                                    if (sAutomaticSetupInProgress) {
+                                        handleAutomaticSetupFailure(activity, dialog,
+                                                "Runtime registration failed (" + reason + ").");
+                                    }
                                 });
                             }
 
@@ -448,6 +686,10 @@ public class WineDownloader {
                 activity.runOnUiThread(() -> {
                     llProgress.setVisibility(View.GONE);
                     AppUtils.showToast(activity, "Download failed: " + e.getMessage());
+                    if (sAutomaticSetupInProgress) {
+                        handleAutomaticSetupFailure(activity, dialog,
+                                "Runtime download failed: " + e.getMessage());
+                    }
                 });
             }
         });
