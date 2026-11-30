@@ -33,8 +33,8 @@ public class Box64PresetManagerTest {
         EnvVars env = Box64PresetManager.getEnvVars(
                 "BOX64", null, Box64Preset.PERFORMANCE_STABILITY);
 
-        assertFalse(env.has("BOX64_DYNAREC_DIRTY"));
-        assertFalse(env.has("BOX64_DYNAREC_ALIGNED_ATOMICS"));
+        assertEquals("0", env.get("BOX64_DYNAREC_DIRTY"));
+        assertEquals("0", env.get("BOX64_DYNAREC_ALIGNED_ATOMICS"));
         assertFalse(env.has("BOX64_AVX"));
         assertFalse(env.has("BOX64_MMAP32"));
         assertTrue(env.has("BOX64_DYNAREC_SAFEFLAGS"));
