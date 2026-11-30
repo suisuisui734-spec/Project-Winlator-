@@ -99,9 +99,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         ThemeManager.applyTheme(this);
 
         setContentView(R.layout.main_activity);
-        com.winlator.cmod.core.ControllerNavigation.attach(getWindow());
+        // Install the crash handler early, but defer view observers and diagnostic scanning
+        // until after Android has drawn the launcher for the first time.
         com.winlator.cmod.logs.SessionLog.installCrashHandler(this);
-        if (savedInstanceState == null) com.winlator.cmod.logs.SessionLog.autosaveExitReasons(this);
 
         drawerLayout = findViewById(R.id.DrawerLayout);
         NavigationView navigationView = findViewById(R.id.NavigationView);
@@ -132,14 +132,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             }
         }
 
-        applyDrawerStyling(navigationView);
+        // Drawer styling is applied after the first frame in schedulePostFirstFrameSetup().
 
-        // Create Winlator folder if not present
-        File winlatorDir = new File(SettingsFragment.DEFAULT_WINLATOR_PATH);
-        if (!winlatorDir.exists())
-            winlatorDir.mkdirs();
-
-        // ContainerManager scanning is deferred to the ShortcutsFragment IO executor.
+        // Folder creation and ContainerManager scanning are deferred to background startup work.
 
         Intent intent = getIntent();
         editInputControls = intent.getBooleanExtra("edit_input_controls", false);
@@ -153,10 +148,11 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : R.id.main_menu_shortcuts;
 
             setActionBarHomeIcon(R.drawable.icon_action_bar_menu);
-            onNavigationItemSelected(navigationView.getMenu().findItem(menuItemId));
             navigationView.setCheckedItem(menuItemId);
 
-            // Defer filesystem inspection and runtime installation until after the first UI frame.
+            // Commit the first screen only after the activity's root view has had a chance to draw.
+            scheduleInitialSection(menuItemId);
+            schedulePostFirstFrameSetup();
             scheduleStartupRuntimeSetup();
 
             if (Build.VERSION.SDK_INT >= 33) {
@@ -165,6 +161,39 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 }
             }
         }
+    }
+
+    private void scheduleInitialSection(int menuItemId) {
+        View decor = getWindow().getDecorView();
+        decor.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            MenuItem item = findViewById(R.id.NavigationView) == null
+                    ? null : ((NavigationView) findViewById(R.id.NavigationView)).getMenu().findItem(menuItemId);
+            if (item != null) onNavigationItemSelected(item);
+        }, 120L);
+    }
+
+    private void schedulePostFirstFrameSetup() {
+        View decor = getWindow().getDecorView();
+        decor.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            NavigationView navigationView = findViewById(R.id.NavigationView);
+            if (navigationView != null) applyDrawerStyling(navigationView);
+            com.winlator.cmod.core.ControllerNavigation.attach(getWindow());
+            Thread setup = new Thread(() -> {
+                try {
+                    File winlatorDir = new File(SettingsFragment.DEFAULT_WINLATOR_PATH);
+                    if (!winlatorDir.isDirectory() && !winlatorDir.mkdirs()) {
+                        android.util.Log.w("NXForgeStartup", "Unable to create Winlator data directory");
+                    }
+                    com.winlator.cmod.logs.SessionLog.autosaveExitReasons(getApplicationContext());
+                } catch (Throwable error) {
+                    android.util.Log.w("NXForgeStartup", "Deferred filesystem startup task failed", error);
+                }
+            }, "NXForge-PostFrame-Setup");
+            setup.setDaemon(true);
+            setup.start();
+        }, 250L);
     }
 
     /**
@@ -181,7 +210,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         decor.postDelayed(() -> {
             if (isFinishing() || isDestroyed()) return;
             performStartupRuntimeSetup();
-        }, 350L);
+        }, 2000L);
     }
 
     private void performStartupRuntimeSetup() {
