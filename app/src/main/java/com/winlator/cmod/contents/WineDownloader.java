@@ -30,12 +30,13 @@ import com.winlator.cmod.R;
 import com.winlator.cmod.ThemeManager;
 import com.winlator.cmod.contentdialog.ContentDialog;
 import com.winlator.cmod.core.AppUtils;
-import com.winlator.cmod.core.FileUtils;
+import android.app.ProgressDialog;
+
+import com.winlator.cmod.box64.Box64Preset;
 import com.winlator.cmod.container.Container;
 import com.winlator.cmod.container.ContainerManager;
-import com.winlator.cmod.box64.Box64Preset;
+import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.fexcore.FEXCorePreset;
-import android.app.ProgressDialog;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -117,6 +118,7 @@ public class WineDownloader {
 
     private static boolean sAutomaticSetupPromptShown = false;
     private static boolean sAutomaticSetupInProgress = false;
+    private static boolean sDefaultContainerCreationInProgress = false;
     private static final String PREF_AUTO_SETUP_COMPLETE = "first_runtime_container_setup_complete";
 
     /**
@@ -192,7 +194,9 @@ public class WineDownloader {
         if (progressPercent != null) progressPercent.setText("");
 
         progressDialog.setCanceledOnTouchOutside(false);
-        progressDialog.setOnDismissListener(dialog -> sAutomaticSetupInProgress = false);
+        progressDialog.setOnDismissListener(dialog -> {
+            if (!sDefaultContainerCreationInProgress) sAutomaticSetupInProgress = false;
+        });
         progressDialog.show();
 
         Executors.newSingleThreadExecutor().execute(() -> {
@@ -304,6 +308,8 @@ public class WineDownloader {
             return;
         }
 
+        sDefaultContainerCreationInProgress = true;
+        sAutomaticSetupInProgress = true;
         final ProgressDialog creating = new ProgressDialog(activity);
         creating.setMessage("Creating the default Hot 50 container...");
         creating.setCancelable(false);
@@ -335,6 +341,7 @@ public class WineDownloader {
 
             manager.createContainerAsync(data, new ContentsManager(activity), container -> {
                 if (creating.isShowing()) creating.dismiss();
+                sDefaultContainerCreationInProgress = false;
                 sAutomaticSetupInProgress = false;
                 if (container != null) {
                     PreferenceManager.getDefaultSharedPreferences(activity).edit()
@@ -353,6 +360,7 @@ public class WineDownloader {
             });
         } catch (Exception e) {
             if (creating.isShowing()) creating.dismiss();
+            sDefaultContainerCreationInProgress = false;
             sAutomaticSetupInProgress = false;
             Log.e(TAG, "Failed to create first-run container", e);
             AppUtils.showToast(activity, "Could not create the default container: " + e.getMessage());
