@@ -107,7 +107,7 @@ jobs:
       - name: Install host Vulkan software-test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers
+          sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers zstd xz-utils tar
 
       - name: Build and smoke-test MaliForge GX guest Vulkan layer
         run: bash scripts/build-maliforge-gx-layer.sh --smoke-test
