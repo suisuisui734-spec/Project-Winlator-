@@ -322,10 +322,9 @@
         <item>FEXCore</item>
         <item>Box64</item>
     </string-array>
+    <!-- Baseline Wine runtime is bundled by scripts/prepare-bundled-runtime.sh. -->
     <string-array name="wine_entries">
-        <item>proton-10-arm64ec</item>
-        <item>proton-9.0-arm64ec</item>
-        <item>proton-9.0-x86_64</item>
+        <item>proton-11.0-3-arm64ec</item>
     </string-array>
     <string-array name="num_controllers_entries">
         <item>1</item>
