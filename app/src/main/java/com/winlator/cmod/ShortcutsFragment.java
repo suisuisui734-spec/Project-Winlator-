@@ -13,6 +13,9 @@ import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.DocumentsContract;
+import android.provider.MediaStore;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -41,12 +44,20 @@ import com.bumptech.glide.Glide;
 import com.winlator.cmod.container.Container;
 import com.winlator.cmod.container.ContainerManager;
 import com.winlator.cmod.container.Shortcut;
+import com.winlator.cmod.contents.ContentsManager;
+import com.winlator.cmod.contents.WineDownloader;
+import com.winlator.cmod.core.DefaultVersion;
+import com.winlator.cmod.core.WineInfo;
+import com.winlator.cmod.core.WineThemeManager;
+import com.winlator.cmod.box64.Box64Preset;
+import com.winlator.cmod.fexcore.FEXCorePreset;
 import com.winlator.cmod.contentdialog.ContentDialog;
 import com.winlator.cmod.contentdialog.ShortcutSettingsDialog;
 import com.winlator.cmod.core.AppUtils;
 import com.winlator.cmod.core.CommunityConfigManager;
 import com.winlator.cmod.core.CommunityConfigUtils;
 import com.winlator.cmod.core.FileUtils;
+import com.winlator.cmod.core.StringUtils;
 import com.winlator.cmod.core.ImageUtils;
 
 import java.io.File;
@@ -58,6 +69,11 @@ import com.winlator.cmod.core.steamgrid.SteamGridDBApi;
 import com.winlator.cmod.core.steamgrid.SteamGridGameDetailsResponse;
 import com.winlator.cmod.core.steamgrid.SteamGridSearchResponse;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.Locale;
+
 public class ShortcutsFragment extends Fragment {
     private ContainerManager manager;
     private RecyclerView recyclerView;
@@ -66,6 +82,7 @@ public class ShortcutsFragment extends Fragment {
     private static final int REQUEST_CODE_CUSTOM_COVER_ART = 1;
     private static final int REQUEST_CODE_CUSTOM_HERO_ART = 6;
     private static final int REQUEST_CODE_IMPORT_SHORTCUT = 1002;
+    private static final int REQUEST_CODE_ADD_PC_GAME = 1003;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -155,6 +172,9 @@ public class ShortcutsFragment extends Fragment {
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         int id = item.getItemId();
         if (id == R.id.shortcuts_menu_import) {
+            addPcGameWorkflow();
+            return true;
+        } else if (id == R.id.shortcuts_menu_import_shortcut) {
             importShortcutWorkflow();
             return true;
         } else if (id == R.id.shortcuts_menu_sort) {
@@ -175,7 +195,7 @@ public class ShortcutsFragment extends Fragment {
             "Name (Z to A)",
             "Most Played",
             "Longest Playtime",
-            "Container Name"
+            "Runtime Profile Name"
         };
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         ContentDialog.showSingleChoiceList(context, "Sort Shortcuts", sortOptions, (index) -> {
@@ -283,7 +303,225 @@ public class ShortcutsFragment extends Fragment {
             if (uri != null) {
                 handleImportedFile(uri);
             }
+        } else if (requestCode == REQUEST_CODE_ADD_PC_GAME && resultCode == Activity.RESULT_OK && data != null) {
+            Uri uri = data.getData();
+            if (uri != null) handleSelectedGameExecutable(uri);
         }
+    }
+
+    private void addPcGameWorkflow() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("*/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        try {
+            startActivityForResult(Intent.createChooser(intent,
+                    getString(R.string.select_windows_game_executable)), REQUEST_CODE_ADD_PC_GAME);
+        } catch (Exception e) {
+            Toast.makeText(getContext(), "No file browser is available.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void handleSelectedGameExecutable(Uri uri) {
+        Context context = getContext();
+        if (context == null || uri == null) return;
+
+        String displayName = queryDisplayName(uri);
+        if (displayName == null || !displayName.toLowerCase(Locale.ROOT).endsWith(".exe")) {
+            Toast.makeText(context, R.string.game_must_be_exe, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        try {
+            File executable = resolveSelectedGameFile(uri);
+            if (executable == null || !executable.isFile() || !executable.canRead()) {
+                Toast.makeText(context, R.string.game_executable_not_found, Toast.LENGTH_LONG).show();
+                return;
+            }
+
+            File storageRoot = Environment.getExternalStorageDirectory().getCanonicalFile();
+            String rootPath = storageRoot.getPath();
+            String executablePath = executable.getCanonicalPath();
+            if (!executablePath.startsWith(rootPath + File.separator)) {
+                Toast.makeText(context,
+                        "Move the game folder into shared internal storage so the Windows runtime can access its files.",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+
+            String relativePath = executablePath.substring(rootPath.length() + 1);
+            String dosPath = "F:\\" + relativePath.replace(File.separatorChar, '\\');
+            ensureRuntimeProfileAndAddGame(executable, dosPath);
+        } catch (Exception e) {
+            Toast.makeText(context, R.string.game_executable_not_found, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private String queryDisplayName(Uri uri) {
+        try (android.database.Cursor cursor = requireContext().getContentResolver().query(
+                uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (index >= 0) return cursor.getString(index);
+            }
+        } catch (Exception ignored) {}
+        String last = uri.getLastPathSegment();
+        return last == null ? null : last;
+    }
+
+    private File resolveSelectedGameFile(Uri uri) {
+        if ("file".equalsIgnoreCase(uri.getScheme())) {
+            return new File(uri.getPath());
+        }
+
+        String authority = uri.getAuthority();
+        if ("com.android.externalstorage.documents".equals(authority)) {
+            String documentId = DocumentsContract.getDocumentId(uri);
+            int separator = documentId.indexOf(':');
+            if (separator > 0) {
+                String volume = documentId.substring(0, separator);
+                String relative = documentId.substring(separator + 1);
+                File volumeRoot = "primary".equalsIgnoreCase(volume)
+                        ? Environment.getExternalStorageDirectory()
+                        : new File("/storage", volume);
+                return new File(volumeRoot, relative);
+            }
+        } else if ("com.android.providers.downloads.documents".equals(authority)) {
+            String documentId = DocumentsContract.getDocumentId(uri);
+            if (documentId.startsWith("raw:")) {
+                return new File(documentId.substring(4));
+            }
+        }
+
+        String[] projection = {MediaStore.MediaColumns.DATA};
+        try (android.database.Cursor cursor = requireContext().getContentResolver().query(
+                uri, projection, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(MediaStore.MediaColumns.DATA);
+                if (index >= 0) {
+                    String path = cursor.getString(index);
+                    if (path != null && !path.isEmpty()) return new File(path);
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private void ensureRuntimeProfileAndAddGame(File executable, String dosPath) {
+        Context context = getContext();
+        if (context == null || manager == null) return;
+
+        ArrayList<Container> profiles = new ArrayList<>(manager.getContainers());
+        if (!profiles.isEmpty()) {
+            addGameShortcut(executable, dosPath, profiles.get(0));
+            return;
+        }
+
+        List<String> installedWine = WineDownloader.getInstalledWineVersions(context);
+        if (installedWine.isEmpty()) {
+            Toast.makeText(context,
+                    "A Windows runtime is needed for Windows PC games. Install a Wine/Proton runtime to continue.",
+                    Toast.LENGTH_LONG).show();
+            WineDownloader.showDownloadDialog(getActivity(),
+                    () -> ensureRuntimeProfileAndAddGame(executable, dosPath));
+            return;
+        }
+
+        ContentsManager contentsManager = new ContentsManager(context);
+        contentsManager.syncContents();
+
+        String selectedWine = chooseDefaultWineVersion(installedWine);
+        WineInfo wineInfo = WineInfo.fromIdentifier(context, contentsManager, selectedWine);
+        boolean arm64Ec = wineInfo.isArm64EC();
+
+        try {
+            JSONObject data = new JSONObject();
+            data.put("name", "Default Game Profile");
+            data.put("screenSize", Container.DEFAULT_SCREEN_SIZE);
+            data.put("envVars", Container.DEFAULT_ENV_VARS);
+            data.put("cpuList", Container.getFallbackCPUList());
+            data.put("cpuListWoW64", Container.getFallbackCPUListWoW64());
+            data.put("graphicsDriver", Container.DEFAULT_GRAPHICS_DRIVER);
+            data.put("graphicsDriverConfig", Container.DEFAULT_GRAPHICSDRIVERCONFIG);
+            data.put("dxwrapper", Container.DEFAULT_DXWRAPPER);
+            data.put("dxwrapperConfig", Container.DEFAULT_DXWRAPPERCONFIG);
+            data.put("audioDriver", Container.DEFAULT_AUDIO_DRIVER);
+            data.put("emulator", arm64Ec ? "FEXCore" : "Box64");
+            data.put("wincomponents", Container.DEFAULT_WINCOMPONENTS);
+            data.put("drives", Container.DEFAULT_DRIVES);
+            data.put("showFPS", false);
+            data.put("fullscreenStretched", false);
+            data.put("startupSelection", Container.STARTUP_SELECTION_ESSENTIAL);
+            data.put("box64Version", arm64Ec ? DefaultVersion.WOWBOX64 : DefaultVersion.BOX64);
+            data.put("box64Preset", Box64Preset.COMPATIBILITY);
+            data.put("fexcoreVersion", DefaultVersion.FEXCORE);
+            data.put("fexcorePreset", FEXCorePreset.INTERMEDIATE);
+            data.put("desktopTheme", WineThemeManager.DEFAULT_DESKTOP_THEME);
+            data.put("wineVersion", selectedWine);
+            data.put("midiSoundFont", "");
+            Locale locale = Locale.getDefault();
+            data.put("lc_all", locale.getLanguage() + "_" + locale.getCountry() + ".UTF-8");
+            JSONObject extraData = new JSONObject();
+            extraData.put("fullscreenMode", "0");
+            extraData.put("screenAlignment", "0");
+            data.put("extraData", extraData);
+
+            Toast.makeText(context, "Preparing the default game runtime…", Toast.LENGTH_SHORT).show();
+            manager.createContainerAsync(data, contentsManager, profile -> {
+                if (profile == null) {
+                    Toast.makeText(getContext(), R.string.default_profile_create_failed, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                addGameShortcut(executable, dosPath, profile);
+            });
+        } catch (JSONException e) {
+            Toast.makeText(context, R.string.default_profile_create_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private String chooseDefaultWineVersion(List<String> installed) {
+        String preferred = WineInfo.MAIN_WINE_VERSION.identifier();
+        if (installed.contains(preferred)) return preferred;
+        for (String version : installed) {
+            if (version != null && version.toLowerCase(Locale.ROOT).endsWith("arm64ec")) return version;
+        }
+        return installed.get(0);
+    }
+
+    private void addGameShortcut(File executable, String dosPath, Container profile) {
+        Context context = getContext();
+        if (context == null || profile == null || executable == null) return;
+
+        File desktopDir = profile.getDesktopDir();
+        if (!desktopDir.exists() && !desktopDir.mkdirs()) {
+            Toast.makeText(context, "Could not create the game's library entry.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        String baseName = FileUtils.getBasename(executable.getName())
+                .replaceAll("[\\\\/:*?\"<>|\\r\\n]", "_").trim();
+        if (baseName.isEmpty()) baseName = "PC Game";
+        File shortcutFile = new File(desktopDir, baseName + ".desktop");
+        int suffix = 2;
+        while (shortcutFile.exists()) {
+            shortcutFile = new File(desktopDir, baseName + " (" + suffix++ + ").desktop");
+        }
+
+        String prefixPath = new File(profile.getRootDir(), ".wine").getAbsolutePath();
+        String desktopContent = "[Desktop Entry]\n"
+                + "Name=" + baseName + "\n"
+                + "Exec=env WINEPREFIX=\"" + prefixPath + "\" wine " + StringUtils.escapeFileDOSPath(dosPath) + "\n"
+                + "Type=Application\n"
+                + "StartupNotify=True\n"
+                + "\n[Extra Data]\n"
+                + "gameOnlyMode=1\n";
+        boolean saved = FileUtils.writeString(shortcutFile, desktopContent);
+        if (!saved || !shortcutFile.isFile()) {
+            Toast.makeText(context, "Could not save the game to your library.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        loadShortcutsList();
+        Toast.makeText(context, R.string.game_added_to_library, Toast.LENGTH_SHORT).show();
     }
 
     private void importShortcutWorkflow() {
@@ -292,7 +530,7 @@ public class ShortcutsFragment extends Fragment {
 
         final ArrayList<Container> containers = new ArrayList<>(manager.getContainers());
         if (containers.isEmpty()) {
-            ContentDialog.alert(context, "No containers available. Please create a container first.", null);
+            ContentDialog.alert(context, "No Runtime Profiles are available. Create a profile first.", null);
             return;
         }
 
@@ -377,7 +615,7 @@ public class ShortcutsFragment extends Fragment {
             for (int i = 0; i < containers.size(); i++) {
                 containerNames[i] = containers.get(i).getName();
             }
-            ContentDialog.showSingleChoiceList(context, "Target Container", containerNames, index -> {
+            ContentDialog.showSingleChoiceList(context, "Target Runtime Profile", containerNames, index -> {
                 doCopyDesktop(sourceFile, containers.get(index));
             });
         }
@@ -392,10 +630,10 @@ public class ShortcutsFragment extends Fragment {
 
         File targetFile = new File(targetDir, sourceFile.getName());
         if (FileUtils.copy(sourceFile, targetFile)) {
-            Toast.makeText(context, "Shortcut '" + sourceFile.getName().replace(".desktop", "") + "' imported into " + targetContainer.getName(), Toast.LENGTH_LONG).show();
+            Toast.makeText(context, "Game shortcut added to Runtime Profile " + targetContainer.getName(), Toast.LENGTH_LONG).show();
             loadShortcutsList();
         } else {
-            Toast.makeText(context, "Failed to import shortcut into container.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, "Failed to add the game to the selected Runtime Profile.", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -638,6 +876,9 @@ public class ShortcutsFragment extends Fragment {
                 if (itemId == R.id.shortcut_game_profile) {
                     com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.show(context, shortcut);
                 }
+                else if (itemId == R.id.shortcut_execution_profile) {
+                    showExecutionProfile(shortcut);
+                }
                 else if (itemId == R.id.shortcut_settings) {
                     (new ShortcutSettingsDialog(ShortcutsFragment.this, shortcut)).show();
                 }
@@ -736,6 +977,24 @@ public class ShortcutsFragment extends Fragment {
             ContentDialog.showSingleChoiceList(getContext(), R.string.containers, containerNames, (index) -> {
                 listener.onContainerSelected(containers.get(index));
             });
+        }
+
+        private void showExecutionProfile(Shortcut shortcut) {
+            if (shortcut == null || getContext() == null) return;
+            String route = shortcut.getExtra("nxforge_execution_route", "Not analyzed yet");
+            String supported = shortcut.getExtra("nxforge_execution_supported", "Pending first launch");
+            String reason = shortcut.getExtra("nxforge_execution_reason",
+                    "Launch this game once so NXFORGE can inspect its PE architecture and available runtime files.");
+            String cpu = shortcut.getExtra("nxforge_cpu_translator", shortcut.container.getEmulator());
+            String graphics = shortcut.getExtra("nxforge_graphics_apis", "Not detected");
+            String message = "AUTOMATIC EXECUTION PROFILE\n\n"
+                    + "Route: " + route + "\n"
+                    + "Runtime status: " + supported + "\n"
+                    + "CPU translator: " + cpu + "\n"
+                    + "Graphics APIs: " + graphics + "\n\n"
+                    + reason + "\n\n"
+                    + "This is a compatibility plan, not a native conversion. The game still uses the required Windows runtime.";
+            ContentDialog.alert(getContext(), message, null);
         }
 
         private void runFromShortcut(Shortcut shortcut) {
@@ -1109,7 +1368,7 @@ public class ShortcutsFragment extends Fragment {
 
             StringBuilder sb = new StringBuilder();
             sb.append("<b>Name:</b> ").append(shortcut.name).append("<br/>");
-            sb.append("<b>Container:</b> ").append(shortcut.container.getName()).append("<br/>");
+            sb.append("<b>Runtime Profile:</b> ").append(shortcut.container.getName()).append("<br/>");
 
             String rawWine = shortcut.getExtra("wineVersion", shortcut.container.getWineVersion());
             String displayWine = formatWineVersionForDisplay(rawWine);

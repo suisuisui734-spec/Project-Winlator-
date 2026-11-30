@@ -2,7 +2,7 @@
 
 ## Current upstream behavior
 
-The legacy runtime directory was `files/imagefs`. The RootFS migration now moves an existing directory to `files/rootfs` on first lookup and leaves a compatibility symlink for older path-based code. The canonical installer is `RootFsInstaller`; `ImageFsInstaller` is a deprecated forwarding adapter.
+The legacy runtime directory was `files/imagefs`. The RootFS migration moves an existing real directory to `files/rootfs` on first lookup. It does not create a new compatibility symlink; a symlink left by an earlier build is removed without following it. Internal app code uses `RootFs` and `RootFsInstaller`. `ImageFs` and `ImageFsInstaller` remain deprecated adapters only, with no active runtime callers.
 
 The only verified upstream base payload is still named `imagefs.tzst`. It is cached as a RootFS base bundle, checked by expected size and SHA-256, and extracted into the canonical RootFS directory.
 
@@ -18,7 +18,7 @@ The only verified upstream base payload is still named `imagefs.tzst`. It is cac
 
 ## Limits
 
-The runtime directory/API migration is implemented, but the distribution payload is not yet independently modular. No verified base-layer URLs, release assets, or layer checksums are available in this repository. The current single upstream base archive therefore remains the bootstrap source; no OverlayFS stack or modular base update is claimed. The Wine and graphics-driver assets continue to be installed separately.
+The runtime directory/API is decoupled from the ImageFs Java API and active `files/imagefs` path. The distribution payload is not yet independently modular. No verified base-layer URLs, release assets, or layer checksums are available in this repository. The current single upstream base archive therefore remains the bootstrap source; no OverlayFS stack or modular base update is claimed. The Wine and graphics-driver assets continue to be installed separately.
 
 ## Validation
 

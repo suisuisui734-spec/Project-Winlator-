@@ -20,7 +20,7 @@ import com.winlator.cmod.core.GPUInformation;
 import com.winlator.cmod.core.KeyValueSet;
 import com.winlator.cmod.core.StringUtils;
 import com.winlator.cmod.core.VKD3DVersionItem;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -93,6 +93,8 @@ public class DXVKConfigDialog extends ContentDialog {
         swAsync = findViewById(R.id.SWAsync);
         swDxvkConfig = findViewById(R.id.SWDxvkConfig);
         swAsyncCache = findViewById(R.id.SWAsyncCache);
+        ToggleButton swD8vk = findViewById(R.id.SWD8VK);
+        ToggleButton swNGlide = findViewById(R.id.SWNGlide);
         llAsync = findViewById(R.id.LLAsync);
         llAsyncCache = findViewById(R.id.LLAsyncCache);
 
@@ -126,6 +128,8 @@ public class DXVKConfigDialog extends ContentDialog {
         swAsync.setChecked("1".equals(config.get("async", "0")));
         swDxvkConfig.setChecked("1".equals(config.get("dxvkConfig", "1")));
         swAsyncCache.setChecked("1".equals(config.get("asyncCache", "0")));
+        swD8vk.setChecked("1".equals(config.get("d8vk", "0")));
+        swNGlide.setChecked("1".equals(config.get("nglide", "0")));
 
         findViewById(R.id.BTHelpDxvkConfig).setOnClickListener(v -> {
             ContentDialog dialog = new ContentDialog(getContext(), R.layout.bcn_info_dialog);
@@ -167,6 +171,8 @@ public class DXVKConfigDialog extends ContentDialog {
             config.put("async", ((swAsync.isChecked())&&(llAsync.getVisibility()==View.VISIBLE))?"1":"0");
             config.put("asyncCache", ((swAsyncCache.isChecked())&&(llAsyncCache.getVisibility()==View.VISIBLE))?"1":"0");
             config.put("dxvkConfig", swDxvkConfig.isChecked() ? "1" : "0");
+            config.put("d8vk", swD8vk.isChecked() ? "1" : "0");
+            config.put("nglide", swNGlide.isChecked() ? "1" : "0");
             Object selectedItem = sVKD3DVersion.getSelectedItem();
             if (selectedItem instanceof VKD3DVersionItem) {
                 config.put("vkd3dVersion", ((VKD3DVersionItem) selectedItem).getIdentifier());
@@ -232,7 +238,9 @@ public class DXVKConfigDialog extends ContentDialog {
 
     public static void setEnvVars(Context context, KeyValueSet config, EnvVars envVars) {
         boolean dxvkConfigEnabled = "1".equals(config.get("dxvkConfig", "1"));
-        File configFile = new File(context.getFilesDir(), "imagefs/home/xuser/.config/dxvk.conf");
+        RootFs rootFs = RootFs.find(context);
+        File userHome = new File(new File(rootFs.getRootDir(), "home"), RootFs.USER);
+        File configFile = new File(new File(userHome, ".config"), "dxvk.conf");
 
         if (dxvkConfigEnabled) {
             String maxDeviceMemoryIndex = config.get("maxDeviceMemory");
@@ -294,7 +302,9 @@ public class DXVKConfigDialog extends ContentDialog {
             envVars.put("DXVK_GPLASYNCCACHE", "1");
 
         envVars.put("VKD3D_FEATURE_LEVEL", config.get("vkd3dLevel"));
-        envVars.put("DXVK_STATE_CACHE_PATH", context.getFilesDir() + "/imagefs/" + ImageFs.CACHE_PATH);
+        File stateCacheDir = new File(userHome, ".cache");
+        if (!stateCacheDir.exists()) stateCacheDir.mkdirs();
+        envVars.put("DXVK_STATE_CACHE_PATH", stateCacheDir.getAbsolutePath());
     }
 
     private void loadDxvkVersionSpinner(ContentsManager manager, Spinner spinner, boolean isARM64EC) {

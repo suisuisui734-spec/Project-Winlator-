@@ -443,7 +443,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Winlator Storage Path"
+                            android:text="NXFORGE Storage Path"
                             android:textStyle="bold"
                             android:textSize="13sp"
                             android:textColor="?android:attr/textColorSecondary" />
@@ -457,7 +457,7 @@
                             android:layout_marginBottom="10dp">
 
                             <TextView
-                                android:id="@+id/TVWinlatorPath"
+                                android:id="@+id/TVNXForgePath"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
@@ -467,7 +467,7 @@
 
                             <Button
                                 style="@style/ButtonNeutral"
-                                android:id="@+id/BTChooseWinlatorPath"
+                                android:id="@+id/BTChooseNXForgePath"
                                 android:layout_width="wrap_content"
                                 android:layout_height="36dp"
                                 android:layout_marginStart="8dp"
@@ -648,19 +648,19 @@
                             android:textColor="?android:attr/textColorSecondary" />
                     </LinearLayout>
 
-                    <!-- Winlator Lean Mode: disables optional app-managed performance hooks. -->
+                    <!-- Lean Direct Runtime: keep only optional Android hints disabled by default. -->
                     <CheckBox
                         android:id="@+id/CBLeanMode"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Winlator Lean Mode"
+                        android:text="Lean Direct Runtime"
                         android:textStyle="bold"
                         android:textSize="13sp" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Skips guest thread-priority scans, optional big-core affinity scans, sustained-performance requests and OEM boost hooks. Wine, Box64/FEX, graphics drivers, Vulkan, audio, input and Android thermal protection remain available. Android Game Mode signaling remains controlled separately."
+                        android:text="Keeps optional launcher-side tuning out of the game execution path: thread-priority scans, core-affinity scans, sustained-performance requests and OEM boost hooks are off by default. Required Windows compatibility, graphics, audio, input and Android thermal protection remain available."
                         android:textSize="11sp"
                         android:textColor="?android:attr/textColorSecondary"
                         android:layout_marginStart="32dp"
@@ -787,7 +787,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="On Android 10+, pauses Winlator's optional thread-priority and sustained-performance hints at Moderate thermal status or higher. Hints resume only after cooling to Light or lower. Android thermal protections are never changed."
+                            android:text="On Android 10+, pauses NXFORGE's optional thread-priority and sustained-performance hints at Moderate thermal status or higher. Hints resume only after cooling to Light or lower. Android thermal protections are never changed."
                             android:textSize="11sp"
                             android:textColor="?android:attr/textColorSecondary"
                             android:layout_marginStart="32dp"

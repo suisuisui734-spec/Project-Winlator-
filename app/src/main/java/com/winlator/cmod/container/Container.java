@@ -14,7 +14,7 @@ import com.winlator.cmod.core.WineInfo;
 import com.winlator.cmod.core.WineThemeManager;
 import com.winlator.cmod.fexcore.FEXCorePreset;
 import com.winlator.cmod.winhandler.WinHandler;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -36,7 +36,7 @@ public class Container {
     public static final String DEFAULT_AUDIO_DRIVER = "pulseaudio-gn";
     public static final String DEFAULT_EMULATOR = "FEXCore";
     public static final String DEFAULT_DXWRAPPER = "dxvk+vkd3d";
-    public static final String DEFAULT_DXWRAPPERCONFIG = "version=" + DefaultVersion.DXVK + ",framerate=0,async=0,asyncCache=0" + ",vkd3dVersion=" + DefaultVersion.VKD3D + ",vkd3dLevel=12_1" + ",ddrawrapper=" + Container.DEFAULT_DDRAWRAPPER + ",csmt=3" + ",gpuName=NVIDIA GeForce GTX 480" + ",videoMemorySize=2048" + ",strict_shader_math=1" + ",OffscreenRenderingMode=fbo" + ",renderer=gl,dxvkConfig=1";
+    public static final String DEFAULT_DXWRAPPERCONFIG = "version=" + DefaultVersion.DXVK + ",framerate=0,async=0,asyncCache=0" + ",vkd3dVersion=" + DefaultVersion.VKD3D + ",vkd3dLevel=12_1" + ",ddrawrapper=" + Container.DEFAULT_DDRAWRAPPER + ",d8vk=0,nglide=0" + ",csmt=3" + ",gpuName=NVIDIA GeForce GTX 480" + ",videoMemorySize=2048" + ",strict_shader_math=1" + ",OffscreenRenderingMode=fbo" + ",renderer=gl,dxvkConfig=1";
     public static final String DEFAULT_GRAPHICSDRIVERCONFIG =
             "vulkanVersion=1.3" + ";version=" + ";blacklistedExtensions=" + ";maxDeviceMemory=0" + ";presentMode=mailbox" + ";syncFrame=0" + ";disablePresentWait=0" + ";resourceType=auto" + ";bcnEnabled=1" + ";bcnEmulation=auto" + ";bcnEmulationCache=1" + ";bcnKeepRaw=0" + ";bcnVersion=current" + ";bcnNativeDirect=1" + ";bcnTranscode=astc" + ";bcnQuality=auto" + ";gpuName=Device";
     public static final String DEFAULT_DDRAWRAPPER = "none";
@@ -68,13 +68,6 @@ public class Container {
     private String fexcoreVersion;
     private String fexcorePreset = FEXCorePreset.INTERMEDIATE;
     private String box64Preset = Box64Preset.COMPATIBILITY;
-    private boolean ramBoosterEnabled = false;
-    private boolean ramBoosterToastEnabled = true;
-    private String ramBoosterProfile = "smart";
-    private int ramBoosterCrisisThreshold = 90;
-    private int ramBoosterPreCrisisThreshold = 83;
-    private int ramBoosterCrisisIntensity = 45;
-    private int ramBoosterPreCrisisIntensity = 20;
     private File rootDir;
     private JSONObject extraData;
     private String midiSoundFont = "";
@@ -262,66 +255,6 @@ public class Container {
         this.box64Preset = box64Preset;
     }
 
-    public boolean isRamBoosterEnabled() {
-        return ramBoosterEnabled;
-    }
-
-    public void setRamBoosterEnabled(boolean ramBoosterEnabled) {
-        this.ramBoosterEnabled = ramBoosterEnabled;
-    }
-
-    public boolean isRamBoosterToastEnabled() {
-        return ramBoosterToastEnabled;
-    }
-
-    public void setRamBoosterToastEnabled(boolean ramBoosterToastEnabled) {
-        this.ramBoosterToastEnabled = ramBoosterToastEnabled;
-    }
-
-    public String getRamBoosterProfile() {
-        return ramBoosterProfile;
-    }
-
-    public void setRamBoosterProfile(String profile) {
-        this.ramBoosterProfile = profile;
-    }
-
-    public boolean isRamBoosterSmartMode() {
-        return ramBoosterProfile.equals("smart");
-    }
-
-    public int getRamBoosterCrisisThreshold() {
-        return ramBoosterCrisisThreshold;
-    }
-
-    public void setRamBoosterCrisisThreshold(int threshold) {
-        this.ramBoosterCrisisThreshold = threshold;
-    }
-
-    public int getRamBoosterPreCrisisThreshold() {
-        return ramBoosterPreCrisisThreshold;
-    }
-
-    public void setRamBoosterPreCrisisThreshold(int threshold) {
-        this.ramBoosterPreCrisisThreshold = threshold;
-    }
-
-    public int getRamBoosterCrisisIntensity() {
-        return ramBoosterCrisisIntensity;
-    }
-
-    public void setRamBoosterCrisisIntensity(int intensity) {
-        this.ramBoosterCrisisIntensity = intensity;
-    }
-
-    public int getRamBoosterPreCrisisIntensity() {
-        return ramBoosterPreCrisisIntensity;
-    }
-
-    public void setRamBoosterPreCrisisIntensity(int intensity) {
-        this.ramBoosterPreCrisisIntensity = intensity;
-    }
-
     public String getBox64Version() { return box64Version; }
 
     public void setBox64Version(String version) { this.box64Version = version; }
@@ -383,7 +316,7 @@ public class Container {
     }
 
     public File getDesktopDir() {
-        return new File(rootDir, ".wine/drive_c/users/"+ImageFs.USER+"/Desktop/");
+        return new File(rootDir, ".wine/drive_c/users/"+RootFs.USER+"/Desktop/");
     }
 
     public File getStartMenuDir() {
@@ -483,13 +416,6 @@ public class Container {
             data.put("fexcorePreset", fexcorePreset);
             data.put("fexcoreVersion", fexcoreVersion);
             data.put("box64Preset", box64Preset);
-            data.put("ramBoosterEnabled", ramBoosterEnabled);
-            data.put("ramBoosterToastEnabled", ramBoosterToastEnabled);
-            data.put("ramBoosterProfile", ramBoosterProfile);
-            data.put("ramBoosterCrisisThreshold", ramBoosterCrisisThreshold);
-            data.put("ramBoosterPreCrisisThreshold", ramBoosterPreCrisisThreshold);
-            data.put("ramBoosterCrisisIntensity", ramBoosterCrisisIntensity);
-            data.put("ramBoosterPreCrisisIntensity", ramBoosterPreCrisisIntensity);
             data.put("desktopTheme", desktopTheme);
             data.put("extraData", extraData);
             data.put("midiSoundFont", midiSoundFont);
@@ -579,27 +505,6 @@ public class Container {
                     break;
                 case "box64Preset" :
                     setBox64Preset(data.getString(key));
-                    break;
-                case "ramBoosterEnabled":
-                    setRamBoosterEnabled(data.optBoolean(key, false));
-                    break;
-                case "ramBoosterToastEnabled":
-                    setRamBoosterToastEnabled(data.optBoolean(key, true));
-                    break;
-                case "ramBoosterProfile":
-                    setRamBoosterProfile(data.optString(key, "smart"));
-                    break;
-                case "ramBoosterCrisisThreshold":
-                    setRamBoosterCrisisThreshold(data.optInt(key, 90));
-                    break;
-                case "ramBoosterPreCrisisThreshold":
-                    setRamBoosterPreCrisisThreshold(data.optInt(key, 83));
-                    break;
-                case "ramBoosterCrisisIntensity":
-                    setRamBoosterCrisisIntensity(data.optInt(key, 45));
-                    break;
-                case "ramBoosterPreCrisisIntensity":
-                    setRamBoosterPreCrisisIntensity(data.optInt(key, 20));
                     break;
                 case "audioDriver" :
                     setAudioDriver(data.getString(key));

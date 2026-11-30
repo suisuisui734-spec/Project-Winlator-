@@ -12,7 +12,7 @@ import com.winlator.cmod.container.Container;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.NetworkHelper;
 import com.winlator.cmod.xenvironment.EnvironmentComponent;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 
 import java.io.File;
 import java.util.List;
@@ -94,8 +94,8 @@ public class NetworkInfoUpdateComponent extends EnvironmentComponent {
             hostsContent = "127.0.0.1\tlocalhost\n";
         }
 
-        ImageFs imageFs = environment.getImageFs();
-        File rootDir = imageFs.getRootDir();
+        RootFs rootFs = environment.getRootFs();
+        File rootDir = rootFs.getRootDir();
 
         // 1. Linux rootfs etc/hosts
         File etcDir = new File(rootDir, "etc");
@@ -108,7 +108,7 @@ public class NetworkInfoUpdateComponent extends EnvironmentComponent {
         FileUtils.writeString(new File(usrEtcDir, "hosts"), hostsContent);
 
         // 3. Active container prefix (symlinked /home/xuser/.wine)
-        File activeWineEtc = new File(rootDir, "home/" + ImageFs.USER + "/.wine/drive_c/windows/system32/drivers/etc");
+        File activeWineEtc = new File(rootDir, "home/" + RootFs.USER + "/.wine/drive_c/windows/system32/drivers/etc");
         if (activeWineEtc.exists() || activeWineEtc.mkdirs()) {
             FileUtils.writeString(new File(activeWineEtc, "hosts"), hostsContent);
         }
@@ -129,14 +129,14 @@ public class NetworkInfoUpdateComponent extends EnvironmentComponent {
 
         String content = "Android Wi-Fi Adapter," + ip + "," + nm + "," + gw + "\n";
 
-        ImageFs imageFs = environment.getImageFs();
-        File tmpDir = imageFs.getTmpDir(); // usr/tmp
+        RootFs rootFs = environment.getRootFs();
+        File tmpDir = rootFs.getTmpDir(); // usr/tmp
         if (tmpDir.exists() || tmpDir.mkdirs()) {
             FileUtils.writeString(new File(tmpDir, "adapterinfo"), content);
         }
 
         // Also write to rootDir/tmp in case any wrapper checks /tmp/adapterinfo
-        File rootTmpDir = new File(imageFs.getRootDir(), "tmp");
+        File rootTmpDir = new File(rootFs.getRootDir(), "tmp");
         if (rootTmpDir.exists() || rootTmpDir.mkdirs()) {
             FileUtils.writeString(new File(rootTmpDir, "adapterinfo"), content);
         }
@@ -158,13 +158,13 @@ public class NetworkInfoUpdateComponent extends EnvironmentComponent {
             sb.append(new NetworkHelper.IFAddress().toString()).append("\n");
         }
 
-        ImageFs imageFs = environment.getImageFs();
-        File tmpDir = imageFs.getTmpDir();
+        RootFs rootFs = environment.getRootFs();
+        File tmpDir = rootFs.getTmpDir();
         if (tmpDir.exists() || tmpDir.mkdirs()) {
             FileUtils.writeString(new File(tmpDir, "ifaddrs"), sb.toString());
         }
 
-        File rootTmpDir = new File(imageFs.getRootDir(), "tmp");
+        File rootTmpDir = new File(rootFs.getRootDir(), "tmp");
         if (rootTmpDir.exists() || rootTmpDir.mkdirs()) {
             FileUtils.writeString(new File(rootTmpDir, "ifaddrs"), sb.toString());
         }

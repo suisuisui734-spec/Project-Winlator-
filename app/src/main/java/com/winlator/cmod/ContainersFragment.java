@@ -47,7 +47,7 @@ import com.winlator.cmod.contentdialog.StorageInfoDialog;
 import com.winlator.cmod.core.AppUtils;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.PreloaderDialog;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -106,7 +106,7 @@ public class ContainersFragment extends Fragment {
         ArrayList<Container> containers = manager.getContainers();
         recyclerView.setAdapter(new ContainersAdapter(containers));
         if (containers.isEmpty()) {
-            emptyTextView.setText("No containers yet\n\nTap + above to create one");
+            emptyTextView.setText("No runtime profiles yet\n\nAdd a profile when a game needs a separate runtime.");
             emptyTextView.setTextSize(16);
             if (getContext() != null) emptyTextView.setTextColor((ThemeManager.getOnSurfaceTextColor(getContext()) & 0x00FFFFFF) | 0xB3000000);
             emptyTextView.setVisibility(View.VISIBLE);
@@ -136,7 +136,7 @@ public class ContainersFragment extends Fragment {
     public boolean onOptionsItemSelected(MenuItem menuItem) {
         switch (menuItem.getItemId()) {
             case R.id.containers_menu_add:
-                if (!ImageFs.find(getContext()).isValid()) return false;
+                if (!RootFs.find(getContext()).isValid()) return false;
                 List<String> installed = com.winlator.cmod.contents.WineDownloader.getInstalledWineVersions(getContext());
                 if (installed.isEmpty()) {
                     new AlertDialog.Builder(getContext())

@@ -10,4 +10,6 @@ public abstract class DefaultVersion {
     public static final String D8VK = "1.0";
     public static final String VKD3D = "None";
     public static final String GLADIO = "1.1";
+    // Increment when bundled wrapper, Gladio, or BCn archive contents change without a versioned filename.
+    public static final int GRAPHICS_LAYER_REVISION = 1;
 }

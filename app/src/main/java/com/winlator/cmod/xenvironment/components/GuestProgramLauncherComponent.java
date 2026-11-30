@@ -31,13 +31,11 @@ import com.winlator.cmod.fexcore.FEXCorePreset;
 import com.winlator.cmod.fexcore.FEXCorePresetManager;
 import com.winlator.cmod.xconnector.UnixSocketConfig;
 import com.winlator.cmod.xenvironment.EnvironmentComponent;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.net.InetAddress;
 import java.net.URL;
 import java.nio.file.Files;
@@ -72,7 +70,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
     public void setContainer(Container container) { this.container = container; }
 
     private void extractBox64Files() {
-        ImageFs imageFs = environment.getImageFs();
+        RootFs rootFs = environment.getRootFs();
         Context context = environment.getContext();
 
         // Fallback to default if the shared preference is not set or is empty
@@ -83,7 +81,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
 
         Log.d("GuestProgramLauncherComponent", "box64Version: " + box64Version);
 
-        File rootDir = imageFs.getRootDir();
+        File rootDir = rootFs.getRootDir();
 
         if (!box64Version.equals(container.getExtra("box64Version"))) {
             ContentProfile profile = contentsManager.getProfileByEntryName("Box64-" + box64Version);
@@ -98,14 +96,14 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
 
         // Set execute permissions for box64 just in case
         File box64File = new File(rootDir, "/usr/bin/box64");
-        if (box64File.exists()) {
+        if (box64File.isFile() && !box64File.canExecute()) {
             FileUtils.chmod(box64File, 0755);
         }
     }
 
     private void extractEmulatorsDlls() {;
         Context context = environment.getContext();
-        File rootDir = environment.getImageFs().getRootDir();
+        File rootDir = environment.getRootFs().getRootDir();
         File system32dir = new File(rootDir + "/home/xuser/.wine/drive_c/windows/system32");
         boolean containerDataChanged = false;
 
@@ -159,7 +157,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
      */
     private void reconcileFexUnixlib(String fexcoreVersion) {
         Context context = environment.getContext();
-        File soDir = new File(environment.getImageFs().getLibDir(), "wine/aarch64-unix");
+        File soDir = new File(environment.getRootFs().getLibDir(), "wine/aarch64-unix");
         try {
             if (!soDir.exists()) soDir.mkdirs();
 
@@ -215,41 +213,12 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
                 extractEmulatorsDlls();
             else
                 extractBox64Files();
-            checkDependencies();
+            // The previous standalone ldd probe only wrote diagnostic logs and never affected runtime selection.
             pid = execGuestProgram();
             if (pid > 0) {
                 com.winlator.cmod.perf.PerformanceManager.updateGuestPid(null, pid);
             }
         }
-    }
-
-
-    private String checkDependencies() {
-        String curlPath = environment.getImageFs().getRootDir().getPath() + "/usr/lib/libXau.so";
-        String lddCommand = "ldd " + curlPath;
-
-        StringBuilder output = new StringBuilder("Checking Curl dependencies...\n");
-
-        try {
-            java.lang.Process process = Runtime.getRuntime().exec(lddCommand);
-            BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
-            BufferedReader errorReader = new BufferedReader(new InputStreamReader(process.getErrorStream()));
-
-            String line;
-            while ((line = reader.readLine()) != null) {
-                output.append(line).append("\n");
-            }
-            while ((line = errorReader.readLine()) != null) {
-                output.append(line).append("\n");
-            }
-
-            process.waitFor();
-        } catch (Exception e) {
-            output.append("Error running ldd: ").append(e.getMessage());
-        }
-
-        Log.d("CurlDeps", output.toString()); // Log the full dependency output
-        return output.toString();
     }
 
 
@@ -329,8 +298,8 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
 
     private int execGuestProgram() {
         Context context = environment.getContext();
-        ImageFs imageFs = environment.getImageFs();
-        File rootDir = imageFs.getRootDir();
+        RootFs rootFs = environment.getRootFs();
+        File rootDir = rootFs.getRootDir();
 
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
         boolean enableBox64Logs = com.winlator.cmod.logs.LogFiles.isOn(environment.getContext(), "enable_box64_logs");
@@ -360,8 +329,8 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         }
 
         // Setting up essential environment variables for Wine
-        execEnvVars.put("HOME", imageFs.home_path);
-        execEnvVars.put("USER", ImageFs.USER);
+        execEnvVars.put("HOME", rootFs.home_path);
+        execEnvVars.put("USER", RootFs.USER);
         execEnvVars.put("TMPDIR", rootDir.getPath() + "/usr/tmp");
         execEnvVars.put("XDG_DATA_DIRS", rootDir.getPath() + "/usr/share");
         execEnvVars.put("LD_LIBRARY_PATH", rootDir.getPath() + "/usr/lib" + ":" + "/system/lib64");
@@ -388,7 +357,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         execEnvVars.put("PROTON_VIDEO_CONVERT", "0");
         execEnvVars.put("PROTON_DEMUX", "0");
 
-        String winePath = imageFs.getWinePath() + "/bin";
+        String winePath = rootFs.getWinePath() + "/bin";
 
         Log.d("GuestProgramLauncherComponent", "WinePath is " + winePath);
 
@@ -418,12 +387,12 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         String ld_preload = "";
 
         // Check for specific shared memory libraries
-        if ((new File(imageFs.getLibDir(), "libandroid-sysvshm.so")).exists()){
-            ld_preload = imageFs.getLibDir() + "/libandroid-sysvshm.so";
+        if ((new File(rootFs.getLibDir(), "libandroid-sysvshm.so")).exists()){
+            ld_preload = rootFs.getLibDir() + "/libandroid-sysvshm.so";
         }
 
         // Copy libfakeinput.so
-        File fakeinputDest = new File(imageFs.getLibDir(), "libfakeinput.so");
+        File fakeinputDest = new File(rootFs.getLibDir(), "libfakeinput.so");
         String nativeLibDir = environment.getContext().getApplicationInfo().nativeLibraryDir;
         File fakeinputSrc = new File(nativeLibDir, "libfakeinput.so");
 
@@ -459,7 +428,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         File[] cryptoCandidates = new File[] {
                 new File("/system/lib64/libcrypto.so"),
                 new File("/system_ext/lib64/libcrypto.so"),
-                new File(imageFs.getLibDir(), "libcrypto.so.3"),
+                new File(rootFs.getLibDir(), "libcrypto.so.3"),
         };
 
         ld_preload = appendFirstExistingPreload(ld_preload, cryptoCandidates);
@@ -467,7 +436,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
         // As in Bannerlator: no discovery node here. event<N> exists only while a controller holds slot N (WinHandler's
         // slot writers create it). An always-present event0 was a pad with nothing behind it; on x86_64 Wine the bundled
         // wfm.exe spun forever on its HID device entry (wfm + wineserver at 100%, File Manager never opened).
-        File devInputDir = new File(imageFs.getRootDir(), "dev/input");
+        File devInputDir = new File(rootFs.getRootDir(), "dev/input");
         devInputDir.mkdirs();
 
         execEnvVars.put("FAKE_EVDEV_DIR", devInputDir.getAbsolutePath());
@@ -502,7 +471,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
                             + (guestArch == null ? "unknown" : guestArch) + ".");
                 } else {
                     GXGuestVulkanLayerInstaller.InstallResult gxInstall =
-                            new GXGuestVulkanLayerInstaller().install(context, imageFs);
+                            new GXGuestVulkanLayerInstaller().install(context, rootFs);
                     GXGuestVulkanLayerConfig.Activation gxActivation =
                             GXGuestVulkanLayerConfig.prepare(
                                     gxLayerRequest, guestArch, gxInstall.available,
@@ -530,7 +499,10 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             emulator = shortcut.getExtra("emulator", container.getEmulator());
 
         if (wineInfo.isArm64EC()) {
-            emulator = "fexcore";
+            // ARM64EC defaults to FEXCore, while the saved setting may select Box64 (WOWBox64)
+            // as the 32-bit x86 translator. Preserve supported choices and safely default to FEXCore.
+            emulator = "box64".equalsIgnoreCase(emulator == null ? "" : emulator.trim())
+                    ? "box64" : "fexcore";
         }
 
         // Construct the command without Box64 to the Wine executable
@@ -550,7 +522,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
                 else
                     execEnvVars.put("HODLL", "wowbox64.dll");
             } else
-                command = imageFs.getBinDir() + "/box64 " + guestExecutable;
+                command = rootFs.getBinDir() + "/box64 " + guestExecutable;
         }
 
         // Set execute permissions for Wine and emulator binaries
@@ -559,19 +531,19 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             File[] binFiles = wineBinDir.listFiles();
             if (binFiles != null) {
                 for (File f : binFiles) {
-                    FileUtils.chmod(f, 0755);
-                }
+                if (f.isFile() && !f.canExecute()) FileUtils.chmod(f, 0755);
+            }
             }
         }
 
         File box64File = new File(rootDir, "/usr/bin/box64");
-        if (box64File.exists()) {
+        if (box64File.isFile() && !box64File.canExecute()) {
             FileUtils.chmod(box64File, 0755);
         }
 
         // As in Bannerlator: bring a stale prefix up to date before the session, with Wine Mono's download prompt off.
-        String wineLauncher = wineInfo.isArm64EC() ? winePath + "/wine" : imageFs.getBinDir() + "/box64 wine";
-        updatePrefixBeforeSession(execEnvVars, wineLauncher, rootDir, imageFs);
+        String wineLauncher = wineInfo.isArm64EC() ? winePath + "/wine" : rootFs.getBinDir() + "/box64 wine";
+        updatePrefixBeforeSession(execEnvVars, wineLauncher, rootDir, rootFs);
 
         Log.d("GuestLauncher", "Executing command: " + command);
         return ProcessHelper.exec(command, execEnvVars.toStringArray(), rootDir, (status) -> {
@@ -589,11 +561,11 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
      * session of its own before the real launch, whenever the prefix's .update-timestamp doesn't match the layer's
      * wine.inf. mscoree=d for this step only keeps the Wine Mono download dialog away; the game keeps its own overrides.
      */
-    private void updatePrefixBeforeSession(EnvVars guestEnv, String wineLauncher, File rootDir, ImageFs imageFs) {
+    private void updatePrefixBeforeSession(EnvVars guestEnv, String wineLauncher, File rootDir, RootFs rootFs) {
         final String tag = "GuestProgramLauncherComponent";
         try {
-            File wineInf = new File(imageFs.getWinePath(), "share/wine/wine.inf");
-            File stamp = new File(rootDir, ImageFs.WINEPREFIX + "/.update-timestamp");
+            File wineInf = new File(rootFs.getWinePath(), "share/wine/wine.inf");
+            File stamp = new File(rootDir, RootFs.WINEPREFIX + "/.update-timestamp");
             if (!wineInf.isFile()) return;
             long infMtime = wineInf.lastModified() / 1000L;
             String current = stamp.isFile() ? FileUtils.readString(stamp) : "";

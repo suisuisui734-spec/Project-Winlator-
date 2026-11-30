@@ -124,11 +124,10 @@ import com.winlator.cmod.winhandler.MouseEventFlags;
 import com.winlator.cmod.winhandler.TaskManagerDialog;
 import com.winlator.cmod.winhandler.WinHandler;
 import com.winlator.cmod.xconnector.UnixSocketConfig;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 import com.winlator.cmod.xenvironment.XEnvironment;
 import com.winlator.cmod.xenvironment.components.ALSAServerComponent;
 import com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent;
-import com.winlator.cmod.xenvironment.components.RamBoosterComponent;
 import com.winlator.cmod.xenvironment.components.PulseAudioComponent;
 import com.winlator.cmod.xenvironment.components.SysVSharedMemoryComponent;
 import com.winlator.cmod.xserver.Drawable;
@@ -160,7 +159,7 @@ import java.util.regex.Pattern;
 import cn.sherlock.com.sun.media.sound.SF2Soundbank;
 
 public class XServerDisplayActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener, SensorEventListener {
-    public static String NOTIFICATION_CHANNEL_ID = "Winlator";
+    public static String NOTIFICATION_CHANNEL_ID = "NXFORGE_RUNTIME";
     public static int NOTIFICATION_ID = -1;
     private XServerView xServerView;
     private InputControlsView inputControlsView;
@@ -171,7 +170,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     protected Container container;
     private XServer xServer;
     private InputControlsManager inputControlsManager;
-    private ImageFs imageFs;
+    private RootFs rootFs;
     private WinlatorHUD frameRating = null;
     private HudDataSource hudDataSource = null;
     private Runnable editInputControlsCallback;
@@ -270,8 +269,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     };
 
     private void createNotifcationChannel() {
-        String name = "Winlator";
-        String description = "Winlator XServer Messages";
+        String name = "NXFORGE Runtime";
+        String description = "NXFORGE game session status";
         int importance = NotificationManager.IMPORTANCE_HIGH;
         NotificationChannel channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID, name, importance);
         channel.setDescription(description);
@@ -351,7 +350,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE);
 
         PowerManager powerManager = (PowerManager)getSystemService(Context.POWER_SERVICE);
-        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Winlator:WakeLock");
+        wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "NXFORGE:GameSession");
         wakeLock.acquire(1000 * 60 * 60 * 24);
 
         preferences = PreferenceManager.getDefaultSharedPreferences(this);
@@ -454,10 +453,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
         });
 
-        imageFs = ImageFs.find(this);
+        rootFs = RootFs.find(this);
 
         // Prepare dev/input directory - actual event files created after shortcut is loaded
-        File devInputDir = new File(imageFs.getRootDir(), "dev/input");
+        File devInputDir = new File(rootFs.getRootDir(), "dev/input");
         if (devInputDir.exists() || devInputDir.mkdirs()) {
             for (int i = 0; i < 4; i++) {
                 File eventFile = new File(devInputDir, "event" + i);
@@ -551,7 +550,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         String wineVersion = container.getWineVersion();
         wineInfo = WineInfo.fromIdentifier(this, contentsManager, wineVersion);
 
-        imageFs.setWinePath(wineInfo.path);
+        rootFs.setWinePath(wineInfo.path);
 
         ProcessHelper.removeAllDebugCallbacks();
         if (enableLogs) {
@@ -562,7 +561,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         // previous run archived): Wine/Box64 output when on, DXVK/VKD3D logs, and logcat when the session ends.
         {
             com.winlator.cmod.logs.SessionLog.start(this, shortcut != null ? shortcut.name : container.getName(),
-                "Container: " + container.getName() + " (id " + container.id + ")\n"
+                "Runtime Profile: " + container.getName() + " (id " + container.id + ")\n"
                 + "Wine: " + wineVersion + "\n"
                 + "Graphics driver: " + container.getGraphicsDriver() + "\n"
                 + "DX wrapper: " + container.getDXWrapper() + " / " + container.getDXWrapperConfig() + "\n"
@@ -1191,7 +1190,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     private void showHUDConfigDialog() {
         if (container == null || !container.isShowFPS()) {
-            AppUtils.showToast(this, "Turn on 'Show FPS' in Container Settings");
+            AppUtils.showToast(this, "Enable Show FPS in Game Settings");
             return;
         }
 
@@ -1204,10 +1203,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             xServer.setWinlatorHUD(frameRating);
             rootView.addView(frameRating);
 
-            if (environment != null) {
-                RamBoosterComponent ramBoosterComponent = environment.getComponent(RamBoosterComponent.class);
-                if (ramBoosterComponent != null) ramBoosterComponent.setHUD(frameRating);
-            }
         }
         frameRating.enableByUser();
 
@@ -1386,7 +1381,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     // private void extractInputDLLs() {
     //     String inputAsset = "input_dlls.tzst";
-    //     File wineFolder = new File(imageFs.getWinePath() + "/lib/wine/");
+    //     File wineFolder = new File(rootFs.getWinePath() + "/lib/wine/");
     //     boolean success = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, inputAsset, wineFolder);
     //     if (!success)
     //         Log.d("XServerDisplayActivity", "Failed to extract input dlls");
@@ -1418,32 +1413,46 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
     }
 
+    private String resolveConfiguredDXWrapper() {
+        String configured = dxwrapper == null ? "" : dxwrapper.trim();
+        if (configured.toLowerCase(java.util.Locale.ROOT).contains("dxvk")) {
+            String dxvkVersion = dxwrapperConfig.get("version");
+            String vkd3dVersion = dxwrapperConfig.get("vkd3dVersion");
+            String ddrawrapper = dxwrapperConfig.get("ddrawrapper");
+            if (dxvkVersion == null || dxvkVersion.trim().isEmpty()) dxvkVersion = DefaultVersion.DXVK;
+            if (vkd3dVersion == null || vkd3dVersion.trim().isEmpty()) vkd3dVersion = DefaultVersion.VKD3D;
+            if (ddrawrapper == null || ddrawrapper.trim().isEmpty()) ddrawrapper = Container.DEFAULT_DDRAWRAPPER;
+            // Keep the selected API wrappers separate. Capability fallback can disable only
+            // the unsupported API before any wrapper DLLs are copied into the Wine prefix.
+            return "dxvk-" + dxvkVersion + ";vkd3d-" + vkd3dVersion + ";" + ddrawrapper + ";2";
+        }
+        return configured;
+    }
+
+    private void installEffectiveDXWrapper(String effectiveWrapper) {
+        String installIdentity = effectiveWrapper
+                + "|d8vk=" + dxwrapperConfig.get("d8vk", "0")
+                + "|nglide=" + dxwrapperConfig.get("nglide", "0")
+                + "|graphicsRevision=" + DefaultVersion.GRAPHICS_LAYER_REVISION;
+        if (installIdentity.equals(container.getExtra("dxwrapperRuntimeIdentity"))) return;
+
+        // Install only the route that survived capability selection. A DXVK fallback must
+        // restore Wine builtin DLLs instead of leaving stale DXVK/VKD3D overrides in a WineD3D session.
+        extractDXWrapperFiles(effectiveWrapper);
+        container.putExtra("dxwrapper", effectiveWrapper);
+        container.putExtra("dxwrapperRuntimeIdentity", installIdentity);
+        container.saveData();
+    }
+
     private void setupWineSystemFiles() {
         String appVersion = String.valueOf(AppUtils.getVersionCode(this));
-        String imgVersion = String.valueOf(imageFs.getVersion());
+        String imgVersion = String.valueOf(rootFs.getVersion());
         boolean containerDataChanged = false;
 
         if (!container.getExtra("appVersion").equals(appVersion) || !container.getExtra("imgVersion").equals(imgVersion)) {
             applyGeneralPatches(container);
             container.putExtra("appVersion", appVersion);
             container.putExtra("imgVersion", imgVersion);
-            containerDataChanged = true;
-        }
-
-        String dxwrapper = this.dxwrapper;
-
-        if (dxwrapper.contains("dxvk")) {
-            String dxvkWrapper = "dxvk-" + dxwrapperConfig.get("version");
-            String vkd3dWrapper = "vkd3d-" + dxwrapperConfig.get("vkd3dVersion");
-            String ddrawrapper = dxwrapperConfig.get("ddrawrapper");
-            // The trailing field marks how it was applied: containers that saved a downloaded VKD3D/DXVK before
-            // installed ones were found (it was silently skipped) apply it again once.
-            dxwrapper = dxvkWrapper + ";" + vkd3dWrapper + ";" + ddrawrapper + ";2";
-        }
-
-        if (!dxwrapper.equals(container.getExtra("dxwrapper"))) {
-            extractDXWrapperFiles(dxwrapper);
-            container.putExtra("dxwrapper", dxwrapper);
             containerDataChanged = true;
         }
 
@@ -1506,11 +1515,29 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (containerDataChanged) container.saveData();
     }
 
+    private boolean hasWineWow64Runtime() {
+        if (wineInfo == null || wineInfo.path == null || wineInfo.path.trim().isEmpty() || !wineInfo.isWin64()) {
+            return false;
+        }
+        File wineRoot = new File(wineInfo.path);
+        String[] runtimeLayouts = {
+                "lib/wine/i386-windows",
+                "lib64/wine/i386-windows",
+                "usr/lib/wine/i386-windows",
+                "usr/lib64/wine/i386-windows"
+        };
+        for (String relative : runtimeLayouts) {
+            File directory = new File(wineRoot, relative);
+            if (directory.isDirectory()) return true;
+        }
+        return false;
+    }
+
     private void setupXEnvironment() throws PackageManager.NameNotFoundException {
 
         // Set environment variables
         envVars.put("LC_ALL", lc_all);
-        envVars.put("WINEPREFIX", imageFs.wineprefix);
+        envVars.put("WINEPREFIX", rootFs.wineprefix);
 
         boolean enableWineDebug = com.winlator.cmod.logs.LogFiles.isOn(this, "enable_wine_debug");
         String wineDebugChannels = preferences.getString("wine_debug_channels", SettingsFragment.DEFAULT_WINE_DEBUG_CHANNELS);
@@ -1532,41 +1559,69 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         // Clear any temporary directory
-        String rootPath = imageFs.getRootDir().getPath();
-        FileUtils.clear(imageFs.getTmpDir());
+        String rootPath = rootFs.getRootDir().getPath();
+        FileUtils.clear(rootFs.getTmpDir());
 
 
-        GraphicsCapabilities graphicsCapabilities = GraphicsCapabilityDetector.detect(this);
-        if (shortcut != null && shortcut.path != null && !shortcut.path.trim().isEmpty()) {
-            File hostExecutable = new File(shortcut.path);
-            if (hostExecutable.isFile() && hostExecutable.canRead()) {
+        String requestedDxWrapper = resolveConfiguredDXWrapper();
+        String effectiveDxWrapper = requestedDxWrapper;
+        String normalizedDxWrapper = requestedDxWrapper.toLowerCase(java.util.Locale.ROOT);
+        boolean needsVulkanTranslation = normalizedDxWrapper.contains("dxvk")
+                || normalizedDxWrapper.contains("vkd3d");
+        GraphicsCapabilities graphicsCapabilities = null;
+        if (needsVulkanTranslation || BuildConfig.DEBUG) {
+            graphicsCapabilities = GraphicsCapabilityDetector.detect(this);
+        }
+
+        // Build a per-game execution plan in release and debug builds. Resolve DOS paths through
+        // the profile's drive map; shortcut.path itself is commonly an F:\\ path, not a host File.
+        if (shortcut != null) {
+            File hostExecutable = shortcut.resolveExeFile();
+            if (hostExecutable != null && hostExecutable.isFile() && hostExecutable.canRead()) {
                 try {
-                    // Only inspect shortcuts that resolve to a readable host file; DOS paths from .desktop
-                    // entries are deliberately not treated as Android filesystem paths.
+                    boolean wow64Available = hasWineWow64Runtime();
                     ExecutionManager.Analysis preflight = ExecutionManager.analyze(
-                            hostExecutable, emulator, false, wineInfo != null && wineInfo.isArm64EC());
-                    Log.i(TAG, "Windows EXE preflight: " + preflight.getSummary());
+                            hostExecutable, emulator, wow64Available, wineInfo != null && wineInfo.isArm64EC());
+                    Log.i(TAG, "Windows execution plan: " + preflight.getSummary()
+                            + ", wow64Available=" + wow64Available);
                     for (DependencyDetector.GraphicsApi api : preflight.executable.dependencies.graphicsApis) {
+                        if (graphicsCapabilities == null) continue;
                         com.winlator.cmod.graphics.MaliBackendSelector.Recommendation recommendation =
                                 GraphicsBackendSelector.select(graphicsCapabilities, api);
                         Log.i(TAG, "Graphics hint " + api + " -> " + recommendation.backend
                                 + " (baselineValidated=" + recommendation.baselineValidated + "): "
                                 + recommendation.reason);
                     }
+                    shortcut.putExtra("nxforge_execution_route", preflight.runtime.runtime.name());
+                    shortcut.putExtra("nxforge_execution_supported", Boolean.toString(preflight.runtime.supported));
+                    shortcut.putExtra("nxforge_execution_reason", preflight.runtime.reason);
+                    shortcut.putExtra("nxforge_cpu_translator", preflight.runtime.emulator);
+                    shortcut.putExtra("nxforge_graphics_apis", preflight.executable.dependencies.graphicsApis.toString());
+                    shortcut.saveData();
                     if (!preflight.runtime.supported) {
-                        Log.w(TAG, "EXE runtime preflight is conservative; existing launch behavior is unchanged.");
+                        Log.w(TAG, "Execution plan reports a compatibility limitation; preserving the configured runtime and attempting the normal launch.");
                     }
                 } catch (Exception e) {
-                    Log.w(TAG, "Skipping PE preflight for " + hostExecutable.getName() + ": " + e.getMessage());
+                    Log.w(TAG, "Skipping PE execution planning for " + hostExecutable.getName() + ": " + e.getMessage());
                 }
+            } else {
+                Log.w(TAG, "Cannot resolve a readable host executable for the selected game; using its saved runtime profile.");
             }
         }
-        String requestedDxWrapper = dxwrapper;
-        dxwrapper = GraphicsFallbackManager.selectSafeDxWrapper(dxwrapper, graphicsCapabilities);
-        if (!java.util.Objects.equals(requestedDxWrapper, dxwrapper)) {
-            Log.w("XServerDisplayActivity", "Graphics capability fallback: " + requestedDxWrapper
-                    + " -> " + dxwrapper + " (system Vulkan " + graphicsCapabilities.getVulkanVersion() + ")");
+
+        if (needsVulkanTranslation && graphicsCapabilities != null) {
+            effectiveDxWrapper = GraphicsFallbackManager.selectSafeDxWrapper(
+                    requestedDxWrapper, graphicsCapabilities);
+            if (!java.util.Objects.equals(requestedDxWrapper, effectiveDxWrapper)) {
+                Log.w("XServerDisplayActivity", "Graphics capability fallback: " + requestedDxWrapper
+                        + " -> " + effectiveDxWrapper + " (system Vulkan " + graphicsCapabilities.getVulkanVersion() + ")");
+            }
         }
+
+        // Resolve the active renderer before copying any wrapper DLLs. This prevents an unsupported
+        // Vulkan route from leaving DXVK/VKD3D DLL overrides active in a WineD3D session.
+        dxwrapper = effectiveDxWrapper;
+        installEffectiveDXWrapper(effectiveDxWrapper);
 
         guestProgramLauncherComponent = new GuestProgramLauncherComponent(
                 contentsManager,
@@ -1582,7 +1637,19 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             guestProgramLauncherComponent.setContainer(this.container);
             guestProgramLauncherComponent.setWineInfo(this.wineInfo);
 
-            String guestExecutable = "wine explorer /desktop=shell," + xServer.screenInfo + " " + getWineStartCommand();
+            String gameStartCommand = getWineStartCommand();
+            boolean gameOnlyLaunch = shortcut != null
+                    && !"0".equals(shortcut.getExtra("gameOnlyMode", "1"));
+            String guestExecutable;
+            if (gameOnlyLaunch) {
+                // Skip the Wine desktop shell/Explorer and invoke the shortcut's game handler directly.
+                guestExecutable = "wine " + gameStartCommand;
+                Log.i("LeanDirectRuntime", "Game-Only launch enabled; skipping Wine Explorer desktop shell.");
+            } else {
+                // Compatibility path for Windows applications and launchers that require Explorer.
+                guestExecutable = "wine explorer /desktop=shell," + xServer.screenInfo + " " + gameStartCommand;
+                Log.i("LeanDirectRuntime", "Wine desktop compatibility launch enabled.");
+            }
 
             guestProgramLauncherComponent.setGuestExecutable(guestExecutable);
 
@@ -1622,7 +1689,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
 
         // Create our overall XEnvironment with various components
-        environment = new XEnvironment(this, imageFs);
+        environment = new XEnvironment(this, rootFs);
         if (emulationService != null) emulationService.setEnvironment(environment);
         environment.addComponent(
                 new SysVSharedMemoryComponent(
@@ -1664,17 +1731,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         // Add the launcher to our environment
         environment.addComponent(guestProgramLauncherComponent);
-        RamBoosterComponent ramBoosterComponent = new RamBoosterComponent(container, shortcut);
-        environment.addComponent(ramBoosterComponent);
         environment.addComponent(new NetworkInfoUpdateComponent(container));
-
-        if (frameRating != null) {
-            ramBoosterComponent.setHUD(frameRating);
-        }
 
         // Initialize fake input for controller emulation - MUST be before Wine starts! Deleting old ones should also be done here ofc.
         // Initialize fake input for controller emulation - MUST be before Wine starts!
-        File devInputDir = new File(imageFs.getRootDir(), "dev/input");
+        File devInputDir = new File(rootFs.getRootDir(), "dev/input");
         if (devInputDir.exists() || devInputDir.mkdirs()) {
              // Cleanup moved to onCreate
         }
@@ -2406,12 +2467,80 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
     }
 
+
+    /**
+     * Installs a graphics payload only when its source variant changed or its primary output is missing.
+     * The marker lives beside RootFS metadata, not inside the game prefix. Failed extraction never updates
+     * the marker, so the next launch retries instead of treating a partial install as complete.
+     */
+    private boolean extractGraphicsArchiveIfChanged(
+            String cacheKey,
+            String assetFile,
+            File internalArchive,
+            File destination,
+            String versionToken,
+            File requiredOutput,
+            com.winlator.cmod.core.OnExtractFileListener filter) {
+        File cacheDir = new File(rootFs.getConfigDir(), "layer-cache");
+        String safeKey = cacheKey.replaceAll("[^A-Za-z0-9._-]", "_");
+        File marker = new File(cacheDir, safeKey + ".stamp");
+
+        String sourceIdentity;
+        if (internalArchive != null && internalArchive.isFile()) {
+            sourceIdentity = "file|" + internalArchive.getAbsolutePath()
+                    + "|" + internalArchive.length() + "|" + internalArchive.lastModified();
+        } else {
+            sourceIdentity = "asset|" + BuildConfig.VERSION_CODE + "|layers=" + DefaultVersion.GRAPHICS_LAYER_REVISION + "|" + assetFile;
+        }
+        String expected = "schema=1|app=" + BuildConfig.VERSION_CODE
+                + "|source=" + sourceIdentity + "|variant=" + String.valueOf(versionToken);
+
+        boolean outputReady = requiredOutput == null || requiredOutput.isFile();
+        if (outputReady && marker.isFile() && expected.equals(FileUtils.readString(marker))) {
+            Log.d("LeanDirectRuntime", "Graphics payload already installed: " + cacheKey);
+            return true;
+        }
+
+        boolean extracted;
+        if (internalArchive != null && internalArchive.isFile()) {
+            extracted = TarCompressorUtils.extract(
+                    TarCompressorUtils.Type.ZSTD, internalArchive, destination, filter);
+        } else {
+            extracted = TarCompressorUtils.extract(
+                    TarCompressorUtils.Type.ZSTD, this, assetFile, destination, filter);
+        }
+        if (!extracted) {
+            Log.w("LeanDirectRuntime", "Graphics payload extraction failed; retry next launch: " + assetFile);
+            return false;
+        }
+
+        if (!cacheDir.isDirectory() && !cacheDir.mkdirs()) {
+            Log.w("LeanDirectRuntime", "Unable to create graphics layer cache metadata directory.");
+            return true;
+        }
+        File pending = new File(cacheDir, safeKey + ".stamp.tmp");
+        if (FileUtils.writeString(pending, expected)) {
+            if (marker.exists()) marker.delete();
+            if (!pending.renameTo(marker)) {
+                FileUtils.writeString(marker, expected);
+                pending.delete();
+            }
+        }
+        return true;
+    }
+
+    /** Avoid unlinking and recreating already-correct RootFS compatibility symlinks on every launch. */
+    private void ensureRootFsSymlink(String target, File link) {
+        if (FileUtils.isSymlink(link) && target.equals(FileUtils.readSymlink(link))) return;
+        FileUtils.symlink(target, link.getAbsolutePath());
+    }
+
     private void extractGraphicsDriverFiles() {
         String adrenoToolsDriverId = graphicsDriverConfig.get("version");
 
         Log.d("GraphicsDriverExtraction", "Adrenotools DriverID: " + adrenoToolsDriverId);
 
-        File rootDir = imageFs.getRootDir();
+        File rootDir = rootFs.getRootDir();
 
         if (dxwrapper.contains("dxvk")) {
             DXVKConfigDialog.setEnvVars(this, dxwrapperConfig, envVars);
@@ -2430,37 +2559,36 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             envVars.put("MESA_VK_WSI_DEBUG", "sw");
         }
 
-        envVars.put("VK_ICD_FILENAMES", imageFs.getShareDir() + "/vulkan/icd.d/wrapper_icd.aarch64.json");
+        envVars.put("VK_ICD_FILENAMES", rootFs.getShareDir() + "/vulkan/icd.d/wrapper_icd.aarch64.json");
         envVars.put("GLADIO_NO_ERROR", "1");
 
         Log.d("XServerDisplayActivity", "Extracting graphics driver files");
-        // The selected wrapper build; all of them install as the same ICD, so the chosen one is written each launch.
+        // The selected wrapper build is the active ICD; the cache reinstalls it only when the variant/source changes.
         String driverFile = "graphics_driver/" + (Container.isSupportedGraphicsDriver(graphicsDriver) ? graphicsDriver : Container.DEFAULT_GRAPHICS_DRIVER) + ".tzst";
-        // Two of the 1.1-era archives were packed on macOS and carry ._* / .DS_Store metadata; keep it out of imagefs.
+        // Two of the 1.1-era archives were packed on macOS and carry ._* / .DS_Store metadata; keep it out of rootfs.
         com.winlator.cmod.core.OnExtractFileListener skipMacMetadata = (file, size) ->
             file.getName().startsWith("._") || file.getName().equals(".DS_Store") ? null : file;
 
         File internalDriverFile = new File(getFilesDir(), driverFile);
-        if (internalDriverFile.exists()) {
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, internalDriverFile, rootDir, skipMacMetadata);
-        } else {
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, driverFile, rootDir, skipMacMetadata);
-        }
+        File wrapperIcdManifest = new File(rootDir, "usr/share/vulkan/icd.d/wrapper_icd.aarch64.json");
+        extractGraphicsArchiveIfChanged(
+                "active-graphics-driver", driverFile, internalDriverFile, rootDir,
+                graphicsDriver, wrapperIcdManifest, skipMacMetadata);
 
         File libDir = new File(rootDir, "usr/lib");
         File gladioLib = new File(libDir, "libGL.so.1.7.0");
-        // A Gladio updated from Manage Graphics Drivers is applied on every launch (it was only ever read from the
-        // built-in asset, and only on a container's first boot, so updating it there never took effect).
+        // A downloaded Gladio override supersedes the bundled asset. Its size/mtime is part of the cache identity.
         File internalGladio = new File(getFilesDir(), "graphics_driver/gladio-" + DefaultVersion.GLADIO + ".tzst");
-        if (internalGladio.exists()) {
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, internalGladio, rootDir);
-        } else if (firstTimeBoot || !gladioLib.exists()) {
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "graphics_driver/gladio-" + DefaultVersion.GLADIO + ".tzst", rootDir);
-        }
-        FileUtils.symlink("libGL.so.1.7.0", new File(libDir, "libGL.so.1").getAbsolutePath());
-        FileUtils.symlink("libGL.so.1.7.0", new File(libDir, "libGL.so").getAbsolutePath());
-        FileUtils.symlink("libGL.so.1.7.0", new File(libDir, "libGLX.so.0").getAbsolutePath());
-        FileUtils.symlink("libGL.so.1.7.0", new File(libDir, "libGLX.so").getAbsolutePath());
+
+        // Always check the small install marker so an app update can replace a bundled Gladio revision;
+        // unchanged archives are skipped inside extractGraphicsArchiveIfChanged without decompression.
+        extractGraphicsArchiveIfChanged(
+                "gladio", "graphics_driver/gladio-" + DefaultVersion.GLADIO + ".tzst",
+                internalGladio, rootDir, DefaultVersion.GLADIO, gladioLib, null);
+        ensureRootFsSymlink("libGL.so.1.7.0", new File(libDir, "libGL.so.1"));
+        ensureRootFsSymlink("libGL.so.1.7.0", new File(libDir, "libGL.so"));
+        ensureRootFsSymlink("libGL.so.1.7.0", new File(libDir, "libGLX.so.0"));
+        ensureRootFsSymlink("libGL.so.1.7.0", new File(libDir, "libGLX.so"));
 
         if (firstTimeBoot) {
             Log.d("XServerDisplayActivity", "First time container boot, re-extracting layers and extra libs");
@@ -2471,23 +2599,25 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             else TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "graphics_driver/extra_libs.tzst", rootDir);
         }
 
-        // The leegao BCn layer, extracted on every launch: both builds install as the same layer (same .so and
-        // manifest), so the one this container/shortcut selects is written each time, and an app update's new build
-        // reaches existing containers (extracting only on a container's first boot never updated them). Whether it
-        // loads is the ENABLE_BCN_COMPUTE / DISABLE_BCN_COMPUTE env vars set below. Its version.txt is skipped so
-        // it doesn't overwrite the graphics driver's.
+        // Install the BCn layer only when the selected profile enables it. Current/legacy variants share a destination,
+        // so the active marker switches variants safely. Its version.txt is skipped to preserve driver metadata.
         boolean bcnLegacy = "legacy".equals(graphicsDriverConfig.getOrDefault("bcnVersion", "current"));
         com.winlator.cmod.core.OnExtractFileListener skipBcnVersionFile = (file, size) ->
             file.getName().equals("version.txt") && rootDir.equals(file.getParentFile()) ? null : file;
         // A copy updated from Manage Graphics Drivers (files/graphics_driver/<name>) replaces the built-in one.
         String bcnFile = bcnLegacy ? "graphics_driver/leegao_bcn_legacy.tzst" : "graphics_driver/leegao_bcn.tzst";
         File internalLeegaoBcn = new File(getFilesDir(), bcnFile);
-        if (internalLeegaoBcn.exists()) TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, internalLeegaoBcn, rootDir, skipBcnVersionFile);
-        else TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, bcnFile, rootDir, skipBcnVersionFile);
+        boolean bcnEnabled = !"0".equals(graphicsDriverConfig.getOrDefault("bcnEnabled", "1"))
+                && GPUInformation.getVendorID(null, null) != 0x5143;
+        if (bcnEnabled) {
+            extractGraphicsArchiveIfChanged(
+                    "active-bcn-layer", bcnFile, internalLeegaoBcn, rootDir,
+                    bcnLegacy ? "legacy" : "current", null, skipBcnVersionFile);
+        }
 
-        if (adrenoToolsDriverId != "System") {
+        if (!"System".equals(adrenoToolsDriverId)) {
             AdrenotoolsManager adrenotoolsManager = new AdrenotoolsManager(this);
-            adrenotoolsManager.setDriverById(envVars, imageFs, adrenoToolsDriverId);
+            adrenotoolsManager.setDriverById(envVars, rootFs, adrenoToolsDriverId);
         }
 
         String vulkanVersion = graphicsDriverConfig.get("vulkanVersion");
@@ -2538,8 +2668,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         // ENABLE_BCN_COMPUTE loads the layer, DISABLE_BCN_COMPUTE force-stops it (both builds). Qualcomm devices
         // already handle BC natively (Adreno/Turnip), so the layer is skipped there even when enabled.
-        boolean bcnEnabled = !"0".equals(graphicsDriverConfig.getOrDefault("bcnEnabled", "1"))
-                && GPUInformation.getVendorID(null, null) != 0x5143;
         envVars.put(bcnEnabled ? "ENABLE_BCN_COMPUTE" : "DISABLE_BCN_COMPUTE", "1");
         if (!bcnEnabled) return;
         if (bcnLegacy) {
@@ -2614,8 +2742,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private void extractDXWrapperFiles(String dxwrapper) {
         final String[] dlls = {"d3d10.dll", "d3d10_1.dll", "d3d10core.dll", "d3d11.dll", "d3d12.dll", "d3d12core.dll", "d3d8.dll", "d3d9.dll", "dxgi.dll", "ddraw.dll", "d3dimm.dll"};
 
-        File rootDir = imageFs.getRootDir();
-        File windowsDir = new File(rootDir, ImageFs.WINEPREFIX + "/drive_c/windows");
+        File rootDir = rootFs.getRootDir();
+        File windowsDir = new File(rootDir, RootFs.WINEPREFIX + "/drive_c/windows");
 
         if (dxwrapper.contains("dxvk")) {
             Log.d(TAG, "Extracting DXVK wrapper files, version: " + dxwrapper);
@@ -2634,12 +2762,18 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                     Log.e(TAG, "DXVK not found, neither installed nor built in: " + dxvkWrapper);
 
                 if (compareVersion(dxvkWrapper, "2.4") < 0) {
-                    Log.d(TAG, "Extracting d8vk as part of DXVK version " + dxvkWrapper);
-                    TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "dxwrapper/d8vk-" + DefaultVersion.D8VK + ".tzst", windowsDir, onExtractFileListener);
+                    if ("1".equals(dxwrapperConfig.get("d8vk", "0"))) {
+                        Log.d(TAG, "Installing optional D8VK shim for a legacy Direct3D 8 game");
+                        TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this,
+                                "dxwrapper/d8vk-" + DefaultVersion.D8VK + ".tzst", windowsDir, onExtractFileListener);
+                    } else {
+                        Log.d(TAG, "Skipping optional D8VK shim; restoring Wine's builtin d3d8");
+                        restoreOriginalDllFiles(new String[]{"d3d8.dll"});
+                    }
                 }
             }
 
-            if (vkd3dWrapper.contains("None")) {
+            if (vkd3dWrapper.toLowerCase(java.util.Locale.ROOT).contains("none")) {
                 Log.d(TAG, "No VKD3D has been selected, restoring original d3d12");
                 restoreOriginalDllFiles(new String[]{"d3d12.dll", "d3d12core.dll"});
             }
@@ -2655,10 +2789,15 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 }
             }
 
-            Log.d(TAG, "Extracting nglide wrapper");
-            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "ddrawrapper/nglide.tzst", windowsDir, onExtractFileListener);
+            if ("1".equals(dxwrapperConfig.get("nglide", "0"))) {
+                Log.d(TAG, "Installing optional NGlide shim for a legacy Glide game");
+                TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this,
+                        "ddrawrapper/nglide.tzst", windowsDir, onExtractFileListener);
+            } else {
+                Log.d(TAG, "Skipping optional NGlide shim; it is not needed by ordinary Direct3D games");
+            }
 
-            if (ddrawrapper.contains("None")) {
+            if ("none".equalsIgnoreCase(ddrawrapper)) {
                 Log.d(TAG, "No DDRaw wrapper has been selected, restoring original ddraw files");
                 restoreOriginalDllFiles(new String[]{ "ddraw.dll", "d3dimm.dll" });
             }
@@ -2733,9 +2872,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     
     private void extractWinComponentFiles() {
         Log.d("XServerDisplayActivity", "Extracting WinComponents");
-        File rootDir = imageFs.getRootDir();
-        File windowsDir = new File(rootDir, ImageFs.WINEPREFIX+"/drive_c/windows");
-        File systemRegFile = new File(rootDir, ImageFs.WINEPREFIX+"/system.reg");
+        File rootDir = rootFs.getRootDir();
+        File windowsDir = new File(rootDir, RootFs.WINEPREFIX+"/drive_c/windows");
+        File systemRegFile = new File(rootDir, RootFs.WINEPREFIX+"/system.reg");
 
         try {
             JSONObject wincomponentsJSONObject = new JSONObject(FileUtils.readString(this, "wincomponents/wincomponents.json"));
@@ -2770,17 +2909,17 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private void restoreOriginalDllFiles(final String... dlls) {
-        File rootDir = imageFs.getRootDir();
-        File windowsDir = new File(rootDir, ImageFs.WINEPREFIX+"/drive_c/windows");
+        File rootDir = rootFs.getRootDir();
+        File windowsDir = new File(rootDir, RootFs.WINEPREFIX+"/drive_c/windows");
         File system32dlls = null;
         File syswow64dlls = null;
 
         if (wineInfo.isArm64EC())
-            system32dlls = new File(imageFs.getWinePath() + "/lib/wine/aarch64-windows");
+            system32dlls = new File(rootFs.getWinePath() + "/lib/wine/aarch64-windows");
         else
-            system32dlls = new File(imageFs.getWinePath() + "/lib/wine/x86_64-windows");
+            system32dlls = new File(rootFs.getWinePath() + "/lib/wine/x86_64-windows");
 
-        syswow64dlls = new File(imageFs.getWinePath() + "/lib/wine/i386-windows");
+        syswow64dlls = new File(rootFs.getWinePath() + "/lib/wine/i386-windows");
 
 
         for (String dll : dlls) {
@@ -2880,8 +3019,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     private void changeWineAudioDriver() {
         if (!audioDriver.equals(container.getExtra("audioDriver"))) {
-            File rootDir = imageFs.getRootDir();
-            File userRegFile = new File(rootDir, ImageFs.WINEPREFIX+"/user.reg");
+            File rootDir = rootFs.getRootDir();
+            File userRegFile = new File(rootDir, RootFs.WINEPREFIX+"/user.reg");
             try (WineRegistryEditor registryEditor = new WineRegistryEditor(userRegFile)) {
                 if (audioDriver.equals("alsa")) {
                     registryEditor.setStringValue("Software\\Wine\\Drivers", "Audio", "alsa");
@@ -2902,7 +3041,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private void applyWineModeEmulation() {
         final String x11DriverKey = "Software\\Wine\\X11 Driver";
         final boolean xrandrCapable = isSelectedWineXrandrCapable();
-        File userRegFile = new File(imageFs.getRootDir(), ImageFs.WINEPREFIX + "/user.reg");
+        File userRegFile = new File(rootFs.getRootDir(), RootFs.WINEPREFIX + "/user.reg");
 
         try (WineRegistryEditor registryEditor = new WineRegistryEditor(userRegFile)) {
             if (xrandrCapable) {
@@ -2985,7 +3124,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     private void applyGeneralPatches(Container container) {
-        File rootDir = imageFs.getRootDir();
+        File rootDir = rootFs.getRootDir();
         TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "container_pattern_common.tzst", rootDir);
         TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "pulseaudio.tzst", new File(getFilesDir(), "pulseaudio"));
         WineUtils.applySystemTweaks(this, wineInfo);

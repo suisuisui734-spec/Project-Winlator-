@@ -16,7 +16,7 @@ import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.GPUInformation;
 import com.winlator.cmod.contentdialog.GraphicsDriverConfigDialog;
 import com.winlator.cmod.core.TarCompressorUtils;
-import com.winlator.cmod.xenvironment.ImageFs;
+import com.winlator.cmod.xenvironment.RootFs;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -297,7 +297,7 @@ public class AdrenotoolsManager {
         return installedName;
     }
 
-    public void setDriverById(EnvVars envVars, ImageFs imagefs, String adrenotoolsDriverId) {
+    public void setDriverById(EnvVars envVars, RootFs rootfs, String adrenotoolsDriverId) {
         boolean isFromResources = isFromResources(adrenotoolsDriverId);
 
         if (isFromResources || enumarateInstalledDrivers().contains(adrenotoolsDriverId)) {
@@ -305,7 +305,7 @@ public class AdrenotoolsManager {
 
             if (!getLibraryName(adrenotoolsDriverId).equals("")) {
                 envVars.put("ADRENOTOOLS_DRIVER_PATH", driverPath);
-                envVars.put("ADRENOTOOLS_HOOKS_PATH", imagefs.getLibDir());
+                envVars.put("ADRENOTOOLS_HOOKS_PATH", rootfs.getLibDir());
                 envVars.put("ADRENOTOOLS_DRIVER_NAME", getLibraryName(adrenotoolsDriverId));
 
                 File winlatorDir = new File(SettingsFragment.DEFAULT_WINLATOR_PATH);

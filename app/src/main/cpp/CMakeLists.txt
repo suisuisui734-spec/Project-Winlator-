@@ -39,7 +39,6 @@ add_library(winlator SHARED
         winlator/renderer/postfx.cpp
         winlator/renderer/readback.cpp
         winlator/renderer/frame_gen.cpp
-        winlator/rambooster.cpp
 )
 
 target_compile_options(winlator PRIVATE -Wall -Wextra)

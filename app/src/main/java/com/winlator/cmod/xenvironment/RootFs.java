@@ -18,8 +18,8 @@ import java.util.Locale;
  * Canonical Linux root filesystem used by the Android runtime.
  *
  * Older app versions stored this tree under files/imagefs. The first lookup
- * migrates that directory to files/rootfs and leaves an imagefs symlink for
- * older callers that still construct paths by name.
+ * migrates that installation once into files/rootfs. New runtime code never
+ * creates or resolves an imagefs compatibility path.
  */
 public class RootFs {
     public static final String USER = "xuser";
@@ -66,37 +66,29 @@ public class RootFs {
         File legacyDir = new File(filesDir, LEGACY_DIR_NAME);
         boolean legacyIsSymlink = FileUtils.isSymlink(legacyDir);
 
-        // A broken compatibility link can occur after an interrupted migration.
-        if (legacyIsSymlink && !legacyDir.exists()) {
-            FileUtils.delete(legacyDir);
-            legacyIsSymlink = false;
+        // Earlier RootFS builds created this alias. Remove the link itself so the
+        // active runtime no longer exposes or depends on files/imagefs.
+        if (legacyIsSymlink) {
+            if (!FileUtils.delete(legacyDir)) {
+                Log.w(TAG, "Unable to remove obsolete imagefs compatibility symlink");
+            }
+            legacyIsSymlink = FileUtils.isSymlink(legacyDir);
         }
 
-        // Move the existing installation without copying its container data.
-        if (!rootFsDir.exists() && legacyDir.exists() && !legacyIsSymlink) {
+        // One-time, same-filesystem rename preserves the old installation without
+        // copying its large runtime tree or container home directory.
+        if (!rootFsDir.exists() && legacyDir.isDirectory() && !legacyIsSymlink) {
             if (!legacyDir.renameTo(rootFsDir)) {
-                Log.w(TAG, "Unable to rename legacy imagefs directory; using it in place");
+                Log.e(TAG, "Unable to migrate legacy ImageFS directory; preserving it for recovery");
+                // Safe fallback for devices where rename is temporarily blocked.
                 return new RootFs(legacyDir);
             }
         }
 
-        // Keep old hard-coded files/imagefs paths working after migration.
-        if (rootFsDir.exists()) {
-            if (FileUtils.isSymlink(legacyDir)) {
-                String target = FileUtils.readSymlink(legacyDir);
-                if (!new File(target).getAbsolutePath().equals(rootFsDir.getAbsolutePath())) {
-                    FileUtils.delete(legacyDir);
-                }
-            }
-            if (!legacyDir.exists() && !FileUtils.isSymlink(legacyDir)) {
-                FileUtils.symlink(rootFsDir.getAbsolutePath(), legacyDir.getAbsolutePath());
-                if (!FileUtils.isSymlink(legacyDir)) {
-                    Log.w(TAG, "Unable to create legacy imagefs compatibility link");
-                }
-            } else if (legacyDir.exists() && !FileUtils.isSymlink(legacyDir)) {
-                // Never delete a second real directory automatically; it may contain user data.
-                Log.w(TAG, "Both rootfs and legacy imagefs directories exist; preserving both");
-            }
+        // If both are real directories, RootFS remains canonical. Never delete the
+        // second directory automatically because it may contain user data.
+        if (rootFsDir.exists() && legacyDir.isDirectory() && !FileUtils.isSymlink(legacyDir)) {
+            Log.w(TAG, "Separate legacy imagefs data found; preserving it without using it");
         }
 
         return new RootFs(rootFsDir);
@@ -155,8 +147,6 @@ public class RootFs {
             return;
         }
         FileUtils.writeString(getRootFsVersionFile(), String.valueOf(version));
-        // Keep the old marker for a downgrade to a legacy build.
-        FileUtils.writeString(getLegacyVersionFile(), String.valueOf(version));
     }
 
     /** @deprecated Kept as a source-compatible alias for older Winlator components. */

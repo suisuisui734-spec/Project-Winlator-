@@ -99,10 +99,9 @@ public class PerformanceManager {
                 break;
             case PROFILE_BALANCED:
                 if (PREF_THERMAL_GUARD.equals(key)) return true;
-                if (PREF_LEAN_MODE.equals(key)) return false;
-                if (PREF_THREAD_PRIORITY_BOOST.equals(key)) return true;
                 if (PREF_PREFER_BIG_CORES.equals(key) || PREF_SUSTAINED_PERFORMANCE.equals(key)
                         || PREF_SAMSUNG_PERF_BOOST.equals(key)) return false;
+                // Lean Mode and thread priority follow the saved global choice; Lean Mode defaults on.
                 break;
             case PROFILE_SUSTAINED:
                 if (PREF_THERMAL_GUARD.equals(key)) return true;
@@ -158,7 +157,7 @@ public class PerformanceManager {
         currentGuestPid = pid;
         if (activity != null && isSessionActive) {
             SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
-            boolean leanMode = getEffectiveBoolean(prefs, PREF_LEAN_MODE, false);
+            boolean leanMode = getEffectiveBoolean(prefs, PREF_LEAN_MODE, true);
             if (!leanMode && !thermalThrottled && getEffectiveBoolean(prefs, PREF_THREAD_PRIORITY_BOOST, true)) {
                 PerfPriority.boost(pid);
             }
@@ -177,7 +176,7 @@ public class PerformanceManager {
     }
 
     private static void applyOptionalBoosts(Activity activity, SharedPreferences prefs, boolean applyAffinity) {
-        boolean leanMode = getEffectiveBoolean(prefs, PREF_LEAN_MODE, false);
+        boolean leanMode = getEffectiveBoolean(prefs, PREF_LEAN_MODE, true);
         if (PerformancePolicy.shouldSkipOptionalBoosts(leanMode, thermalThrottled)) {
             // Avoid /proc thread/process walks and all app-controlled optional boost hooks.
             suspendOptionalBoosts(activity);

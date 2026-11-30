@@ -73,7 +73,7 @@ public class WineDownloader {
 
     public static List<String> getInstalledWineVersions(Context context) {
         List<String> installed = new ArrayList<>();
-        File optDir = new File(context.getFilesDir(), "imagefs/opt");
+        File optDir = new File(com.winlator.cmod.xenvironment.RootFs.find(context).getRootDir(), "opt");
         File[] files = optDir.listFiles();
         if (files != null) {
             for (File f : files) {
@@ -121,8 +121,8 @@ public class WineDownloader {
             return;
         }
 
-        com.winlator.cmod.xenvironment.ImageFs imageFs = com.winlator.cmod.xenvironment.ImageFs.find(activity);
-        if (!imageFs.isValid() || imageFs.getVersion() < com.winlator.cmod.xenvironment.ImageFsInstaller.LATEST_VERSION) {
+        com.winlator.cmod.xenvironment.RootFs rootFs = com.winlator.cmod.xenvironment.RootFs.find(activity);
+        if (!rootFs.isValid() || rootFs.getVersion() < com.winlator.cmod.xenvironment.RootFsInstaller.LATEST_VERSION) {
             return;
         }
         List<String> installed = getInstalledWineVersions(activity);
@@ -138,8 +138,8 @@ public class WineDownloader {
         String defaultTitle = "Proton 10.0-4 arm64ec (" + (isModern ? "SDK 35" : "SDK 28") + ")";
 
         AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-            .setTitle("Welcome to Winlator Mali")
-            .setMessage("No Wine or Proton runtimes are installed yet.\n\nTo run Windows games with highest performance, download the official Proton 10 runtime:")
+            .setTitle("Welcome to NXFORGE FUSION")
+            .setMessage("No Windows compatibility runtime is installed yet.\n\nInstall a Wine/Proton runtime to launch supported Windows PC games:")
             .setPositiveButton("Download " + defaultTitle, (dialog, which) -> {
                 sActiveWelcomeDialog = null;
                 showDownloadDialog(activity, null);
@@ -166,7 +166,7 @@ public class WineDownloader {
         boolean isDarkMode = ThemeManager.isDarkMode(activity);
 
         ContentDialog dialog = new ContentDialog(activity, R.layout.wine_downloader_dialog);
-        dialog.setTitle("Wine & Proton Downloader");
+        dialog.setTitle("Windows Runtime Setup");
         dialog.setIcon(R.drawable.icon_wine);
 
         View contentView = dialog.getContentView();
@@ -226,7 +226,7 @@ public class WineDownloader {
                     InstalledWineAdapter installedAdapter = new InstalledWineAdapter(activity, installed, (verName) -> {
                         new AlertDialog.Builder(activity)
                             .setTitle("Delete " + verName + "?")
-                            .setMessage("Are you sure you want to remove this runtime from Winlator Mali?")
+                            .setMessage("Remove this Windows compatibility runtime from NXFORGE FUSION?")
                             .setPositiveButton("Delete", (d, w) -> {
                                 deleteWineVersion(activity, verName);
                                 AppUtils.showToast(activity, verName + " removed.");
@@ -352,7 +352,7 @@ public class WineDownloader {
                 // Download container pattern if URL provided
                 if (patternUrl != null && !patternUrl.isEmpty()) {
                     activity.runOnUiThread(() -> {
-                        tvProgressTitle.setText("Downloading container pattern for " + title);
+                        tvProgressTitle.setText("Preparing the game runtime for " + title);
                         tvProgressStatus.setText("Connecting to pattern archive...");
                         pbDownload.setProgress(0);
                         tvProgressPercent.setText("0%");
@@ -413,7 +413,7 @@ public class WineDownloader {
                                     if (!patternsDir.exists()) patternsDir.mkdirs();
                                     FileUtils.copy(finalSavedPatternFile, new File(patternsDir, versionName + "_container_pattern.tzst"));
 
-                                    File optDir = new File(activity.getFilesDir(), "imagefs/opt/" + versionName);
+                                    File optDir = new File(com.winlator.cmod.xenvironment.RootFs.find(activity).getRootDir(), "opt/" + versionName);
                                     if (optDir.exists()) {
                                         FileUtils.copy(finalSavedPatternFile, new File(optDir, "prefixPack.tzst"));
                                         FileUtils.copy(finalSavedPatternFile, new File(optDir, "container_pattern.tzst"));
@@ -458,7 +458,7 @@ public class WineDownloader {
         try {
             URL url = new URL(repoUrl);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 WinlatorMali");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 NXFORGE-FUSION");
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(20000);
 
@@ -514,7 +514,7 @@ public class WineDownloader {
     }
 
     private static void deleteWineVersion(Context context, String verName) {
-        File optDir = new File(context.getFilesDir(), "imagefs/opt/" + verName);
+        File optDir = new File(com.winlator.cmod.xenvironment.RootFs.find(context).getRootDir(), "opt/" + verName);
         if (optDir.exists()) FileUtils.delete(optDir);
 
         File wineDir = new File(ContentsManager.getContentTypeDir(context, ContentProfile.ContentType.CONTENT_TYPE_WINE), verName);
@@ -650,7 +650,7 @@ public class WineDownloader {
             ImageButton btDelete = convertView.findViewById(R.id.BTWineItemDelete);
 
             tvTitle.setText(verName);
-            tvSub.setText("Active runtime in imagefs/opt or contents folder");
+            tvSub.setText("Active runtime in rootfs/opt or contents folder");
 
             btAction.setVisibility(View.GONE);
             btDelete.setVisibility(View.VISIBLE);

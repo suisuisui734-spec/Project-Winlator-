@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- IDs used by the AppCompat and AndroidX Preference compatibility layouts
+         copied into this application module. Declare them in the app namespace
+         so AAPT2 can link both debug and optimized release variants. -->
+    <item name="checked" type="id" />
+    <item name="unchecked" type="id" />
+    <item name="on" type="id" />
+    <item name="off" type="id" />
+    <item name="spinner" type="id" />
+    <item name="recycler_view" type="id" />
+    <item name="seekbar" type="id" />
+    <item name="seekbar_value" type="id" />
+    <item name="switchWidget" type="id" />
+</resources>

@@ -44,7 +44,7 @@ import com.winlator.cmod.fexcore.FEXCoreEditPresetDialog;
 import com.winlator.cmod.fexcore.FEXCorePreset;
 import com.winlator.cmod.fexcore.FEXCorePresetManager;
 import com.winlator.cmod.midi.MidiManager;
-import com.winlator.cmod.xenvironment.ImageFsInstaller;
+import com.winlator.cmod.xenvironment.RootFsInstaller;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -58,8 +58,10 @@ import java.util.Arrays;
 
 public class SettingsFragment extends Fragment {
     public static final String DEFAULT_WINE_DEBUG_CHANNELS = "warn,err,fixme";
-    public static final String DEFAULT_WINLATOR_PATH = Environment.getExternalStorageDirectory().getPath() + "/Winlator";
-    public static final String DEFAULT_SHORTCUT_EXPORT_PATH = DEFAULT_WINLATOR_PATH + "/Shortcuts";
+    public static final String DEFAULT_NXFORGE_PATH = Environment.getExternalStorageDirectory().getPath() + "/NXFORGE";
+    /** @deprecated Internal callers still use the legacy symbol; the directory is now NXFORGE. */
+    @Deprecated public static final String DEFAULT_WINLATOR_PATH = DEFAULT_NXFORGE_PATH;
+    public static final String DEFAULT_SHORTCUT_EXPORT_PATH = DEFAULT_NXFORGE_PATH + "/Shortcuts";
     private Callback<Uri> installSoundFontCallback;
     private PreloaderDialog preloaderDialog;
     private SharedPreferences preferences;
@@ -206,13 +208,13 @@ public class SettingsFragment extends Fragment {
         cbXinputToggle = view.findViewById(R.id.CBXinputToggle);
         cbXinputToggle.setChecked(preferences.getBoolean("xinput_toggle", false));
 
-        Button btnChooseWinlatorPath = view.findViewById(R.id.BTChooseWinlatorPath);
-        TextView tvWinlatorPath = view.findViewById(R.id.TVWinlatorPath);
+        Button btnChooseWinlatorPath = view.findViewById(R.id.BTChooseNXForgePath);
+        TextView tvWinlatorPath = view.findViewById(R.id.TVNXForgePath);
 
         String savedUriString = preferences.getString("winlator_path_uri", null);
         if (savedUriString == null) {
             // No saved path, set default path
-            tvWinlatorPath.setText(DEFAULT_WINLATOR_PATH);
+            tvWinlatorPath.setText(DEFAULT_NXFORGE_PATH);
         } else {
             // Parse and display the saved URI path
             Uri savedUri = Uri.parse(savedUriString);
@@ -435,7 +437,7 @@ public class SettingsFragment extends Fragment {
         final CheckBox cbSamsungBoost = view.findViewById(R.id.CBSamsungBoost);
         final View llSamsungBoost = view.findViewById(R.id.LLSamsungBoost);
 
-        if (cbLeanMode != null) cbLeanMode.setChecked(preferences.getBoolean(com.winlator.cmod.perf.PerformanceManager.PREF_LEAN_MODE, false));
+        if (cbLeanMode != null) cbLeanMode.setChecked(preferences.getBoolean(com.winlator.cmod.perf.PerformanceManager.PREF_LEAN_MODE, true));
         if (cbGameModeSignal != null) cbGameModeSignal.setChecked(preferences.getBoolean(com.winlator.cmod.perf.PerformanceManager.PREF_GAME_MODE_SIGNAL, true));
         if (cbThreadPriorityBoost != null) cbThreadPriorityBoost.setChecked(preferences.getBoolean(com.winlator.cmod.perf.PerformanceManager.PREF_THREAD_PRIORITY_BOOST, true));
         if (cbPreferBigCores != null) cbPreferBigCores.setChecked(preferences.getBoolean(com.winlator.cmod.perf.PerformanceManager.PREF_PREFER_BIG_CORES, false));
@@ -453,7 +455,7 @@ public class SettingsFragment extends Fragment {
         }
 
         view.findViewById(R.id.BTReInstallImagefs).setOnClickListener(v -> {
-            ContentDialog.confirm(context, R.string.do_you_want_to_reinstall_imagefs, () -> ImageFsInstaller.installFromAssets((MainActivity) getActivity()));
+            ContentDialog.confirm(context, R.string.do_you_want_to_reinstall_imagefs, () -> RootFsInstaller.installFromAssets((MainActivity) getActivity()));
         });
 
         view.findViewById(R.id.BTConfirm).setOnClickListener((v) -> {
@@ -777,7 +779,7 @@ public class SettingsFragment extends Fragment {
                         String fullPath = FileUtils.getFilePathFromUri(getContext(), uri);
 
                         // Update the TextView with the absolute path or URI string if conversion fails
-                        TextView tvWinlatorPath = getView().findViewById(R.id.TVWinlatorPath);
+                        TextView tvWinlatorPath = getView().findViewById(R.id.TVNXForgePath);
                         tvWinlatorPath.setText(fullPath != null ? fullPath : uri.toString());
                         break;
 

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/game-settings-center-rootfs-decoupling
       - feature/thermal-center-lean-apk-20261129
       - feature/nxforge-fusion-profiles
       - nxforge-helio-g99-g100
@@ -62,12 +63,10 @@ on:
       flavor:
         description: Product flavor to build
         required: true
-        default: standard
+        default: universal
         type: choice
         options:
-          - standard
-          - antutu
-          - ludashi
+          - universal
           - all
       build_type:
         description: Build type (debug or release)
@@ -82,8 +81,8 @@ permissions:
   contents: read
 
 env:
-  FLAVOR: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.flavor || 'standard' }}
-  BUILD_TYPE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.build_type || 'debug' }}
+  FLAVOR: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.flavor || 'universal' }}
+  BUILD_TYPE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.build_type || (github.ref_name == 'feature/game-settings-center-rootfs-decoupling' && 'release' || 'debug') }}
 
 jobs:
   build:
@@ -135,7 +134,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Run unit tests and lint for the selected debug flavor
-        if: env.BUILD_TYPE == 'debug' && env.FLAVOR != 'all'
+        if: env.FLAVOR != 'all'
         shell: bash
         run: |
           set -euo pipefail

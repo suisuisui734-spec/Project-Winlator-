@@ -1,22 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
     <!ENTITY TERMUX_PACKAGE_NAME "com.winlator">
-    <!ENTITY TERMUX_X11_APP_NAME "Winlator:X11">
+    <!ENTITY TERMUX_X11_APP_NAME "NXFORGE Runtime">
     ]>
 <resources>
     <string name="run">Run</string>
     <string name="edit">Edit</string>
     <string name="remove">Remove</string>
     <string name="add">Add</string>
-    <string name="shortcuts">Shortcuts</string>
-    <string name="containers">Containers</string>
-    <string name="input_controls">Input Controls</string>
+    <string name="shortcuts">Game Library</string>
+    <string name="add_pc_game">Add PC Game</string>
+    <string name="import_existing_shortcut">Import Existing Shortcut</string>
+    <string name="select_windows_game_executable">Select a Windows game executable (.exe)</string>
+    <string name="game_executable_not_found">The selected executable could not be accessed. Choose a game file from shared internal storage.</string>
+    <string name="game_must_be_exe">Choose a Windows .exe file.</string>
+    <string name="default_profile_create_failed">The default game runtime could not be prepared. Check that a Wine/Proton runtime is installed.</string>
+    <string name="game_added_to_library">Game added to your library.</string>
+    <string name="containers">Runtime Profiles</string>
+    <string name="input_controls">Controller &amp; Touch Controls</string>
     <string name="no_items_to_display">No items to display</string>
-    <string name="new_container">New Container</string>
-    <string name="edit_container">Edit Container</string>
-    <string name="creating_container">Creating Container…</string>
-    <string name="removing_container">Removing Container…</string>
-    <string name="duplicating_container">Duplicating Container…</string>
+    <string name="new_container">New Runtime Profile</string>
+    <string name="edit_container">Edit Runtime Profile</string>
+    <string name="creating_container">Preparing Runtime Profile…</string>
+    <string name="removing_container">Removing Runtime Profile…</string>
+    <string name="duplicating_container">Duplicating Runtime Profile…</string>
     <string name="installing_system_files">Downloading and installing system files…</string>
     <string-array name="thermal_game_profile_entries">
         <item>Use global profile</item>
@@ -27,7 +34,7 @@
     <string name="updating_system_files">Updating System Files…</string>
     <string name="starting_up">Starting up…</string>
     <string name="waiting_for_render">Waiting for the game to render…</string>
-    <string name="waiting_for_container_render">Waiting for the desktop to render…</string>
+    <string name="waiting_for_container_render">Waiting for the game window…</string>
     <string name="unable_to_install_system_files">Unable to install system files</string>
     <string name="keyboard">Keyboard</string>
     <string name="toggle_fullscreen">Toggle Fullscreen</string>
@@ -55,8 +62,8 @@
     <string name="do_you_want_to_remove_this_profile">Do you want to remove this profile?</string>
     <string name="do_you_want_to_duplicate_this_profile">Do you want to duplicate this profile?</string>
     <string name="do_you_want_to_duplicate_this_preset">Do you want to duplicate this preset?</string>
-    <string name="do_you_want_to_remove_this_container">Do you want to remove this container?</string>
-    <string name="do_you_want_to_duplicate_this_container">Do you want to duplicate this container?</string>
+    <string name="do_you_want_to_remove_this_container">Remove this Runtime Profile?</string>
+    <string name="do_you_want_to_duplicate_this_container">Duplicate this Runtime Profile?</string>
     <string name="do_you_want_to_remove_this_shortcut">Do you want to remove this shortcut?</string>
     <string name="do_you_want_to_remove_this_controller">Do you want to remove this controller?</string>
     <string name="do_you_want_to_remove_this_wine_version">Do you want to remove this wine version?</string>
@@ -65,7 +72,7 @@
     <string name="controls_editor">Controls Editor</string>
     <string name="enabled">Enabled</string>
     <string name="disabled">Disabled</string>
-    <string name="container">Container</string>
+    <string name="container">Runtime Profile</string>
     <string name="screen_size">Screen Size</string>
     <string name="new_environment_variable">New Environment Variable</string>
     <string name="environment_variables">Environment Variables</string>
@@ -128,7 +135,7 @@
     <string name="vcrun2010">Visual C++ 2010</string>
     <string name="opengl">OpenGL</string>
     <string name="settings">Settings</string>
-    <string name="file_manager">File Manager</string>
+    <string name="file_manager">Game Files</string>
     <string name="rename">Rename</string>
     <string name="open">Open</string>
     <string name="exec_arguments">Exec Arguments</string>
@@ -385,7 +392,7 @@
     <string name="simulate_touch_screen">Simulate touch screen</string>
     <string name="install_content">Install Content</string>
     <string name="content_type">Content Type</string>
-    <string name="contents">Contents</string>
+    <string name="contents">Runtime Components</string>
     <string name="do_you_want_to_install_content">Do you want to install additional content?</string>
     <string name="pls_make_sure_content_trustworthy">Contents contain executable files. Unsafe executable files may compromise your data or device security. Before installing, PLEASE make sure that the additional content you are installing is trustworthy.</string>
     <string name="content_suffix_is_wcp_packed_xz_zst">The content files have the .wcp extension and are compressed using either xz or zst formats.</string>
@@ -411,11 +418,11 @@
     <string name="shortcut_not_available">This shortcut is no longer available. Please delete or recreate it.</string>
     <string name="enable_file_provider">Enable File Provider</string>
     <string name="take_effect_next_startup">This option will take effect at the next startup.</string>
-    <string name="imagefs">Imagefs</string>
-    <string name="reinstall_imagefs">Reinstall Imagefs</string>
-    <string name="do_you_want_to_reinstall_imagefs">Do you want to reinstall imagefs? This operation will restore system files, your containers won\'t be changed.</string>
-    <string name="unable_to_remove_content_since_container_using">Unable to remove this content, because a container is currently using this Wine.</string>
-    <string name="get_more_contents_form_github">You can access https://github.com/longjunyu2/winlator/releases to get more contents.</string>
+    <string name="imagefs">RootFS</string>
+    <string name="reinstall_imagefs">Reinstall RootFS</string>
+    <string name="do_you_want_to_reinstall_imagefs">Do you want to repair the runtime system files? Your saved game profiles will not be changed.</string>
+    <string name="unable_to_remove_content_since_container_using">Unable to remove this runtime component because an active game profile is using it.</string>
+    <string name="get_more_contents_form_github">Find additional Windows compatibility components in the upstream runtime releases.</string>
     <string name="setup_failed">Setup failed</string>
     <string name="graphics_driver_configuration">Graphics Driver Configuration</string>
     <string name="select_graphics_driver_version">Select Graphics Driver Version:</string>
@@ -432,9 +439,9 @@
     <string name="new_save">Register a Save</string>
     <string name="save_path">Save Path</string>
     <string name="save_title">Save Name</string>
-    <string name="save_container">Selected Container</string>
+    <string name="save_container">Selected Runtime Profile</string>
     <string name="select_save_path">Locate Save Folder</string>
-    <string name="select_container_first">Please select the container containing your save.</string>
+    <string name="select_container_first">Select the Runtime Profile that contains the save data.</string>
     <string name="fill_all_fields">Path and Save Name are required</string>
     <string name="invalid_path">Not a valid save directory path</string>
     <string name="confirm_selection">Confirm Selection</string>
@@ -450,7 +457,7 @@
     <string name="no">No</string>
     <string name="path_not_changed_prompt">The path has not been changed. Do you want to continue?</string>
     <string name="save_transfer">Transfer Save</string>
-    <string name="select_container">Target Container:</string>
+    <string name="select_container">Target Runtime Profile:</string>
     <string name="transfer_complete">Transfer complete</string>
     <string name="transfer_failed">Transfer failed</string>
     <string name="unable_to_transfer_save">Unable to transfer save</string>
@@ -497,10 +504,10 @@
 
     <string name="toggle_orientation">Toggle Orientation</string>
     <string name="help_file_provider"><![CDATA[
-        <i><b>File Provider</b></i> allows access to Winlator\'s internal data through android file manager.<br/><br/>
+        <i><b>File Provider</b></i> allows access to NXFORGE runtime data through the Android file manager.<br/><br/>
     ]]></string>
     <string name="reconfigure">Reconfigure</string>
-    <string name="do_you_want_to_reconfigure_wine">Do you want to reconfigure this container on the next startup? This will remove the timestamp to trigger Wine Configuration.</string>
+    <string name="do_you_want_to_reconfigure_wine">Rebuild this game profile compatibility configuration on the next launch?</string>
 
     <string name="secondary_executable">Path:</string>
     <string name="enter_secondary_exec_path"> ex: "D:/Games/My Game/My Game.exe"</string>
@@ -520,8 +527,8 @@
     <string name="fullscreen_stretched">Enable Fullscreen (Stretched)</string>
     <string name="fullscreen_mode">Fullscreen Mode</string>
     <string name="move_cursor_to_touchpoint">Simulate touch screen</string>
-    <string name="screen_alignment">Screen Alignment</string>    <string name="export_container">Export Container</string>
-    <string name="exporting_container">Exporting Container...</string>
+    <string name="screen_alignment">Screen Alignment</string>    <string name="export_container">Export Runtime Profile</string>
+    <string name="exporting_container">Exporting Runtime Profile...</string>
 
     <string name="brightness">Brightness</string>
     <string name="contrast">Contrast</string>
@@ -672,7 +679,7 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="install_drivers_warning">Be warned that because of limitations of current PC emulators, Qualcomm Drivers may not work on chipsets below 8 Gen2 without getting patched.</string>
     <string name="panvk_optional_driver_info">Optional third-party driver: PanVK is a Mesa-based Vulkan driver for supported Mali GPUs. It is separate from MaliForge GX. Review the upstream device list and Android 12+ 64-bit requirements before importing. Keep the System driver available as a fallback.</string>
     <string name="open_panvk_releases">View official PanVK releases</string>
-    <string name="custom_driver_install_success">Custom Vulkan driver installed. Select it per container in Graphics Driver Configuration.</string>
+    <string name="custom_driver_install_success">Custom Vulkan driver installed. Select it in the game Runtime Profile graphics settings.</string>
     <string name="custom_driver_install_failed">Driver ZIP rejected. Check its metadata and ARM64 library, then try again.</string>
     <string name="enable_vulkan_api_dump">Enable dumping of Vulkan api calls to file.</string>
     <string name="dll_emulator">32bit Emulator</string>
@@ -691,9 +698,6 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="graphics_driver_bcn_keep_raw">Keep raw texture data (for games that read textures back; uses ~2x BCn texture memory)</string>
     <string name="graphics_driver_bcn_emulation">BCn Emulation</string>
     <string name="graphics_driver_bcn_emulation_cache">BCn Emulation Cache</string>
-    <string name="ram_booster">RAM Booster (LMK Trigger)</string>
-    <string name="enable_ram_booster">Enable RAM Booster</string>
-    <string name="enable_ram_booster_toast">Show RAM Booster Notifications</string>
     <string name="crisis_threshold">Crisis Threshold (%)</string>
     <string name="pre_crisis_level">Pre-Crisis Level (%)</string>
     <string name="crisis_intensity">Crisis Boost Intensity (%)</string>
@@ -731,11 +735,11 @@ E.g. <b>META</b> for <i>META key</i>, \n
     <string name="maliforge_game_profile">MaliForge GX Game Profile</string>
 
     <string name="nxforge_brand_name">NXFORGE FUSION</string>
-    <string name="nxforge_brand_tagline">MEDIATEK PERFORMANCE EDITION</string>
+    <string name="nxforge_brand_tagline">UNIVERSAL PC GAME LAUNCHER · ANDROID</string>
     <string name="nxforge_library_kicker">NXFORGE // GAME LIBRARY</string>
     <string name="nxforge_library_title">Your games</string>
-    <string name="nxforge_library_subtitle">One library for your PC games and launch profiles.</string>
+    <string name="nxforge_library_subtitle">One Android library for your PC games, launch profiles, and play sessions.</string>
     <string name="nxforge_runtime_kicker">NXFORGE // RUNTIME</string>
-    <string name="nxforge_runtime_title">Your containers</string>
-    <string name="nxforge_runtime_subtitle">Keep each Windows environment isolated and ready to launch.</string>
+    <string name="nxforge_runtime_title">Runtime profiles</string>
+    <string name="nxforge_runtime_subtitle">Manage the execution profiles used by your PC games.</string>
 </resources>
