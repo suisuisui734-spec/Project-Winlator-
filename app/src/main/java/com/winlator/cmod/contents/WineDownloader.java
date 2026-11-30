@@ -195,10 +195,13 @@ public class WineDownloader {
                 || new File(prefixPack).isAbsolute()
                 || binPath.contains("..") || libPath.contains("..") || prefixPack.contains("..")) return false;
 
+        // ContainerManager currently resolves the prefix from this exact root-level
+        // filename, so validate the same path before registering the package.
         return new File(runtimeDir, binPath).isDirectory()
                 && new File(runtimeDir, binPath + "/wine").isFile()
                 && new File(runtimeDir, libPath).isDirectory()
-                && new File(runtimeDir, prefixPack).isFile();
+                && new File(runtimeDir, prefixPack).isFile()
+                && new File(runtimeDir, "prefixPack.txz").isFile();
     }
 
     private static void installBundledRuntime(Activity activity) {
