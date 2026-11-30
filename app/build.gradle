@@ -33,13 +33,13 @@ android {
     buildToolsVersion "35.0.0"
 
     defaultConfig {
-        applicationId "com.nxforge.fusion"
+        applicationId "com.nxforge.fusion.safev3"
         minSdkVersion 26
         // We’re preserving Winlator’s request to keep targetSdkVersion at 28
         targetSdkVersion 28
 
         versionCode 24
-        versionName "0.1.1 NXFORGE"
+        versionName "0.1.1 NXFORGE V3"
 
         // External native build from Winlator
         externalNativeBuild {
@@ -112,8 +112,8 @@ android {
     productFlavors {
         universal {
             dimension "product"
-            applicationId "com.nxforge.fusion"
-            resValue "string", "app_name", "NXFORGE FUSION"
+            applicationId "com.nxforge.fusion.safev3"
+            resValue "string", "app_name", "NXFORGE FUSION V3"
         }
     }
 
