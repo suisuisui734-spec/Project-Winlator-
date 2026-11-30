@@ -107,9 +107,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         NavigationView navigationView = findViewById(R.id.NavigationView);
         navigationView.setNavigationItemSelectedListener(this);
 
-        // Do not run the native GPU/Vulkan probe inside onCreate: a slow Mali driver
-        // must not block Android from drawing the first launcher frame.
+        // Do not run the native GPU/Vulkan probe inside onCreate.
         updateAdrenoGpuMenuVisibility(navigationView);
+        schedulePostFirstFrameSetup();
 
         androidx.appcompat.widget.Toolbar toolbar = findViewById(R.id.Toolbar);
         setSupportActionBar(toolbar);
@@ -141,8 +141,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         if (editInputControls) {
             selectedProfileId = intent.getIntExtra("selected_profile_id", 0);
             setActionBarHomeIcon(R.drawable.icon_action_bar_back);
-            onNavigationItemSelected(navigationView.getMenu().findItem(R.id.main_menu_input_controls));
             navigationView.setCheckedItem(R.id.main_menu_input_controls);
+            scheduleInitialSection(R.id.main_menu_input_controls);
         } else {
             int selectedMenuItemId = intent.getIntExtra("selected_menu_item_id", 0);
             int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : R.id.main_menu_shortcuts;
@@ -152,7 +152,6 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
             // Commit the first screen only after the activity's root view has had a chance to draw.
             scheduleInitialSection(menuItemId);
-            schedulePostFirstFrameSetup();
             scheduleStartupRuntimeSetup();
 
             if (Build.VERSION.SDK_INT >= 33) {
