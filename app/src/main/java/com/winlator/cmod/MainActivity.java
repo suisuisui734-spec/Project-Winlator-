@@ -65,9 +65,6 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private SharedPreferences sharedPreferences;
     private ContainerManager containerManager;
     private boolean isDarkMode;
-    private boolean adrenoGpuProbeStarted = false;
-    private boolean adrenoGpuProbeFinished = false;
-    private boolean adrenoGpuDetected = false;
     private boolean startupRuntimeSetupScheduled = false;
     private boolean startupRuntimeSetupFinished = false;
 
@@ -154,12 +151,38 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             scheduleInitialSection(menuItemId);
             scheduleStartupRuntimeSetup();
 
-            if (Build.VERSION.SDK_INT >= 33) {
-                if (ActivityCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
-                }
-            }
         }
+    }
+
+    private void scheduleControllerMonitoring() {
+        getWindow().getDecorView().postDelayed(() -> {
+            if (isFinishing() || isDestroyed()
+                    || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;
+            android.hardware.input.InputManager inputManager =
+                    (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
+            if (inputManager != null && controllerListener == null) {
+                controllerListener = new android.hardware.input.InputManager.InputDeviceListener() {
+                    @Override public void onInputDeviceAdded(int deviceId) { updateControllerHints(); }
+                    @Override public void onInputDeviceRemoved(int deviceId) { updateControllerHints(); }
+                    @Override public void onInputDeviceChanged(int deviceId) { updateControllerHints(); }
+                };
+                inputManager.registerInputDeviceListener(controllerListener, null);
+            }
+            updateControllerHints();
+        }, 500L);
+    }
+
+    private void scheduleNotificationPermissionRequest() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        getWindow().getDecorView().postDelayed(() -> {
+            if (isFinishing() || isDestroyed()
+                    || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return;
+            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this,
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
+            }
+        }, 1200L);
     }
 
     private void scheduleInitialSection(int menuItemId) {
@@ -179,6 +202,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             NavigationView navigationView = findViewById(R.id.NavigationView);
             if (navigationView != null) applyDrawerStyling(navigationView);
             com.winlator.cmod.core.ControllerNavigation.attach(getWindow());
+            scheduleControllerMonitoring();
+            scheduleNotificationPermissionRequest();
             Thread setup = new Thread(() -> {
                 try {
                     File winlatorDir = new File(SettingsFragment.DEFAULT_WINLATOR_PATH);
@@ -400,16 +425,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     @Override
     protected void onStart() {
         super.onStart();
-        android.hardware.input.InputManager inputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
-        if (inputManager != null && controllerListener == null) {
-            controllerListener = new android.hardware.input.InputManager.InputDeviceListener() {
-                @Override public void onInputDeviceAdded(int deviceId) { updateControllerHints(); }
-                @Override public void onInputDeviceRemoved(int deviceId) { updateControllerHints(); }
-                @Override public void onInputDeviceChanged(int deviceId) { updateControllerHints(); }
-            };
-            inputManager.registerInputDeviceListener(controllerListener, null);
-        }
-        updateControllerHints();
+        // InputManager enumeration and listener registration are postponed until after first draw.
+        scheduleControllerMonitoring();
     }
 
     @Override
