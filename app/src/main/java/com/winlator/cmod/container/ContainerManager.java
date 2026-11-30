@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.util.Log;
 
 import com.winlator.cmod.R;
+import com.winlator.cmod.contents.ContentProfile;
 import com.winlator.cmod.contents.ContentsManager;
 import com.winlator.cmod.core.AppExecutors;
 import com.winlator.cmod.core.Callback;
