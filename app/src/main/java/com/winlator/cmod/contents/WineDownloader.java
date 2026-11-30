@@ -340,8 +340,7 @@ public class WineDownloader {
             data.put("emulator", "Box64");
             data.put("startupSelection",
                     com.winlator.cmod.container.Container.STARTUP_SELECTION_ESSENTIAL);
-            data.put("fexcorePreset", com.winlator.cmod.fexcore.FEXCorePreset.STABILITY);
-            data.put("box64Preset", com.winlator.cmod.box64.Box64Preset.STABILITY);
+            data.put("box64Preset", com.winlator.cmod.box64.Box64Preset.PERFORMANCE_STABILITY);
 
             manager.createContainerAsync(data, contentsManager, container -> {
                 if (progressDialog.isShowing()) progressDialog.dismiss();
