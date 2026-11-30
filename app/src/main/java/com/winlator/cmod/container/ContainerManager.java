@@ -153,6 +153,15 @@ public class ContainerManager {
             File containerDir = new File(homeDir, RootFs.USER+"-"+id);
             if (!containerDir.exists() && !containerDir.mkdirs()) return null;
 
+            // Defaults here apply only to newly created containers. Existing
+            // container files are loaded separately and retain their saved settings.
+            if (!data.has("emulator") || data.optString("emulator").trim().isEmpty()) {
+                data.put("emulator", "Box64");
+            }
+            if (!data.has("box64Preset")) {
+                data.put("box64Preset", com.winlator.cmod.box64.Box64Preset.PERFORMANCE_STABILITY);
+            }
+
             Container container = new Container(id, this);
             container.setRootDir(containerDir);
             container.loadData(data);
