@@ -21,7 +21,7 @@ public class Box64PresetManagerTest {
         assertEquals("0", env.get("BOX64_DYNAREC_X87DOUBLE"));
         assertEquals("2", env.get("BOX64_DYNAREC_BIGBLOCK"));
         assertEquals("0", env.get("BOX64_DYNAREC_STRONGMEM"));
-        assertEquals("128", env.get("BOX64_DYNAREC_FORWARD"));
+        assertEquals("256", env.get("BOX64_DYNAREC_FORWARD"));
         assertEquals("0", env.get("BOX64_DYNAREC_CALLRET"));
         assertEquals("0", env.get("BOX64_DYNAREC_ALIGNED_ATOMICS"));
         assertEquals("0", env.get("BOX64_DYNAREC_DIRTY"));
