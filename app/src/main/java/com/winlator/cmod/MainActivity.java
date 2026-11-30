@@ -65,9 +65,6 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private SharedPreferences sharedPreferences;
     private ContainerManager containerManager;
     private boolean isDarkMode;
-    private boolean adrenoGpuProbeStarted = false;
-    private boolean adrenoGpuProbeFinished = false;
-    private boolean adrenoGpuDetected = false;
     private boolean startupRuntimeSetupScheduled = false;
     private boolean startupRuntimeSetupFinished = false;
 
@@ -77,43 +74,15 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
      * Failure is conservative: the Adreno-only menu entry stays hidden unless
      * the user explicitly enables "show unsupported" in preferences.
      */
+    // Safe startup: do not initialize native graphics libraries for a menu check.
+    // Adreno-specific tools are hidden on startup and can be enabled explicitly in settings.
     private void updateAdrenoGpuMenuVisibility(@Nullable NavigationView navigationView) {
         if (navigationView == null) return;
-
         boolean forceShow = PreferenceManager.getDefaultSharedPreferences(this)
                 .getBoolean("show_adrenotools_unsupported", false);
         MenuItem menuItem = navigationView.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers);
-        if (menuItem != null) menuItem.setVisible(forceShow || (adrenoGpuProbeFinished && adrenoGpuDetected));
-
-        if (forceShow || adrenoGpuProbeStarted || adrenoGpuProbeFinished) return;
-        adrenoGpuProbeStarted = true;
-
-        Thread probe = new Thread(() -> {
-            boolean detected = false;
-            try {
-                detected = com.winlator.cmod.core.GPUInformation.isAdrenoGPU(getApplicationContext());
-            } catch (Throwable error) {
-                android.util.Log.w("NXForgeStartup", "GPU vendor probe failed; keeping Adreno-only tools hidden", error);
-            }
-
-            final boolean result = detected;
-            runOnUiThread(() -> {
-                adrenoGpuDetected = result;
-                adrenoGpuProbeFinished = true;
-                if (isFinishing() || isDestroyed()) return;
-
-                NavigationView currentNavigation = findViewById(R.id.NavigationView);
-                if (currentNavigation == null) return;
-                MenuItem currentItem = currentNavigation.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers);
-                boolean forceShowNow = PreferenceManager.getDefaultSharedPreferences(this)
-                        .getBoolean("show_adrenotools_unsupported", false);
-                if (currentItem != null) currentItem.setVisible(forceShowNow || result);
-            });
-        }, "NXForge-GPU-Vendor-Probe");
-        probe.setDaemon(true);
-        probe.start();
+        if (menuItem != null) menuItem.setVisible(forceShow);
     }
-
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -127,17 +96,17 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         ThemeManager.applyTheme(this);
 
         setContentView(R.layout.main_activity);
-        com.winlator.cmod.core.ControllerNavigation.attach(getWindow());
+        // Install the crash handler early, but defer view observers and diagnostic scanning
+        // until after Android has drawn the launcher for the first time.
         com.winlator.cmod.logs.SessionLog.installCrashHandler(this);
-        if (savedInstanceState == null) com.winlator.cmod.logs.SessionLog.autosaveExitReasons(this);
 
         drawerLayout = findViewById(R.id.DrawerLayout);
         NavigationView navigationView = findViewById(R.id.NavigationView);
         navigationView.setNavigationItemSelectedListener(this);
 
-        // Do not run the native GPU/Vulkan probe inside onCreate: a slow Mali driver
-        // must not block Android from drawing the first launcher frame.
+        // Do not run the native GPU/Vulkan probe inside onCreate.
         updateAdrenoGpuMenuVisibility(navigationView);
+        schedulePostFirstFrameSetup();
 
         androidx.appcompat.widget.Toolbar toolbar = findViewById(R.id.Toolbar);
         setSupportActionBar(toolbar);
@@ -160,39 +129,95 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             }
         }
 
-        applyDrawerStyling(navigationView);
+        // Drawer styling is applied after the first frame in schedulePostFirstFrameSetup().
 
-        // Create Winlator folder if not present
-        File winlatorDir = new File(SettingsFragment.DEFAULT_WINLATOR_PATH);
-        if (!winlatorDir.exists())
-            winlatorDir.mkdirs();
-
-        if (containerManager == null) containerManager = new ContainerManager(this);
+        // Folder creation and ContainerManager scanning are deferred to background startup work.
 
         Intent intent = getIntent();
         editInputControls = intent.getBooleanExtra("edit_input_controls", false);
         if (editInputControls) {
             selectedProfileId = intent.getIntExtra("selected_profile_id", 0);
             setActionBarHomeIcon(R.drawable.icon_action_bar_back);
-            onNavigationItemSelected(navigationView.getMenu().findItem(R.id.main_menu_input_controls));
             navigationView.setCheckedItem(R.id.main_menu_input_controls);
+            scheduleInitialSection(R.id.main_menu_input_controls);
         } else {
             int selectedMenuItemId = intent.getIntExtra("selected_menu_item_id", 0);
             int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : R.id.main_menu_shortcuts;
 
             setActionBarHomeIcon(R.drawable.icon_action_bar_menu);
-            onNavigationItemSelected(navigationView.getMenu().findItem(menuItemId));
             navigationView.setCheckedItem(menuItemId);
 
-            // Defer filesystem inspection and runtime installation until after the first UI frame.
+            // Commit the first screen only after the activity's root view has had a chance to draw.
+            scheduleInitialSection(menuItemId);
             scheduleStartupRuntimeSetup();
 
-            if (Build.VERSION.SDK_INT >= 33) {
-                if (ActivityCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
-                }
-            }
         }
+    }
+
+    private void scheduleControllerMonitoring() {
+        getWindow().getDecorView().postDelayed(() -> {
+            if (isFinishing() || isDestroyed()
+                    || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;
+            android.hardware.input.InputManager inputManager =
+                    (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
+            if (inputManager != null && controllerListener == null) {
+                controllerListener = new android.hardware.input.InputManager.InputDeviceListener() {
+                    @Override public void onInputDeviceAdded(int deviceId) { updateControllerHints(); }
+                    @Override public void onInputDeviceRemoved(int deviceId) { updateControllerHints(); }
+                    @Override public void onInputDeviceChanged(int deviceId) { updateControllerHints(); }
+                };
+                inputManager.registerInputDeviceListener(controllerListener, null);
+            }
+            updateControllerHints();
+        }, 500L);
+    }
+
+    private void scheduleNotificationPermissionRequest() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        getWindow().getDecorView().postDelayed(() -> {
+            if (isFinishing() || isDestroyed()
+                    || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return;
+            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this,
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS}, 0);
+            }
+        }, 1200L);
+    }
+
+    private void scheduleInitialSection(int menuItemId) {
+        View decor = getWindow().getDecorView();
+        decor.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            MenuItem item = findViewById(R.id.NavigationView) == null
+                    ? null : ((NavigationView) findViewById(R.id.NavigationView)).getMenu().findItem(menuItemId);
+            if (item != null) onNavigationItemSelected(item);
+        }, 120L);
+    }
+
+    private void schedulePostFirstFrameSetup() {
+        View decor = getWindow().getDecorView();
+        decor.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            NavigationView navigationView = findViewById(R.id.NavigationView);
+            if (navigationView != null) applyDrawerStyling(navigationView);
+            com.winlator.cmod.core.ControllerNavigation.attach(getWindow());
+            scheduleControllerMonitoring();
+            scheduleNotificationPermissionRequest();
+            Thread setup = new Thread(() -> {
+                try {
+                    File winlatorDir = new File(SettingsFragment.DEFAULT_WINLATOR_PATH);
+                    if (!winlatorDir.isDirectory() && !winlatorDir.mkdirs()) {
+                        android.util.Log.w("NXForgeStartup", "Unable to create Winlator data directory");
+                    }
+                    com.winlator.cmod.logs.SessionLog.autosaveExitReasons(getApplicationContext());
+                } catch (Throwable error) {
+                    android.util.Log.w("NXForgeStartup", "Deferred filesystem startup task failed", error);
+                }
+            }, "NXForge-PostFrame-Setup");
+            setup.setDaemon(true);
+            setup.start();
+        }, 250L);
     }
 
     /**
@@ -209,7 +234,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         decor.postDelayed(() -> {
             if (isFinishing() || isDestroyed()) return;
             performStartupRuntimeSetup();
-        }, 350L);
+        }, 2000L);
     }
 
     private void performStartupRuntimeSetup() {
@@ -400,16 +425,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     @Override
     protected void onStart() {
         super.onStart();
-        android.hardware.input.InputManager inputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
-        if (inputManager != null && controllerListener == null) {
-            controllerListener = new android.hardware.input.InputManager.InputDeviceListener() {
-                @Override public void onInputDeviceAdded(int deviceId) { updateControllerHints(); }
-                @Override public void onInputDeviceRemoved(int deviceId) { updateControllerHints(); }
-                @Override public void onInputDeviceChanged(int deviceId) { updateControllerHints(); }
-            };
-            inputManager.registerInputDeviceListener(controllerListener, null);
-        }
-        updateControllerHints();
+        // InputManager enumeration and listener registration are postponed until after first draw.
+        scheduleControllerMonitoring();
     }
 
     @Override
@@ -778,8 +795,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         return dp * getResources().getDisplayMetrics().density;
     }
 
-    public ContainerManager getContainerManager() {
-        // Fragments restored after process death call this from super.onCreate(), before onCreate assigns it.
+    public synchronized ContainerManager getContainerManager() {
+        // Called from the library's IO executor to avoid filesystem scanning on the UI thread.
         if (containerManager == null) containerManager = new ContainerManager(this);
         return containerManager;
     }

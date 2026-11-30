@@ -89,11 +89,7 @@ public class ShortcutsFragment extends Fragment {
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setHasOptionsMenu(true);
-        if (getActivity() instanceof MainActivity) {
-            manager = ((MainActivity) getActivity()).getContainerManager();
-        } else {
-            manager = new ContainerManager(getContext());
-        }
+        // ContainerManager initialization is deferred to the background loader.
     }
 
     @Nullable
@@ -266,6 +262,15 @@ public class ShortcutsFragment extends Fragment {
         });
 
         shortcutLoaderExecutor.execute(() -> {
+            if (manager == null) {
+                Activity activity = getActivity();
+                if (activity instanceof MainActivity) {
+                    manager = ((MainActivity) activity).getContainerManager();
+                } else if (getContext() != null) {
+                    manager = new ContainerManager(getContext());
+                }
+            }
+            if (manager == null) return;
             ArrayList<Shortcut> shortcuts = manager.loadShortcuts();
             if (getActivity() != null) {
                 getActivity().runOnUiThread(() -> {
