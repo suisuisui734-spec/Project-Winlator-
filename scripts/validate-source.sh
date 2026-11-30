@@ -11,6 +11,10 @@ pass() { echo "::notice::$1"; }
 [[ -f gradlew ]] || fail "Gradle wrapper is missing"
 [[ -f app/src/main/AndroidManifest.xml ]] || fail "AndroidManifest.xml is missing"
 [[ -f app/src/main/cpp/CMakeLists.txt ]] || fail "Native CMakeLists.txt is missing"
+[[ ! -e upstream ]] || fail "Optional source-reference mirrors must not be checked into the lean application tree"
+[[ ! -e android_sysvshm ]] || fail "The standalone Android SysVSHM copy is obsolete; the app builds its JNI implementation from app/src/main/cpp/winlator/sysvshared_memory.c"
+[[ ! -e app/gradle && ! -e app/gradle.properties && ! -e app/gradlew && ! -e app/gradlew.bat ]] || fail "Use the single root Gradle wrapper; duplicate app-level wrappers are not supported"
+[[ ! -e app/java_file_list.txt && ! -e app/dexopt_backup ]] || fail "Generated Java file lists and detached dexopt backups must not be kept in the app source tree"
 
 grep -Eq "abiFilters[[:space:]]+['\"]arm64-v8a['\"]" app/build.gradle \
   || fail "Expected arm64-v8a ABI filter was not found"
@@ -44,12 +48,13 @@ print("JSON assets: valid")
 PY
 
 if [[ -f .gitmodules ]]; then
-  # The app build only requires this direct native dependency. Upstream source-reference
-  # submodules are intentionally checked out non-recursively to avoid pulling in
-  # their independent nested build systems.
+  paths="$(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' | awk '{print $2}' || true)"
+  unexpected="$(grep -vx 'app/src/main/cpp/adrenotools' <<<"$paths" || true)"
+  [[ -z "$unexpected" ]] || fail "Unexpected root submodule(s): $unexpected"
+
   submodules="$(git submodule status -- app/src/main/cpp/adrenotools || true)"
   if grep -qE '^-' <<<"$submodules"; then
-    fail "The adrenotools Git submodule was not initialized"
+    fail "The required adrenotools Git submodule was not initialized"
   fi
   [[ -f app/src/main/cpp/adrenotools/CMakeLists.txt ]] \
     || fail "The adrenotools submodule CMakeLists.txt is missing"
@@ -60,7 +65,6 @@ if [[ -f .gitmodules ]]; then
   fi
   [[ -f app/src/main/cpp/adrenotools/lib/linkernsbypass/CMakeLists.txt ]] \
     || fail "The linkernsbypass nested submodule CMakeLists.txt is missing"
-
 fi
 
-pass "Project structure, ARM64 configuration, Mali native source, and JSON assets validated"
+pass "Lean Android structure, ARM64 configuration, Mali native source, required submodules, and JSON assets validated"

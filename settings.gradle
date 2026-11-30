@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Project Winlator"
+rootProject.name = "NXFORGE FUSION"
 include ':app'
