@@ -157,41 +157,32 @@ public class WineDownloader {
         return choosePreferredInstalledRuntime(versions) != null;
     }
 
-    // Prefer a Box64-compatible 64-bit Wine/Proton runtime; never auto-select ARM64EC.
+    // Explicitly select Proton x86_64 for Box64; never fall back to ARM64EC or an
+    // architecture-ambiguous runtime during automatic first-run setup.
     private static String choosePreferredInstalledRuntime(List<String> versions) {
-        if (versions == null || versions.isEmpty()) return null;
+        if (versions == null) return null;
         for (String version : versions) {
             String name = version == null ? "" : version.toLowerCase(Locale.ROOT);
             if (name.contains("arm64ec")) continue;
-            if ((name.contains("wine") || name.contains("proton")) &&
-                    (name.contains("x86_64") || name.contains("x64"))) return version;
-        }
-        // Fallback for names that omit architecture, while excluding ARM64EC.
-        for (String version : versions) {
-            String name = version == null ? "" : version.toLowerCase(Locale.ROOT);
-            if (name.contains("arm64ec")) continue;
-            if (name.startsWith("wine-") || name.startsWith("proton-")) return version;
+            if (name.contains("proton") && (name.contains("x86_64") || name.contains("x64"))) return version;
         }
         return null;
     }
 
     private static CloudWineOption chooseRecommendedRuntime(List<CloudWineOption> options) {
         if (options == null) return null;
-        CloudWineOption preferredX64 = null;
-        CloudWineOption fallbackNonEc = null;
+        CloudWineOption protonX64 = null;
         for (CloudWineOption option : options) {
             if (option == null) continue;
             String name = ((option.targetVersionName == null ? "" : option.targetVersionName)
                     + " " + (option.title == null ? "" : option.title)).toLowerCase(Locale.ROOT);
             if (name.contains("arm64ec")) continue;
-            if (!name.contains("wine") && !name.contains("proton")) continue;
-            if (name.contains("x86_64") || name.contains("x64")) {
-                if (preferredX64 == null) preferredX64 = option;
-            } else if (fallbackNonEc == null) {
-                fallbackNonEc = option;
+            if (name.contains("proton") && (name.contains("x86_64") || name.contains("x64"))) {
+                protonX64 = option;
+                break;
             }
         }
-        return preferredX64 != null ? preferredX64 : fallbackNonEc;
+        return protonX64;
     }
 
     private static void startAutomaticRuntimeSetup(Activity activity, String fallbackRuntime) {
