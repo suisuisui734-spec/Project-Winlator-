@@ -95,6 +95,10 @@ jobs:
           submodules: false
           fetch-depth: 1
 
+      - name: Prepare and verify bundled RootFS and Proton runtime assets
+        shell: bash
+        run: bash scripts/prepare-bundled-runtime.sh
+
       - name: Initialize required native submodule only
         run: git submodule update --init --recursive app/src/main/cpp/adrenotools
 
