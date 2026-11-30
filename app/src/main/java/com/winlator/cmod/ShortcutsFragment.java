@@ -468,7 +468,9 @@ public class ShortcutsFragment extends Fragment {
 
         // Use an existing profile only when its runtime and Wine prefix are ready.
         for (Container profile : profiles) {
-            if (profile == null || !installedWine.contains(profile.getWineVersion())) continue;
+            if (profile == null
+                    || !installedWine.contains(profile.getWineVersion())
+                    || !hasSharedStorageDrive(profile)) continue;
             File winePrefix = new File(profile.getRootDir(), ".wine/drive_c");
             if (winePrefix.isDirectory()) {
                 addGameShortcut(executable, dosPath, profile);
@@ -542,6 +544,24 @@ public class ShortcutsFragment extends Fragment {
         } catch (JSONException e) {
             Toast.makeText(context, R.string.default_profile_create_failed, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private boolean hasSharedStorageDrive(Container profile) {
+        if (profile == null) return false;
+        try {
+            String expectedRoot = Environment.getExternalStorageDirectory().getCanonicalPath();
+            for (String[] drive : profile.drivesIterator()) {
+                if (drive != null && drive.length >= 2
+                        && "F".equalsIgnoreCase(drive[0])
+                        && drive[1] != null
+                        && expectedRoot.equals(new File(drive[1]).getCanonicalPath())) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+            // Treat an inaccessible or malformed mapping as unusable.
+        }
+        return false;
     }
 
     private String chooseDefaultWineVersion(List<String> installed) {
