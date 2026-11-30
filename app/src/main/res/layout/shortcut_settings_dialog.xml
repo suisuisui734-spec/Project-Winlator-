@@ -864,7 +864,6 @@
                         android:spinnerMode="dropdown"
                         android:layout_marginBottom="12dp" />
 
-                    <CheckBox
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -920,6 +919,7 @@
                         android:layout_marginBottom="12dp" />
 
 
+                    <CheckBox
                         android:id="@+id/CBDisabledXInput"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
