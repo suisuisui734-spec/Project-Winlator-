@@ -170,6 +170,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     protected Container container;
     private XServer xServer;
     private InputControlsManager inputControlsManager;
+    private com.winlator.cmod.inputcontrols.GameControlStateProfiles.State activeControlState =
+            com.winlator.cmod.inputcontrols.GameControlStateProfiles.State.MENU;
+    private TextView controlStateToggle;
     private RootFs rootFs;
     private WinlatorHUD frameRating = null;
     private HudDataSource hudDataSource = null;
@@ -1849,6 +1852,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         inputControlsView.setRadialWheelManager(radialWheelManager);
         rootView.addView(inputControlsView);
 
+        attachAdaptiveControlStateSwitcher(rootView);
+
 
         startTouchscreenTimeout();
 
@@ -1897,7 +1902,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         applyScreenMode(fullscreenMode, screenAlignment, false);
 
         if (shortcut != null) {
-            ControlsProfile profile = GameProfileManager.resolve(this, inputControlsManager, shortcut);
+            activeControlState = com.winlator.cmod.inputcontrols.GameControlStateProfiles.State.MENU;
+            ControlsProfile profile = com.winlator.cmod.inputcontrols.GameControlStateProfiles.resolve(
+                    this, inputControlsManager, shortcut, activeControlState);
             if (profile != null) showInputControls(profile);
 
             String simTouchScreen = shortcut.getExtra("simTouchScreen");
@@ -1906,6 +1913,90 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         AppUtils.observeSoftKeyboardVisibility(drawerLayout, (cond) -> xServerView.setScreenOffsetYRelativeToCursor(cond));
     }
+
+    private void attachAdaptiveControlStateSwitcher(FrameLayout rootView) {
+        if (shortcut == null
+                || !com.winlator.cmod.inputcontrols.GameControlStateProfiles.hasExplicitProfiles(shortcut)) return;
+
+        TextView toggle = new TextView(this);
+        toggle.setText("MENU  ·  CONTROL MODE");
+        toggle.setTextColor(0xFFFFF1E8);
+        toggle.setTextSize(11f);
+        toggle.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        toggle.setGravity(android.view.Gravity.CENTER);
+        toggle.setPadding(dp(12), dp(8), dp(12), dp(8));
+        android.graphics.drawable.GradientDrawable background = new android.graphics.drawable.GradientDrawable();
+        background.setColor(0xDD241217);
+        background.setCornerRadius(dp(18));
+        background.setStroke(dp(1), 0xFFFF6B35);
+        toggle.setBackground(background);
+        toggle.setElevation(dp(8));
+        toggle.setClickable(true);
+        toggle.setFocusable(true);
+        toggle.setOnClickListener(view -> cycleAdaptiveControlState());
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP | android.view.Gravity.END);
+        params.topMargin = dp(12);
+        params.rightMargin = dp(12);
+        rootView.addView(toggle, params);
+        controlStateToggle = toggle;
+    }
+
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void cycleAdaptiveControlState() {
+        if (shortcut == null) return;
+        switch (activeControlState) {
+            case MENU:
+                activeControlState = com.winlator.cmod.inputcontrols.GameControlStateProfiles.State.GAMEPLAY;
+                break;
+            case GAMEPLAY:
+                activeControlState = com.winlator.cmod.inputcontrols.GameControlStateProfiles.State.CUTSCENE;
+                break;
+            case CUTSCENE:
+            default:
+                activeControlState = com.winlator.cmod.inputcontrols.GameControlStateProfiles.State.MENU;
+                break;
+        }
+
+        ControlsProfile profile = com.winlator.cmod.inputcontrols.GameControlStateProfiles.resolve(
+                this, inputControlsManager, shortcut, activeControlState);
+        if (profile != null) showInputControls(profile);
+        else hideInputControls();
+
+        if (controlStateToggle != null) {
+            String label;
+            switch (activeControlState) {
+                case GAMEPLAY: label = "GAMEPLAY  ·  CONTROL MODE"; break;
+                case CUTSCENE: label = "CUTSCENE  ·  CONTROL MODE"; break;
+                case MENU:
+                default: label = "MENU  ·  CONTROL MODE"; break;
+            }
+            controlStateToggle.setText(label);
+        }
+        Log.i(TAG, "Per-game virtual control state changed to " + activeControlState);
+    }
+
+    /** Allows a game-specific detector or explicit signal to select the active touch profile. */
+    public void setGameControlState(com.winlator.cmod.inputcontrols.GameControlStateProfiles.State state) {
+        if (shortcut == null || state == null) return;
+        activeControlState = state;
+        ControlsProfile profile = com.winlator.cmod.inputcontrols.GameControlStateProfiles.resolve(
+                this, inputControlsManager, shortcut, activeControlState);
+        if (profile != null) showInputControls(profile);
+        else hideInputControls();
+        if (controlStateToggle != null) {
+            String label = state == com.winlator.cmod.inputcontrols.GameControlStateProfiles.State.GAMEPLAY
+                    ? "GAMEPLAY  ·  CONTROL MODE"
+                    : state == com.winlator.cmod.inputcontrols.GameControlStateProfiles.State.CUTSCENE
+                    ? "CUTSCENE  ·  CONTROL MODE" : "MENU  ·  CONTROL MODE";
+            controlStateToggle.setText(label);
+        }
+    }
+
 
     /** Graphics enhancements for this launch: the game's own settings, else the container default. */
     public String getSavedPostProcessing() {
