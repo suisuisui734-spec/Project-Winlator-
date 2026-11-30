@@ -42,7 +42,13 @@ public final class GXShortcutProfileDialog {
         }
 
         if (current != null) {
-            currentText += "\nAndroid power policy: " + current.getAndroidPerformanceProfile().toUpperCase(java.util.Locale.ROOT);
+            GXGameProfile.Mode adaptiveRecommendation = current.getMode() == GXGameProfile.Mode.ADAPTIVE
+                    ? GXAdaptiveProfileStore.loadRecommendedMode(context, shortcut) : null;
+            String resolvedBox64 = GXRuntimePolicy.resolveBox64Preset(current.getMode(), adaptiveRecommendation);
+            currentText += "\nBox64 preset on next launch: "
+                    + (resolvedBox64 != null ? resolvedBox64 : "Keep container/shortcut preset")
+                    + "\nAndroid power policy: "
+                    + current.getAndroidPerformanceProfile().toUpperCase(java.util.Locale.ROOT);
             if (current.getMode() == GXGameProfile.Mode.ADAPTIVE) {
                 currentText += "\n\n" + GXAdaptiveProfileStore.describeRecommendation(context, shortcut);
             }
