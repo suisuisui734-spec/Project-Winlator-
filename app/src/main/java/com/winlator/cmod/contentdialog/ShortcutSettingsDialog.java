@@ -137,6 +137,13 @@ public class ShortcutSettingsDialog extends ContentDialog {
         View vBCNRow = findViewById(R.id.LLBCNConfigRow);
         if (vBCNRow != null) vBCNRow.setOnClickListener(v -> findViewById(R.id.BTBCNConfig).performClick());
 
+        final Spinner sGameShadowQuality = findViewById(R.id.SGameShadowQuality);
+        final Spinner sGameVSync = findViewById(R.id.SGameVSync);
+        final Spinner sGameFxaaQuality = findViewById(R.id.SGameFxaaQuality);
+        selectIntegerChoice(sGameShadowQuality, new int[]{-1, 0, 1, 2, 3, 5}, shortcut.getExtra("gameShadowQuality", "-1"));
+        selectIntegerChoice(sGameVSync, new int[]{-1, 0, 1}, shortcut.getExtra("gameVsync", "-1"));
+        selectIntegerChoice(sGameFxaaQuality, new int[]{-1, 0, 1, 2, 4}, shortcut.getExtra("gameFxaaQuality", "-1"));
+
         loadGraphicsDriverSpinner(sGraphicsDriver, sDXWrapper, vGraphicsDriverConfig, shortcut.getExtra("graphicsDriver", shortcut.container.getGraphicsDriver()),
             shortcut.getExtra("dxwrapper", shortcut.container.getDXWrapper()));
 
@@ -373,6 +380,10 @@ public class ShortcutSettingsDialog extends ContentDialog {
                 int controlsProfile = sControlsProfile.getSelectedItemPosition() > 0 ? profiles.get(sControlsProfile.getSelectedItemPosition() - 1).id : 0;
                 shortcut.putExtra("controlsProfile", controlsProfile > 0 ? String.valueOf(controlsProfile) : null);
 
+                shortcut.putExtra("gameShadowQuality", String.valueOf(selectedIntegerChoice(sGameShadowQuality, new int[]{-1, 0, 1, 2, 3, 5})));
+                shortcut.putExtra("gameVsync", String.valueOf(selectedIntegerChoice(sGameVSync, new int[]{-1, 0, 1})));
+                shortcut.putExtra("gameFxaaQuality", String.valueOf(selectedIntegerChoice(sGameFxaaQuality, new int[]{-1, 0, 1, 2, 4})));
+
                 String cpuList = cpuListView.getCheckedCPUListAsString();
                 shortcut.putExtra("cpuList", cpuList);
 
@@ -491,6 +502,23 @@ public class ShortcutSettingsDialog extends ContentDialog {
 
         return envVarsView;
     }
+
+    private static void selectIntegerChoice(Spinner spinner, int[] values, String storedValue) {
+        if (spinner == null || values == null || values.length == 0) return;
+        int selected = -1;
+        try { selected = Integer.parseInt(storedValue); } catch (NumberFormatException ignored) {}
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == selected) { spinner.setSelection(i, false); return; }
+        }
+        spinner.setSelection(0, false);
+    }
+
+    private static int selectedIntegerChoice(Spinner spinner, int[] values) {
+        if (spinner == null || values == null || values.length == 0) return -1;
+        int index = spinner.getSelectedItemPosition();
+        return index >= 0 && index < values.length ? values[index] : values[0];
+    }
+
 
     private void loadControlsProfileSpinner(Spinner spinner, String selectedValue) {
         final Context context = fragment.getContext();
