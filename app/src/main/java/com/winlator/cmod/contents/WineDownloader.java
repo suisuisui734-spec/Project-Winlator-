@@ -166,6 +166,21 @@ public class WineDownloader {
         }
     }
 
+    /** Retry the built-in runtime setup after a previous first-run attempt failed. */
+    public static synchronized void retryBundledRuntimeSetup(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (sAutomaticSetupInProgress) {
+            AppUtils.showToast(activity, "Built-in Proton 11 setup is already running.");
+            return;
+        }
+
+        sAutomaticSetupAttemptedThisSession = false;
+        PreferenceManager.getDefaultSharedPreferences(activity).edit()
+                .putBoolean(AUTO_SETUP_COMPLETE_KEY, false)
+                .apply();
+        checkFirstLaunchWineSetup(activity);
+    }
+
     private static boolean isBundledRuntimeInstalled(Context context, ContentsManager contentsManager) {
         ContentProfile expected = new ContentProfile();
         expected.type = ContentProfile.ContentType.CONTENT_TYPE_PROTON;
