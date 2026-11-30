@@ -466,7 +466,7 @@ public class ShortcutsFragment extends Fragment {
         List<String> installedWine = WineDownloader.getInstalledWineVersions(context);
         ArrayList<Container> profiles = new ArrayList<>(manager.getContainers());
 
-        // Use an existing profile only when its runtime and Wine prefix are ready.
+        // Use an existing profile only when its runtime, Wine prefix, and F: storage mapping are ready.
         for (Container profile : profiles) {
             if (profile == null
                     || !installedWine.contains(profile.getWineVersion())
