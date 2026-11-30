@@ -44,7 +44,7 @@ android {
         targetSdkVersion 28
 
         versionCode 23
-        versionName "0.1.0 NXFORGE"
+        versionName "0.2.0 DEVIL"
 
         // External native build from Winlator
         externalNativeBuild {
@@ -118,7 +118,7 @@ android {
         universal {
             dimension "product"
             applicationId "com.nxforge.fusion"
-            resValue "string", "app_name", "NXFORGE FUSION"
+            resValue "string", "app_name", "DEVIL LAUNCHER"
         }
     }
 
