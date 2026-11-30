@@ -242,6 +242,13 @@ public class ShortcutSettingsDialog extends ContentDialog {
 
         final Spinner sControlsProfile = findViewById(R.id.SControlsProfile);
         loadControlsProfileSpinner(sControlsProfile, shortcut.getExtra("controlsProfile", "0"));
+        final Spinner sMenuControlsProfile = findViewById(R.id.SMenuControlsProfile);
+        final Spinner sGameplayControlsProfile = findViewById(R.id.SGameplayControlsProfile);
+        final Spinner sCutsceneControlsProfile = findViewById(R.id.SCutsceneControlsProfile);
+        String legacyControls = shortcut.getExtra("controlsProfile", "0");
+        loadControlsProfileSpinner(sMenuControlsProfile, shortcut.getExtra("controlsProfileMenu", legacyControls));
+        loadControlsProfileSpinner(sGameplayControlsProfile, shortcut.getExtra("controlsProfileGameplay", legacyControls));
+        loadControlsProfileSpinner(sCutsceneControlsProfile, shortcut.getExtra("controlsProfileCutscene", "0"));
 
         final CheckBox cbDisabledXInput = findViewById(R.id.CBDisabledXInput);
         // Set the initial value based on the shortcut extras
@@ -379,6 +386,12 @@ public class ShortcutSettingsDialog extends ContentDialog {
                 ArrayList<ControlsProfile> profiles = inputControlsManager.getProfiles(true);
                 int controlsProfile = sControlsProfile.getSelectedItemPosition() > 0 ? profiles.get(sControlsProfile.getSelectedItemPosition() - 1).id : 0;
                 shortcut.putExtra("controlsProfile", controlsProfile > 0 ? String.valueOf(controlsProfile) : null);
+                int menuControlsProfile = sMenuControlsProfile.getSelectedItemPosition() > 0 ? profiles.get(sMenuControlsProfile.getSelectedItemPosition() - 1).id : 0;
+                int gameplayControlsProfile = sGameplayControlsProfile.getSelectedItemPosition() > 0 ? profiles.get(sGameplayControlsProfile.getSelectedItemPosition() - 1).id : 0;
+                int cutsceneControlsProfile = sCutsceneControlsProfile.getSelectedItemPosition() > 0 ? profiles.get(sCutsceneControlsProfile.getSelectedItemPosition() - 1).id : 0;
+                shortcut.putExtra("controlsProfileMenu", String.valueOf(menuControlsProfile));
+                shortcut.putExtra("controlsProfileGameplay", String.valueOf(gameplayControlsProfile));
+                shortcut.putExtra("controlsProfileCutscene", String.valueOf(cutsceneControlsProfile));
 
                 shortcut.putExtra("gameShadowQuality", String.valueOf(selectedIntegerChoice(sGameShadowQuality, new int[]{-1, 0, 1, 2, 3, 5})));
                 shortcut.putExtra("gameVsync", String.valueOf(selectedIntegerChoice(sGameVSync, new int[]{-1, 0, 1})));
