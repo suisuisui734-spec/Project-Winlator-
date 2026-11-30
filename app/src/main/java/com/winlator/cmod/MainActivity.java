@@ -77,43 +77,15 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
      * Failure is conservative: the Adreno-only menu entry stays hidden unless
      * the user explicitly enables "show unsupported" in preferences.
      */
+    // Safe startup: do not initialize native graphics libraries for a menu check.
+    // Adreno-specific tools are hidden on startup and can be enabled explicitly in settings.
     private void updateAdrenoGpuMenuVisibility(@Nullable NavigationView navigationView) {
         if (navigationView == null) return;
-
         boolean forceShow = PreferenceManager.getDefaultSharedPreferences(this)
                 .getBoolean("show_adrenotools_unsupported", false);
         MenuItem menuItem = navigationView.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers);
-        if (menuItem != null) menuItem.setVisible(forceShow || (adrenoGpuProbeFinished && adrenoGpuDetected));
-
-        if (forceShow || adrenoGpuProbeStarted || adrenoGpuProbeFinished) return;
-        adrenoGpuProbeStarted = true;
-
-        Thread probe = new Thread(() -> {
-            boolean detected = false;
-            try {
-                detected = com.winlator.cmod.core.GPUInformation.isAdrenoGPU(getApplicationContext());
-            } catch (Throwable error) {
-                android.util.Log.w("NXForgeStartup", "GPU vendor probe failed; keeping Adreno-only tools hidden", error);
-            }
-
-            final boolean result = detected;
-            runOnUiThread(() -> {
-                adrenoGpuDetected = result;
-                adrenoGpuProbeFinished = true;
-                if (isFinishing() || isDestroyed()) return;
-
-                NavigationView currentNavigation = findViewById(R.id.NavigationView);
-                if (currentNavigation == null) return;
-                MenuItem currentItem = currentNavigation.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers);
-                boolean forceShowNow = PreferenceManager.getDefaultSharedPreferences(this)
-                        .getBoolean("show_adrenotools_unsupported", false);
-                if (currentItem != null) currentItem.setVisible(forceShowNow || result);
-            });
-        }, "NXForge-GPU-Vendor-Probe");
-        probe.setDaemon(true);
-        probe.start();
+        if (menuItem != null) menuItem.setVisible(forceShow);
     }
-
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -167,7 +139,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         if (!winlatorDir.exists())
             winlatorDir.mkdirs();
 
-        if (containerManager == null) containerManager = new ContainerManager(this);
+        // ContainerManager scanning is deferred to the ShortcutsFragment IO executor.
 
         Intent intent = getIntent();
         editInputControls = intent.getBooleanExtra("edit_input_controls", false);
@@ -778,8 +750,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         return dp * getResources().getDisplayMetrics().density;
     }
 
-    public ContainerManager getContainerManager() {
-        // Fragments restored after process death call this from super.onCreate(), before onCreate assigns it.
+    public synchronized ContainerManager getContainerManager() {
+        // Called from the library's IO executor to avoid filesystem scanning on the UI thread.
         if (containerManager == null) containerManager = new ContainerManager(this);
         return containerManager;
     }
