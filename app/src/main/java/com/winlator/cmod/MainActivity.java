@@ -220,10 +220,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
     // Main sections L1/R1 cycle through, in drawer order (About is a dialog, not a section).
     private static final int[] CONTROLLER_SECTIONS = {
-        R.id.main_menu_shortcuts, R.id.main_menu_containers, R.id.main_menu_input_controls,
-        R.id.main_menu_contents, R.id.main_menu_community_configs, R.id.main_menu_file_manager,
-        R.id.main_menu_manage_graphics_drivers, R.id.main_menu_maliforge_gx,
-        R.id.main_menu_adrenotools_gpu_drivers, R.id.main_menu_settings
+        R.id.main_menu_shortcuts, R.id.main_menu_input_controls,
+        R.id.main_menu_community_configs, R.id.main_menu_file_manager,
+        R.id.main_menu_performance_center, R.id.main_menu_settings
     };
 
     @Override
