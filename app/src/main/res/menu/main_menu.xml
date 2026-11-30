@@ -12,13 +12,14 @@
         </menu>
     </item>
 
-    <item android:title="RUNTIME &amp; DRIVERS">
+    <item android:title="CONTROLS &amp; TOOLS">
         <menu>
             <group android:id="@+id/group_tools" android:checkableBehavior="single">
                 <item
                     android:id="@+id/main_menu_containers"
                     android:icon="@drawable/icon_container"
-                    android:title="@string/containers" />
+                    android:title="@string/containers"
+                    android:visible="false" />
                 <item
                     android:id="@+id/main_menu_input_controls"
                     android:icon="@drawable/icon_input_controls"
@@ -26,7 +27,8 @@
                 <item
                     android:id="@+id/main_menu_contents"
                     android:icon="@drawable/ic_package_install"
-                    android:title="@string/contents" />
+                    android:title="@string/contents"
+                    android:visible="false" />
                 <item
                     android:id="@+id/main_menu_community_configs"
                     android:icon="@drawable/ic_community_configs"
@@ -38,7 +40,8 @@
                 <item
                     android:id="@+id/main_menu_manage_graphics_drivers"
                     android:icon="@drawable/ic_graphics_management"
-                    android:title="@string/manage_graphics_drivers" />
+                    android:title="@string/manage_graphics_drivers"
+                    android:visible="false" />
                 <item
                     android:id="@+id/main_menu_maliforge_gx"
                     android:icon="@drawable/ic_graphics_management"
@@ -47,7 +50,8 @@
                 <item
                     android:id="@+id/main_menu_adrenotools_gpu_drivers"
                     android:icon="@drawable/ic_graphics_enhancements"
-                    android:title="@string/adrenotools_gpu_drivers" />
+                    android:title="@string/adrenotools_gpu_drivers"
+                    android:visible="false" />
             </group>
         </menu>
     </item>
