@@ -34,9 +34,10 @@ Game Library
 The native-style goal is to remove duplicate wrappers, repeated setup work, and unnecessary background activity—not to delete compatibility components that a Windows game depends on. See [the universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md) and [runtime implementation/validation notes](docs/LEAN_DIRECT_RUNTIME.md).
 
 
-### Integrated Runtime Components Center (planned)
+### Bundled baseline runtime
 
-The launcher is planned to own its runtime lifecycle in-app: one APK with a verified baseline runtime and a Runtime Components Center for optional runtime downloads, updates, repair, removal, and per-game selection. The initial packaging target is 150–250 MB, but this is a design target—not measured APK size. Proton 11 ARM64EC versions are candidates to validate; no version is confirmed as a universal default. Optional payloads should stay out of the APK, use private storage, and be installed transactionally with SHA-256 verification and rollback. Implementation and validation details: [Integrated Runtime Components Center](docs/INTEGRATED_RUNTIME_COMPONENTS_CENTER.md).
+The build pipeline now prepares a bundled baseline containing the RootFS base archive and Proton 11.0-3 ARM64EC v19. Both payloads are pinned by size and SHA-256 in `scripts/prepare-bundled-runtime.sh`; the app copies the RootFS payload from APK assets and refuses to mark the installation complete unless the bundled Proton runtime is extracted successfully. The two baseline archives total 317,453,120 bytes before APK packaging, in addition to the rest of the application. This removes the first-launch RootFS/Wine download for the bundled baseline; additional optional compatibility components still require their own packaging or installed system support. The Proton build has been device-tested upstream on a Snapdragon 8 Elite device, not on every Android GPU/SoC, so MediaTek/Mali validation remains pending. See [Integrated Runtime Components Center](docs/INTEGRATED_RUNTIME_COMPONENTS_CENTER.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
 
 ## Current implementation status
 
@@ -49,6 +50,7 @@ The launcher is planned to own its runtime lifecycle in-app: one APK with a veri
 - Runtime Profiles are a secondary configuration surface.
 - Graphics-wrapper installation is cached and the effective route is capability-checked before DLL setup.
 - RAM Booster/LMK synthetic memory pressure has been removed.
+- The build pipeline fetches and verifies the RootFS base and Proton 11.0-3 ARM64EC bundle at build time; first app launch reads these from APK assets rather than downloading the baseline runtime.
 - The Android app identity is NXFORGE FUSION; the Universal package ID is `com.nxforge.fusion`.
 - The current execution backend still uses Windows compatibility components where required. This is not yet a general native ARM64 port system. The current Add PC Game picker maps executables from shared internal storage; removable-volume and arbitrary cloud-provider path mapping are not implemented.
 
@@ -124,6 +126,7 @@ A verified NXFORGE FUSION release APK is not available yet. Do not treat an upst
 ```bash
 git clone --recurse-submodules https://github.com/suisuisui734-spec/Project-Winlator-.git
 cd Project-Winlator-
+bash scripts/prepare-bundled-runtime.sh
 ./gradlew :app:testUniversalDebugUnitTest :app:lintUniversalDebug
 ./gradlew :app:assembleUniversalDebug
 ```
@@ -152,7 +155,8 @@ Keep the normal user flow launcher-first. Hide internal compatibility machinery 
 - [x] Synthetic RAM-pressure booster removed.
 - [x] Universal native-style execution architecture documented.
 - [ ] Execution-provider contract and separate native/Windows compatibility providers.
-- [ ] Integrated Runtime Components Center: bundled baseline, verified optional catalog, install/update/repair/remove, and per-game runtime selection.
+- [x] Build-time pinned RootFS + Proton 11.0-3 ARM64EC baseline bundle; CI/device validation still pending.
+- [ ] Bundle all optional CPU translators and every supported graphics backend; remove all remaining runtime-download dependencies.
 - [ ] Automatic per-game CPU and graphics route selection.
 - [ ] Full physical-device validation on MediaTek/Mali hardware.
 - [ ] Verified NXFORGE APK release and game compatibility reports.
