@@ -2576,7 +2576,22 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         File rootDir = rootFs.getRootDir();
 
-        if (dxwrapper.contains("dxvk")) {
+        if (!dxwrapper.contains("dxvk") && dxwrapper.toLowerCase(java.util.Locale.ROOT).startsWith("vkd3d-")) {
+            // D3D12-only automatic route: install VKD3D without needlessly replacing
+            // D3D8/9/10/11 DLLs with DXVK.
+            String vkd3dWrapper = dxwrapper.split(";")[0];
+            ContentProfile profile = contentsManager.getProfileByEntryName(vkd3dWrapper);
+            if (profile != null) {
+                contentsManager.applyContent(profile);
+            } else if (!TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this,
+                    "dxwrapper/" + vkd3dWrapper + ".tzst", windowsDir, onExtractFileListener)) {
+                Log.e(TAG, "VKD3D not found, neither installed nor bundled: " + vkd3dWrapper);
+            }
+            restoreOriginalDllFiles(new String[]{"d3d8.dll", "d3d9.dll", "d3d10.dll",
+                    "d3d10_1.dll", "d3d10core.dll", "d3d11.dll", "dxgi.dll",
+                    "ddraw.dll", "d3dimm.dll"});
+            Log.d(TAG, "Finished VKD3D-only wrapper extraction: " + vkd3dWrapper);
+        } else if (dxwrapper.contains("dxvk")) {
             DXVKConfigDialog.setEnvVars(this, dxwrapperConfig, envVars);
             String version = dxwrapperConfig.get("version");
             if (version.equals("1.11.1-sarek")) {
