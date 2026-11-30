@@ -9,8 +9,8 @@ The selected package is **CachyOS Wine 11.0-20261005 for Android (x86_64)**, pub
 ## Runtime package provenance
 
 - Release: https://github.com/skynetigor/winlator-skynet-components/releases/tag/proton-cachyos-11.0-20261005
-- Asset: `exp-cachyos-11.0-20261005-x86_64.wcp`
-- Published size: `60,715,604` bytes
+- Upstream archive: `exp-cachyos-11.0-20261005-x86_64.wcp` (XZ-compressed TAR)
+- Upstream size: `60,715,604` bytes
 - SHA-256: `36de3c0418ac93267ff1df1cdca911b2c725bd8ad6af5b0c664659c2387296f7`
 - Package profile version code: `3`
 - Source Wine tree: https://github.com/CachyOS/wine-cachyos/commit/2ce6b44caa66a56ec99c7826ae564c088abc1b9f
@@ -20,10 +20,10 @@ The release notes identify Wine as LGPL-2.1-or-later and state the Android patch
 
 ## Build-time packaging
 
-- Gradle downloads the immutable release asset during APK build only when the generated asset cache does not already match.
-- The task checks both the exact byte count and SHA-256 before accepting the file.
-- The WCP is added under `assets/bundled_runtime/` and stored without extra APK compression because the WCP is already compressed.
-- The final APK size must be measured from the build artifact; the runtime payload alone adds about 57.9 MiB before APK/container overhead.
+- Gradle downloads the immutable upstream WCP during APK build and verifies its exact byte count and SHA-256.
+- The build validates the XZ stream, then converts the TAR stream to Zstandard (`.tzst`) and verifies both Zstandard integrity and the required TAR entries.
+- The generated `assets/bundled_runtime/exp-cachyos-11.0-20261005-x86_64.tzst` asset is stored without extra APK compression.
+- This intentionally avoids relying on the device's XZ TAR path for the bundled runtime. The final APK size is measured from the build artifact.
 - A successful build requires network access to the pinned GitHub release unless a previously verified generated asset is already present.
 
 This is a build-server/build-machine download, not a phone download. After installation, runtime extraction and container creation are local operations and work without contacting the runtime catalog.
@@ -32,7 +32,7 @@ This is a build-server/build-machine download, not a phone download. After insta
 
 1. Wait until the app's RootFS is valid and at the required version.
 2. If there are no user containers, check for the exact bundled runtime profile.
-3. If it is not installed, extract the WCP from APK assets into app-private cache staging.
+3. If it is not installed, extract the bundled Zstandard TAR from APK assets into app-private cache staging.
 4. Validate that it is a Proton profile, x86_64 (not ARM64EC), version code 3, with the required Wine executable, libraries, and prefix pack.
 5. Register the runtime under the app-private Proton contents directory.
 6. Create and activate `Container-1` using the bundled runtime, Box64, the balanced preset, and 960×544.
@@ -78,8 +78,8 @@ No overclocking, CPU affinity forcing, or thermal-policy bypass is added. The An
 Code integration is present on the feature branch, but no APK build or physical-device test is claimed yet. Required checks:
 
 - Run `testUniversalDebugUnitTest`, lint, and APK assembly.
-- Inspect APK assets and verify the packaged WCP size and SHA-256.
-- Clean-install the APK with the device offline; verify first-run local extraction and container creation.
+- Inspect APK assets and verify the generated Zstandard TAR is present and stored without APK recompression.
+- Confirm at least 350 MiB of internal app storage is available, then clean-install the APK with the device offline; verify first-run local extraction and container creation.
 - Verify the created container resolves the installed runtime path and unpacks its prefix pack.
 - On the Infinix Hot 50 4G, test several games and capture launch success, crash rate, average FPS, 1% lows, frame-time consistency, CPU/GPU utilization, thermal trend, and memory use.
 - Check legacy containers with missing/older fields to ensure no silent runtime migration occurs.
