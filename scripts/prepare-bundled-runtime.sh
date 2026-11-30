@@ -67,4 +67,41 @@ Proton asset size: 117664240
 Proton SHA-256: bebf3122330d0df9ab98da3b9c79a9a5ac6af186e3e34f2fbc6e9f68eb4b0e04
 MANIFEST
 
+# These engine/runtime/translation and graphics archives are already committed as APK assets.
+# Fail the build if a future source cleanup silently drops one of the required components.
+required_assets=(
+    "box64/box64-0.4.3.tzst"
+    "wowbox64/wowbox64-0.4.3.tzst"
+    "fexcore/fexcore-2605.tzst"
+    "fexcore/fexcore-hybrid-x86.tzst"
+    "dxwrapper/dxvk-1.10.3.tzst"
+    "dxwrapper/vkd3d-2.14.1.tzst"
+    "ddrawrapper/cnc-ddraw.tzst"
+    "ddrawrapper/dd7to9.tzst"
+    "graphics_driver/wrapper.tzst"
+    "graphics_driver/wrapper-1.1.tzst"
+    "graphics_driver/wrapper-v2.tzst"
+    "graphics_driver/wrapper-leegao.tzst"
+    "graphics_driver/wrapper-gamenative.tzst"
+)
+for relative in "${required_assets[@]}"; do
+    file="$ASSET_DIR/$relative"
+    if [[ ! -s "$file" ]]; then
+        echo "Required bundled runtime component is missing or empty: $relative" >&2
+        exit 1
+    fi
+done
+
+# Produce a reproducible component inventory for APK inspection and release diagnostics.
+{
+    echo "DEVIL LAUNCHER bundled compatibility components"
+    echo "Generated at build time; all payloads remain under app/src/main/assets."
+    for relative in "${required_assets[@]}"; do
+        file="$ASSET_DIR/$relative"
+        size="$(wc -c < "$file" | tr -d '[:space:]')"
+        hash="$(sha256sum "$file" | awk '{print $1}')"
+        printf "%s  %s  %s\n" "$relative" "$size" "$hash"
+    done
+} > "$ASSET_DIR/bundled-components-manifest.txt"
+
 echo "Bundled baseline runtime prepared successfully."
