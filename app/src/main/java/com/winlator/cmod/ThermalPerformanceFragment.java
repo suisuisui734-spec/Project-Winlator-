@@ -89,6 +89,13 @@ public final class ThermalPerformanceFragment extends Fragment {
                 com.winlator.cmod.perf.PerformanceManager.PREF_PROFILE, "balanced")), 13,
                 ThemeManager.getAccentColor(context), true);
         profileCard.addView(selectedProfile, matchWrap());
+        TextView profileHelp = text(context,
+                "Used when a game shortcut has no per-game performance profile. Per-game profiles take priority; changes apply on the next game launch.",
+                11, ThemeManager.getOnSurfaceTextColor(context), false);
+        profileHelp.setAlpha(0.72f);
+        LinearLayout.LayoutParams profileHelpParams = matchWrap();
+        profileHelpParams.topMargin = dp(context, 4);
+        profileCard.addView(profileHelp, profileHelpParams);
         addProfileButton(context, profileCard, "Cool & Efficient",
                 "Reduce optional boosts and keep thermal protection active.",
                 com.winlator.cmod.perf.PerformanceManager.PROFILE_COOL);
@@ -107,7 +114,7 @@ public final class ThermalPerformanceFragment extends Fragment {
                 com.winlator.cmod.perf.PerformanceManager.PREF_THERMAL_GUARD, true);
         leanModeToggle = addToggle(context, controlsCard, "Winlator Lean Mode",
                 "Skips optional process scans, big-core affinity, sustained hints and OEM boost hooks.",
-                com.winlator.cmod.perf.PerformanceManager.PREF_LEAN_MODE, false);
+                com.winlator.cmod.perf.PerformanceManager.PREF_LEAN_MODE, true);
         gameModeToggle = addToggle(context, controlsCard, "Android Game Mode Signal",
                 "Signals Android that a game session is active, where supported.",
                 com.winlator.cmod.perf.PerformanceManager.PREF_GAME_MODE_SIGNAL, true);
@@ -313,7 +320,7 @@ public final class ThermalPerformanceFragment extends Fragment {
         if (thermalGuardToggle != null) thermalGuardToggle.setChecked(prefs.getBoolean(
                 com.winlator.cmod.perf.PerformanceManager.PREF_THERMAL_GUARD, true));
         if (leanModeToggle != null) leanModeToggle.setChecked(prefs.getBoolean(
-                com.winlator.cmod.perf.PerformanceManager.PREF_LEAN_MODE, false));
+                com.winlator.cmod.perf.PerformanceManager.PREF_LEAN_MODE, true));
         if (gameModeToggle != null) gameModeToggle.setChecked(prefs.getBoolean(
                 com.winlator.cmod.perf.PerformanceManager.PREF_GAME_MODE_SIGNAL, true));
         String profile = prefs.getString(com.winlator.cmod.perf.PerformanceManager.PREF_PROFILE, "balanced");
