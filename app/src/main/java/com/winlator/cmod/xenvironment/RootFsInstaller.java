@@ -23,8 +23,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.security.MessageDigest;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -33,9 +31,9 @@ import java.util.concurrent.atomic.AtomicLong;
 public abstract class RootFsInstaller {
     public static final byte LATEST_VERSION = 21;
     private static final AtomicBoolean isInstalling = new AtomicBoolean(false);
-    // The only verified upstream base payload is still named imagefs.tzst; it is extracted into RootFS.
-    // Do not split this payload until independently published layers and hashes are verified.
-    private static final String ROOTFS_BASE_URL = "https://github.com/GunaCharanTeja/Winlator-Extras/releases/download/Sd/imagefs.tzst";
+    // The APK carries this asset; the download happens only during the build, never on first app launch.
+    private static final String ROOTFS_BASE_ASSET = "rootfs-base.tzst";
+    private static final String BUNDLED_MAIN_RUNTIME = "proton-11.0-3-arm64ec";
     private static final long ROOTFS_BASE_SIZE = 199788880L;
     private static final String ROOTFS_BASE_SHA256 = "0c8c6c1c7653766323378f3294be6618392075bd354d50b2416a534a6e231620";
     private static final String TAG = "RootFsInstaller";
@@ -103,7 +101,7 @@ public abstract class RootFsInstaller {
                 }
                 else AppUtils.showToast(activity, R.string.unable_to_install_system_files);
             } catch (Exception error) {
-                Log.e(TAG, "Unable to download or install the RootFS base bundle", error);
+                Log.e(TAG, "Unable to install the bundled RootFS/runtime base", error);
                 AppUtils.showToast(activity, R.string.unable_to_install_system_files);
             } finally {
                 isInstalling.set(false);
@@ -210,53 +208,43 @@ public abstract class RootFsInstaller {
             if (ROOTFS_BASE_SHA256.equalsIgnoreCase(actual)) return archive;
         }
 
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection)new URL(ROOTFS_BASE_URL).openConnection();
-            connection.setInstanceFollowRedirects(true);
-            connection.setRequestMethod("GET");
-            connection.setRequestProperty("User-Agent", "NXForge-Fusion-Android");
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(120000);
-            connection.connect();
-            int status = connection.getResponseCode();
-            if (status != HttpURLConnection.HTTP_OK) throw new IOException("RootFS server returned HTTP " + status);
-            long contentLength = connection.getContentLengthLong();
-            if (contentLength > 0 && contentLength != ROOTFS_BASE_SIZE) throw new IOException("Unexpected RootFS archive size");
-
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            long total = 0;
-            byte[] buffer = new byte[131072];
-            try (InputStream input = connection.getInputStream();
-                 OutputStream output = new FileOutputStream(partial, false)) {
-                int read;
-                while ((read = input.read(buffer)) != -1) {
-                    total += read;
-                    if (total > ROOTFS_BASE_SIZE) throw new IOException("RootFS download exceeded expected size");
-                    digest.update(buffer, 0, read);
-                    output.write(buffer, 0, read);
-                    final int progress = (int)Math.min(25L, total * 25L / ROOTFS_BASE_SIZE);
-                    activity.runOnUiThread(() -> dialog.setProgress(progress));
-                }
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        long total = 0;
+        byte[] buffer = new byte[131072];
+        try (InputStream input = activity.getAssets().open(ROOTFS_BASE_ASSET);
+             OutputStream output = new FileOutputStream(partial, false)) {
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > ROOTFS_BASE_SIZE) throw new IOException("Bundled RootFS asset exceeded expected size");
+                digest.update(buffer, 0, read);
+                output.write(buffer, 0, read);
+                final int progress = (int)Math.min(25L, total * 25L / ROOTFS_BASE_SIZE);
+                activity.runOnUiThread(() -> dialog.setProgress(progress));
             }
-            if (total != ROOTFS_BASE_SIZE) throw new IOException("Incomplete RootFS download: " + total + " bytes");
-            if (!ROOTFS_BASE_SHA256.equalsIgnoreCase(toHex(digest.digest()))) throw new IOException("RootFS SHA-256 verification failed");
-
-            if (archive.exists() && !archive.delete()) throw new IOException("Unable to replace cached RootFS archive");
-            if (!partial.renameTo(archive)) {
-                try (InputStream input = new FileInputStream(partial);
-                     OutputStream output = new FileOutputStream(archive, false)) {
-                    int read;
-                    while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
-                }
-                if (!partial.delete()) Log.w(TAG, "Unable to remove partial RootFS archive");
-            }
-            activity.runOnUiThread(() -> dialog.setProgress(25));
-            return archive;
-        } finally {
-            if (connection != null) connection.disconnect();
+        } catch (Exception error) {
             if (partial.exists()) partial.delete();
+            throw error;
         }
+
+        if (total != ROOTFS_BASE_SIZE) {
+            partial.delete();
+            throw new IOException("Bundled RootFS asset has an unexpected size: " + total);
+        }
+        if (!ROOTFS_BASE_SHA256.equalsIgnoreCase(toHex(digest.digest()))) {
+            partial.delete();
+            throw new IOException("Bundled RootFS SHA-256 verification failed");
+        }
+        if (archive.exists() && !archive.delete()) {
+            partial.delete();
+            throw new IOException("Unable to replace cached RootFS archive");
+        }
+        if (!partial.renameTo(archive)) {
+            partial.delete();
+            throw new IOException("Unable to stage bundled RootFS archive");
+        }
+        activity.runOnUiThread(() -> dialog.setProgress(25));
+        return archive;
     }
 
     private static String sha256(File file) throws Exception {
