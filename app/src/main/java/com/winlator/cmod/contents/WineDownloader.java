@@ -114,7 +114,8 @@ public class WineDownloader {
 
     private static final String AUTO_SETUP_COMPLETE_KEY = "auto_runtime_container_setup_complete";
     private static final String BUNDLED_RUNTIME_ASSET =
-            "bundled_runtime/exp-cachyos-11.0-20261005-x86_64.wcp";
+            "bundled_runtime/exp-cachyos-11.0-20261005-x86_64.tzst";
+    private static final long BUNDLED_RUNTIME_MIN_FREE_BYTES = 350L * 1024L * 1024L;
     private static final String BUNDLED_RUNTIME_VERSION_NAME = WineInfo.BUNDLED_PROTON11_VERSION_NAME;
     private static final String BUNDLED_RUNTIME_INSTALL_ID = WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER;
     private static final int BUNDLED_RUNTIME_VERSION_CODE = 3;
@@ -222,6 +223,14 @@ public class WineDownloader {
     private static void installBundledRuntime(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             sAutomaticSetupInProgress = false;
+            return;
+        }
+
+        long availableBytes = new android.os.StatFs(activity.getFilesDir().getAbsolutePath()).getAvailableBytes();
+        if (availableBytes < BUNDLED_RUNTIME_MIN_FREE_BYTES) {
+            sAutomaticSetupInProgress = false;
+            automaticSetupFailed(activity,
+                    "Proton 11 needs about 313 MiB after extraction. Keep at least 350 MiB free in internal app storage, then retry.");
             return;
         }
 
