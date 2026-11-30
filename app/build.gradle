@@ -24,6 +24,11 @@ plugins {
 tasks.register("prepareKotlinBuildScriptModel"){}
 
 android {
+    // Zstandard runtime archives are already compressed; keep them stored in APK assets.
+    androidResources {
+        noCompress += ['tzst']
+    }
+
     namespace 'com.winlator.cmod'
     buildFeatures {
         buildConfig true
