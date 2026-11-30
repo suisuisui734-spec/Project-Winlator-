@@ -83,6 +83,7 @@ The default profile maps shared internal storage to the existing `F:` guest driv
 - Android builds pin one CachyOS Wine 11.0 x86_64 package published in the Winlator Proton component format; the Gradle task verifies its exact byte size and SHA-256 before adding it to APK assets.
 - First-run runtime installation extracts that packaged asset locally, validates its Proton/x86_64 profile and prefix files, registers it in app-private storage, and creates a Proton 11 + Box64 container at 960×544 without a Wine Manager download.
 - New containers default to Box64 when no translator is specified and use the balanced Performance + Stability preset when no Box64 profile is supplied; saved legacy container files are loaded independently.
+- New default containers require the bundled Proton 11 x86_64 runtime. New ARM64EC containers are rejected; already-saved legacy containers are not rewritten.
 
 ## Compatibility backend retained internally
 
