@@ -156,6 +156,7 @@ public class ContainerManager {
 
             // Defaults here apply only to newly created containers. Existing
             // container files are loaded separately and retain their saved settings.
+            contentsManager.syncContents();
             String requestedWineVersion = data.optString("wineVersion", "");
             if (requestedWineVersion.isEmpty()
                     || com.winlator.cmod.core.WineInfo.isMainWineVersion(requestedWineVersion)) {
