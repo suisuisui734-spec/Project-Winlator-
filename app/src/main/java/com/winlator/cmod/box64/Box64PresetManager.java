@@ -42,10 +42,6 @@ public abstract class Box64PresetManager {
             envVars.put(ucPrefix+"_DYNAREC_STRONGMEM", "0");
             envVars.put(ucPrefix+"_DYNAREC_FORWARD", "128");
             envVars.put(ucPrefix+"_DYNAREC_CALLRET", "1");
-            if (ucPrefix.equals("BOX64")) {
-                // Leave AVX, MMAP32, aligned atomics and dirty-block handling at
-                // the binary's safe defaults; they vary by Box64 build and workload.
-            }
         }
         else if (id.equals(Box64Preset.STABILITY)) {
             envVars.put(ucPrefix+"_DYNAREC_SAFEFLAGS", "2");
