@@ -151,44 +151,98 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
     };
 
     /**
-     * Materialize the effective FEXCore version's native unixlib: the shared
-     * <imagefs>/usr/lib/wine/aarch64-unix/ slot must match that version's .so,
-     * or be empty when the version is DLL-only. Wine's ntdll loader auto-searches that dir.
+     * Materialize the effective FEXCore version's native unixlib. A small state
+     * marker avoids deleting and copying the same .so on every game launch.
+     * Source path, size and mtime invalidate the marker when the installed
+     * payload changes; missing or unexpected destination files also force repair.
      */
     private void reconcileFexUnixlib(String fexcoreVersion) {
         Context context = environment.getContext();
-        File soDir = new File(environment.getRootFs().getLibDir(), "wine/aarch64-unix");
+        RootFs rootFs = environment.getRootFs();
+        File soDir = new File(rootFs.getLibDir(), "wine/aarch64-unix");
+        File stateFile = new File(rootFs.getConfigDir(), ".fex-unixlib-state");
+
         try {
-            if (!soDir.exists()) soDir.mkdirs();
-
-            // 1) Strip stale fex unixlibs first (never touch real wine unixlibs like ntdll.so, bcrypt.so, etc.).
-            for (String name : FEX_UNIXLIB_SO_NAMES) {
-                File stale = new File(soDir, name);
-                if (stale.exists()) stale.delete();
-            }
-
-            // 2) If the effective version is a unixlib component, copy its retained .so in.
-            //    Bundled/DLL-only FEX leaves the slot empty.
-            boolean copied = false;
             ContentProfile profile = contentsManager.getProfileByEntryName("fexcore-" + fexcoreVersion);
+            ArrayList<File> sourceFiles = new ArrayList<>();
+            ArrayList<String> sourceNames = new ArrayList<>();
+            ArrayList<Long> sourceSizes = new ArrayList<>();
+
             if (profile != null && profile.fileList != null) {
                 File installDir = ContentsManager.getInstallDir(context, profile);
-                for (ContentProfile.ContentFile cf : profile.fileList) {
-                    String base = new File(cf.target).getName();
-                    if (base.equals("libarm64ecfex.so") || base.equals("libwow64fex.so")) {
-                        File src = new File(installDir, cf.source);
-                        if (src.exists()) {
-                            File dst = new File(soDir, base);
-                            FileUtils.copy(src, dst);
-                            FileUtils.chmod(dst, 0755);
-                            copied = true;
-                        }
+                for (ContentProfile.ContentFile contentFile : profile.fileList) {
+                    String base = new File(contentFile.target).getName();
+                    if (!base.equals("libarm64ecfex.so") && !base.equals("libwow64fex.so")) continue;
+
+                    File src = new File(installDir, contentFile.source);
+                    if (!src.isFile() || FileUtils.isSymlink(src)) continue;
+
+                    // Preserve the prior last-entry-wins behavior if a profile lists
+                    // the same unixlib target more than once.
+                    int existingIndex = sourceNames.indexOf(base);
+                    if (existingIndex >= 0) {
+                        sourceFiles.set(existingIndex, src);
+                        sourceSizes.set(existingIndex, src.length());
+                    } else {
+                        sourceNames.add(base);
+                        sourceFiles.add(src);
+                        sourceSizes.add(src.length());
                     }
                 }
             }
 
+            StringBuilder signatureBuilder = new StringBuilder("v1|").append(fexcoreVersion);
+            if (sourceFiles.isEmpty()) {
+                signatureBuilder.append("\nDLL_ONLY");
+            } else {
+                for (int i = 0; i < sourceFiles.size(); i++) {
+                    File src = sourceFiles.get(i);
+                    signatureBuilder.append('\n')
+                            .append(sourceNames.get(i)).append('|')
+                            .append(src.getAbsolutePath()).append('|')
+                            .append(src.length()).append('|')
+                            .append(src.lastModified());
+                }
+            }
+            String signature = signatureBuilder.toString();
+
+            if (FexUnixlibCache.isCurrent(stateFile, soDir, signature,
+                    FEX_UNIXLIB_SO_NAMES, sourceNames, sourceSizes)) {
+                Log.d("GuestProgramLauncherComponent",
+                        "FEX unixlib unchanged for " + fexcoreVersion + "; skipping materialization");
+                return;
+            }
+
+            if (!soDir.isDirectory() && !soDir.mkdirs() && !soDir.isDirectory()) {
+                throw new IOException("Unable to create FEX unixlib directory");
+            }
+
+            // Remove only FEX-owned unixlib names. Real Wine unixlibs stay untouched.
+            for (String name : FEX_UNIXLIB_SO_NAMES) {
+                File stale = new File(soDir, name);
+                if (stale.exists() && !stale.delete()) {
+                    throw new IOException("Unable to remove stale FEX unixlib: " + name);
+                }
+            }
+
+            boolean copied = false;
+            for (int i = 0; i < sourceFiles.size(); i++) {
+                File src = sourceFiles.get(i);
+                File dst = new File(soDir, sourceNames.get(i));
+                if (!src.isFile() || !FileUtils.copy(src, dst)
+                        || !dst.isFile() || dst.length() != sourceSizes.get(i)) {
+                    throw new IOException("Unable to verify installed FEX unixlib: " + dst.getName());
+                }
+                FileUtils.chmod(dst, 0755);
+                copied = true;
+            }
+
+            if (!FexUnixlibCache.writeState(stateFile, signature)) {
+                Log.w("GuestProgramLauncherComponent", "Unable to persist FEX unixlib cache marker");
+            }
+
             Log.d("GuestProgramLauncherComponent", "FEX unixlib reconcile: " + fexcoreVersion
-                    + " -> " + (copied ? "copied .so" : "DLL-only, cleared"));
+                    + " -> " + (copied ? "installed updated .so" : "DLL-only, cleared"));
         } catch (Exception e) {
             Log.e("GuestProgramLauncherComponent", "FEX unixlib reconcile failed: " + e.getMessage());
         }
