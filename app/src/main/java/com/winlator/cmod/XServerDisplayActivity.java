@@ -2660,12 +2660,28 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         FileUtils.symlink(target, link.getAbsolutePath());
     }
 
+    private static int parseGameGraphicsValue(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return com.winlator.cmod.graphics.GameGraphicsConfigAdapter.GAME_DEFAULT;
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException ignored) {
+            return com.winlator.cmod.graphics.GameGraphicsConfigAdapter.GAME_DEFAULT;
+        }
+    }
+
     private void extractGraphicsDriverFiles() {
         String adrenoToolsDriverId = graphicsDriverConfig.get("version");
 
         Log.d("GraphicsDriverExtraction", "Adrenotools DriverID: " + adrenoToolsDriverId);
 
         File rootDir = rootFs.getRootDir();
+        File windowsDir = new File(rootDir, RootFs.WINEPREFIX + "/drive_c/windows");
+        if (!windowsDir.isDirectory() && !windowsDir.mkdirs()) {
+            Log.e(TAG, "Unable to create the Wine Windows directory for graphics wrapper installation.");
+            return;
+        }
 
         if (!dxwrapper.contains("dxvk") && dxwrapper.toLowerCase(java.util.Locale.ROOT).startsWith("vkd3d-")) {
             // D3D12-only automatic route: install VKD3D without needlessly replacing
