@@ -1685,11 +1685,31 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
             guestProgramLauncherComponent.setBindingPaths(bindingPaths.toArray(new String[0]));
 
-            guestProgramLauncherComponent.setBox64Preset(
-                    shortcut != null
-                            ? shortcut.getExtra("box64Preset", container.getBox64Preset())
-                            : container.getBox64Preset()
-            );
+            String selectedBox64Preset = shortcut != null
+                    ? shortcut.getExtra("box64Preset", container.getBox64Preset())
+                    : container.getBox64Preset();
+
+            // Saved GX game profiles now affect the real Box64 launch preset,
+            // not only Android power hints. Adaptive recommendations are applied
+            // at the next launch; custom profiles keep the user's selected preset.
+            if (shortcut != null) {
+                com.winlator.cmod.maliforge.gx.GXGameProfile savedGameProfile =
+                        com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.loadSavedProfile(this, shortcut);
+                if (savedGameProfile != null) {
+                    com.winlator.cmod.maliforge.gx.GXGameProfile.Mode effectiveMode =
+                            savedGameProfile.getMode();
+                    com.winlator.cmod.maliforge.gx.GXGameProfile.Mode adaptiveRecommendation = null;
+                    if (effectiveMode == com.winlator.cmod.maliforge.gx.GXGameProfile.Mode.ADAPTIVE) {
+                        adaptiveRecommendation =
+                                com.winlator.cmod.maliforge.gx.GXAdaptiveProfileStore.loadRecommendedMode(this, shortcut);
+                    }
+                    String profilePreset =
+                            com.winlator.cmod.maliforge.gx.GXRuntimePolicy.resolveBox64Preset(
+                                    effectiveMode, adaptiveRecommendation);
+                    if (profilePreset != null) selectedBox64Preset = profilePreset;
+                }
+            }
+            guestProgramLauncherComponent.setBox64Preset(selectedBox64Preset);
 
             guestProgramLauncherComponent.setFEXCorePreset(
                     shortcut != null
