@@ -709,12 +709,15 @@ public class ContainerDetailFragment extends Fragment {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 String dxwrapper = StringUtils.parseIdentifier(sDXWrapper.getSelectedItem());
-                if (dxwrapper.contains("dxvk")) {
+                if ("automatic".equals(dxwrapper)) {
+                    vDXWrapperConfig.setVisibility(View.GONE);
+                } else if (dxwrapper.contains("dxvk")) {
                     vDXWrapperConfig.setOnClickListener((v) -> (new DXVKConfigDialog(vDXWrapperConfig, isARM64EC)).show());
+                    vDXWrapperConfig.setVisibility(View.VISIBLE);
                 } else {
                     vDXWrapperConfig.setOnClickListener((v) -> (new WineD3DConfigDialog(vDXWrapperConfig)).show());
+                    vDXWrapperConfig.setVisibility(View.VISIBLE);
                 }
-                vDXWrapperConfig.setVisibility(View.VISIBLE);
             }
 
             @Override
