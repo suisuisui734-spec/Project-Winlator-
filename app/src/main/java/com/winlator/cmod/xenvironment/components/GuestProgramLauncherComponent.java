@@ -499,7 +499,10 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             emulator = shortcut.getExtra("emulator", container.getEmulator());
 
         if (wineInfo.isArm64EC()) {
-            emulator = "fexcore";
+            // ARM64EC defaults to FEXCore, while the saved setting may select Box64 (WOWBox64)
+            // as the 32-bit x86 translator. Preserve supported choices and safely default to FEXCore.
+            emulator = "box64".equalsIgnoreCase(emulator == null ? "" : emulator.trim())
+                    ? "box64" : "fexcore";
         }
 
         // Construct the command without Box64 to the Wine executable
