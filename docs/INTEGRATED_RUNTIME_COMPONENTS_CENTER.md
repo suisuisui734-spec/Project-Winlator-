@@ -48,16 +48,20 @@ The balanced profile sets:
 
 | Box64 variable | Value | Intent |
 |---|---:|---|
-| `BOX64_DYNAREC_SAFEFLAGS` | `2` | Keep conservative flag handling |
-| `BOX64_DYNAREC_FASTNAN` | `1` | Use faster NaN handling |
-| `BOX64_DYNAREC_FASTROUND` | `1` | Use faster rounding path |
-| `BOX64_DYNAREC_X87DOUBLE` | `1` | Preserve x87 double-precision behavior |
-| `BOX64_DYNAREC_BIGBLOCK` | `2` | Use upstream default block size |
-| `BOX64_DYNAREC_STRONGMEM` | `0` | Avoid extra strong-memory barriers |
-| `BOX64_DYNAREC_FORWARD` | `128` | Keep bounded forward translation |
-| `BOX64_DYNAREC_CALLRET` | `1` | Enable CALL/RET fast path |
+| `BOX64_DYNAREC` | `1` | Ensure dynamic recompilation is enabled when supported by the binary |
+| `BOX64_DYNAREC_SAFEFLAGS` | `1` | Upstream balanced CALL/RET flag handling |
+| `BOX64_DYNAREC_FASTNAN` | `1` | Use upstream fast NaN handling |
+| `BOX64_DYNAREC_FASTROUND` | `1` | Use upstream fast rounding |
+| `BOX64_DYNAREC_X87DOUBLE` | `0` | Keep the faster default x87 precision mode |
+| `BOX64_DYNAREC_BIGBLOCK` | `2` | Use the upstream default block policy |
+| `BOX64_DYNAREC_STRONGMEM` | `0` | Avoid additional strong-memory barriers |
+| `BOX64_DYNAREC_FORWARD` | `128` | Use the upstream bounded forward-block default |
+| `BOX64_DYNAREC_CALLRET` | `0` | Keep the jump-table path for broad JIT compatibility |
+| `BOX64_DYNAREC_ALIGNED_ATOMICS` | `0` | Preserve unaligned atomic handling |
+| `BOX64_DYNAREC_DIRTY` | `0` | Do not run potentially dirty code blocks |
+| `BOX64_DYNAREC_WAIT` | `1` | Wait for DynaRec blocks to finish building |
 
-The preset intentionally does not force AVX, MMAP32, dirty-block handling, or aligned atomics. Their suitability depends on the specific Box64 build, CPU, and game. The profile is a conservative optimization starting point, not a guaranteed FPS increase. FASTNAN and FASTROUND trade some edge-case numeric behavior for speed; games that misbehave can use the separate Stability or Compatibility profiles.
+The profile deliberately avoids CALL/RET shortcuts, forced double-precision x87, aligned-only atomics, and dirty-block execution as global defaults. These may help particular workloads but can reduce compatibility or cause faults. FASTNAN and FASTROUND follow Box64's faster defaults, so games sensitive to numeric edge cases can switch to the separate Stability or Compatibility profiles.
 
 No overclocking, CPU affinity forcing, or thermal-policy bypass is added. The Android scheduler and thermal manager remain in control.
 
