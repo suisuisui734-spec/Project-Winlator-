@@ -65,6 +65,54 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private SharedPreferences sharedPreferences;
     private ContainerManager containerManager;
     private boolean isDarkMode;
+    private boolean adrenoGpuProbeStarted = false;
+    private boolean adrenoGpuProbeFinished = false;
+    private boolean adrenoGpuDetected = false;
+    private boolean startupRuntimeSetupScheduled = false;
+    private boolean startupRuntimeSetupFinished = false;
+
+    /**
+     * A Vulkan/GL vendor probe can stall while a device driver initializes.
+     * Keep it off the UI thread so Android can draw the launcher immediately.
+     * Failure is conservative: the Adreno-only menu entry stays hidden unless
+     * the user explicitly enables "show unsupported" in preferences.
+     */
+    private void updateAdrenoGpuMenuVisibility(@Nullable NavigationView navigationView) {
+        if (navigationView == null) return;
+
+        boolean forceShow = PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean("show_adrenotools_unsupported", false);
+        MenuItem menuItem = navigationView.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers);
+        if (menuItem != null) menuItem.setVisible(forceShow || (adrenoGpuProbeFinished && adrenoGpuDetected));
+
+        if (forceShow || adrenoGpuProbeStarted || adrenoGpuProbeFinished) return;
+        adrenoGpuProbeStarted = true;
+
+        Thread probe = new Thread(() -> {
+            boolean detected = false;
+            try {
+                detected = com.winlator.cmod.core.GPUInformation.isAdrenoGPU(getApplicationContext());
+            } catch (Throwable error) {
+                android.util.Log.w("NXForgeStartup", "GPU vendor probe failed; keeping Adreno-only tools hidden", error);
+            }
+
+            final boolean result = detected;
+            runOnUiThread(() -> {
+                adrenoGpuDetected = result;
+                adrenoGpuProbeFinished = true;
+                if (isFinishing() || isDestroyed()) return;
+
+                NavigationView currentNavigation = findViewById(R.id.NavigationView);
+                if (currentNavigation == null) return;
+                MenuItem currentItem = currentNavigation.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers);
+                boolean forceShowNow = PreferenceManager.getDefaultSharedPreferences(this)
+                        .getBoolean("show_adrenotools_unsupported", false);
+                if (currentItem != null) currentItem.setVisible(forceShowNow || result);
+            });
+        }, "NXForge-GPU-Vendor-Probe");
+        probe.setDaemon(true);
+        probe.start();
+    }
 
 
     @Override
@@ -87,12 +135,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         NavigationView navigationView = findViewById(R.id.NavigationView);
         navigationView.setNavigationItemSelectedListener(this);
 
-        boolean forceShowAdreno = sharedPreferences.getBoolean("show_adrenotools_unsupported", false);
-        if (!forceShowAdreno && !com.winlator.cmod.core.GPUInformation.isAdrenoGPU(this)) {
-            navigationView.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers).setVisible(false);
-        } else {
-            navigationView.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers).setVisible(true);
-        }
+        // Do not run the native GPU/Vulkan probe inside onCreate: a slow Mali driver
+        // must not block Android from drawing the first launcher frame.
+        updateAdrenoGpuMenuVisibility(navigationView);
 
         androidx.appcompat.widget.Toolbar toolbar = findViewById(R.id.Toolbar);
         setSupportActionBar(toolbar);
@@ -139,17 +184,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             onNavigationItemSelected(navigationView.getMenu().findItem(menuItemId));
             navigationView.setCheckedItem(menuItemId);
 
-            if (checkStoragePermissions()) {
-                if (!RootFsInstaller.installIfNeeded(this)) {
-                    com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
-                }
-            } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    showAllFilesAccessDialog();
-                } else {
-                    ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, PERMISSION_WRITE_EXTERNAL_STORAGE_REQUEST_CODE);
-                }
-            }
+            // Defer filesystem inspection and runtime installation until after the first UI frame.
+            scheduleStartupRuntimeSetup();
 
             if (Build.VERSION.SDK_INT >= 33) {
                 if (ActivityCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -157,6 +193,41 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 }
             }
         }
+    }
+
+    /**
+     * Let Android present the launcher first. RootFS migration/checks and the initial
+     * runtime download can perform filesystem and network work; neither should delay
+     * the first visible frame or leave the system splash screen on screen.
+     */
+    private void scheduleStartupRuntimeSetup() {
+        if (startupRuntimeSetupScheduled) return;
+        startupRuntimeSetupScheduled = true;
+
+        final View decor = getWindow().getDecorView();
+        // A short delay gives Android time to commit the first launcher frame.
+        decor.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            performStartupRuntimeSetup();
+        }, 350L);
+    }
+
+    private void performStartupRuntimeSetup() {
+        if (startupRuntimeSetupFinished || isFinishing() || isDestroyed()) return;
+
+        if (checkStoragePermissions()) {
+            if (!RootFsInstaller.installIfNeeded(this)) {
+                com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            showAllFilesAccessDialog();
+        } else {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE},
+                    PERMISSION_WRITE_EXTERNAL_STORAGE_REQUEST_CODE);
+        }
+
+        startupRuntimeSetupFinished = true;
     }
 
     private void showAllFilesAccessDialog() {
@@ -203,19 +274,15 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     @Override
     protected void onResume() {
         super.onResume();
-        if (checkStoragePermissions()) {
+        // onResume may fire before the first frame. Runtime setup is started by the
+        // deferred post-layout callback; later resumes still re-check permissions.
+        if (startupRuntimeSetupFinished && checkStoragePermissions()) {
             if (!RootFsInstaller.installIfNeeded(this)) {
                 com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
             }
         }
         NavigationView navigationView = findViewById(R.id.NavigationView);
-        if (navigationView != null) {
-            boolean forceShowAdreno = PreferenceManager.getDefaultSharedPreferences(this).getBoolean("show_adrenotools_unsupported", false);
-            MenuItem item = navigationView.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers);
-            if (item != null) {
-                item.setVisible(forceShowAdreno || com.winlator.cmod.core.GPUInformation.isAdrenoGPU(this));
-            }
-        }
+        updateAdrenoGpuMenuVisibility(navigationView);
     }
 
     // Main sections L1/R1 cycle through, in drawer order (About is a dialog, not a section).
