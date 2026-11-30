@@ -126,6 +126,16 @@ public class WineDownloader {
      * create a usable default container. The user only confirms the one-time download;
      * no runtime selection or manual container form is required.
      */
+    /**
+     * Backward-compatible entry point used by MainActivity and RootFsInstaller.
+     * It shares the same idempotent setup path and creates a fresh manager from the
+     * already-initialized app-private RootFS.
+     */
+    public static void checkFirstLaunchWineSetup(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        checkFirstLaunchWineSetup(activity, new ContainerManager(activity), null);
+    }
+
     public static void checkFirstLaunchWineSetup(Activity activity, ContainerManager manager, Runnable onReady) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed() || manager == null) return;
         if (sAutomaticSetupInProgress) return;
