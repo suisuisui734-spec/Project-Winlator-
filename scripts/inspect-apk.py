@@ -37,6 +37,15 @@ def main() -> int:
         if "AndroidManifest.xml" not in names:
             raise SystemExit("APK is missing AndroidManifest.xml")
 
+        bundled_runtime_path = (
+            "assets/bundled_runtime/exp-cachyos-11.0-20261005-x86_64.tzst"
+        )
+        if bundled_runtime_path not in names:
+            raise SystemExit(f"APK is missing bundled Proton 11 asset: {bundled_runtime_path}")
+        bundled_runtime = apk.getinfo(bundled_runtime_path)
+        if bundled_runtime.compress_type != zipfile.ZIP_STORED:
+            raise SystemExit("Bundled Proton 11 Zstandard TAR must not be recompressed inside the APK")
+
         native = [
             item for item in entries
             if item.filename.startswith("lib/") and item.filename.endswith(".so")
@@ -72,6 +81,12 @@ def main() -> int:
             "native_abis": abis,
             "native_library_count": len(native),
             "native_library_uncompressed_bytes": sum(item.file_size for item in native),
+            "bundled_runtime_asset": {
+                "path": bundled_runtime_path,
+                "uncompressed_bytes": bundled_runtime.file_size,
+                "apk_compressed_bytes": bundled_runtime.compress_size,
+                "apk_compression": "stored" if bundled_runtime.compress_type == zipfile.ZIP_STORED else "compressed",
+            },
             "asset_entry_count": len(assets),
             "asset_uncompressed_bytes": sum(item.file_size for item in assets),
             "asset_compressed_bytes": sum(item.compress_size for item in assets),
