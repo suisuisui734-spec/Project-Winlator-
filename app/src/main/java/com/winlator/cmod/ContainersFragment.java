@@ -86,7 +86,7 @@ public class ContainersFragment extends Fragment {
 
     private void checkFirstLaunchWineSetup() {
         if (getActivity() != null) {
-            com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(getActivity());
+            com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(getActivity(), manager, this::loadContainersList);
         }
     }
 
