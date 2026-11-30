@@ -377,7 +377,6 @@ public class WineDownloader {
                         .putBoolean("first_wine_prompt_shown", true)
                         .putString("auto_setup_wine_version", wineVersion).apply();
 
-                sAutomaticFallbackRuntime = null;
                 sAutomaticSetupInProgress = false;
                 AppUtils.showToast(activity, "Runtime and default container are ready.");
             });
