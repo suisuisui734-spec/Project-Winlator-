@@ -1565,8 +1565,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         String requestedDxWrapper = resolveConfiguredDXWrapper();
         String effectiveDxWrapper = requestedDxWrapper;
+        boolean automaticGraphics = "automatic".equalsIgnoreCase(requestedDxWrapper)
+                || "auto".equalsIgnoreCase(requestedDxWrapper);
         String normalizedDxWrapper = requestedDxWrapper.toLowerCase(java.util.Locale.ROOT);
-        boolean needsVulkanTranslation = normalizedDxWrapper.contains("dxvk")
+        boolean needsVulkanTranslation = automaticGraphics || normalizedDxWrapper.contains("dxvk")
                 || normalizedDxWrapper.contains("vkd3d");
         GraphicsCapabilities graphicsCapabilities = null;
         if (needsVulkanTranslation || BuildConfig.DEBUG) {
@@ -1592,6 +1594,33 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                                 + " (baselineValidated=" + recommendation.baselineValidated + "): "
                                 + recommendation.reason);
                     }
+
+                    if (automaticGraphics) {
+                        com.winlator.cmod.graphics.GameGraphicsRouter.Route route =
+                                com.winlator.cmod.graphics.GameGraphicsRouter.select(
+                                        preflight.executable.dependencies.graphicsApis,
+                                        graphicsCapabilities,
+                                        dxwrapperConfig.get("version"),
+                                        dxwrapperConfig.get("vkd3dVersion"),
+                                        dxwrapperConfig.get("ddrawrapper"));
+                        effectiveDxWrapper = route.wrapper;
+                        shortcut.putExtra("nxforge_graphics_backend", route.backend);
+                        shortcut.putExtra("nxforge_graphics_reason", route.reason);
+                        Log.i(TAG, "Automatic graphics route: " + route.backend + " -> "
+                                + route.wrapper + " (" + route.reason + ")");
+                    }
+
+                    int shadowQuality = parseGameGraphicsValue(shortcut.getExtra("gameShadowQuality", "-1"));
+                    int vsync = parseGameGraphicsValue(shortcut.getExtra("gameVsync", "-1"));
+                    int fxaaQuality = parseGameGraphicsValue(shortcut.getExtra("gameFxaaQuality", "-1"));
+                    if (shadowQuality != -1 || vsync != -1 || fxaaQuality != -1) {
+                        com.winlator.cmod.graphics.GameGraphicsConfigAdapter.Result graphicsConfig =
+                                com.winlator.cmod.graphics.GameGraphicsConfigAdapter.apply(
+                                        hostExecutable, shadowQuality, vsync, fxaaQuality);
+                        Log.i(TAG, "Per-game graphics config: " + graphicsConfig.status
+                                + " - " + graphicsConfig.message);
+                    }
+
                     shortcut.putExtra("nxforge_execution_route", preflight.runtime.runtime.name());
                     shortcut.putExtra("nxforge_execution_supported", Boolean.toString(preflight.runtime.supported));
                     shortcut.putExtra("nxforge_execution_reason", preflight.runtime.reason);
@@ -1602,19 +1631,24 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                         Log.w(TAG, "Execution plan reports a compatibility limitation; preserving the configured runtime and attempting the normal launch.");
                     }
                 } catch (Exception e) {
+                    if (automaticGraphics) effectiveDxWrapper = "wined3d";
                     Log.w(TAG, "Skipping PE execution planning for " + hostExecutable.getName() + ": " + e.getMessage());
                 }
             } else {
+                if (automaticGraphics) effectiveDxWrapper = "wined3d";
                 Log.w(TAG, "Cannot resolve a readable host executable for the selected game; using its saved runtime profile.");
             }
+        } else if (automaticGraphics) {
+            effectiveDxWrapper = "wined3d";
         }
 
         if (needsVulkanTranslation && graphicsCapabilities != null) {
-            effectiveDxWrapper = GraphicsFallbackManager.selectSafeDxWrapper(
-                    requestedDxWrapper, graphicsCapabilities);
-            if (!java.util.Objects.equals(requestedDxWrapper, effectiveDxWrapper)) {
-                Log.w("XServerDisplayActivity", "Graphics capability fallback: " + requestedDxWrapper
-                        + " -> " + effectiveDxWrapper + " (system Vulkan " + graphicsCapabilities.getVulkanVersion() + ")");
+            String safeWrapper = GraphicsFallbackManager.selectSafeDxWrapper(
+                    effectiveDxWrapper, graphicsCapabilities);
+            if (!java.util.Objects.equals(effectiveDxWrapper, safeWrapper)) {
+                Log.w("XServerDisplayActivity", "Graphics capability fallback: " + effectiveDxWrapper
+                        + " -> " + safeWrapper + " (system Vulkan " + graphicsCapabilities.getVulkanVersion() + ")");
+                effectiveDxWrapper = safeWrapper;
             }
         }
 
