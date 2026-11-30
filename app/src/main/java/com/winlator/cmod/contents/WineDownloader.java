@@ -31,6 +31,7 @@ import com.winlator.cmod.ThemeManager;
 import com.winlator.cmod.contentdialog.ContentDialog;
 import com.winlator.cmod.core.AppUtils;
 import com.winlator.cmod.core.FileUtils;
+import com.winlator.cmod.core.WineInfo;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -114,13 +115,12 @@ public class WineDownloader {
     private static final String AUTO_SETUP_COMPLETE_KEY = "auto_runtime_container_setup_complete";
     private static final String BUNDLED_RUNTIME_ASSET =
             "bundled_runtime/exp-cachyos-11.0-20261005-x86_64.wcp";
-    private static final String BUNDLED_RUNTIME_VERSION_NAME =
-            "proton-11.0-20261005-x86_64";
-    private static final String BUNDLED_RUNTIME_INSTALL_ID =
-            BUNDLED_RUNTIME_VERSION_NAME + "-3";
+    private static final String BUNDLED_RUNTIME_VERSION_NAME = WineInfo.BUNDLED_PROTON11_VERSION_NAME;
+    private static final String BUNDLED_RUNTIME_INSTALL_ID = WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER;
     private static final int BUNDLED_RUNTIME_VERSION_CODE = 3;
     private static volatile boolean sAutomaticSetupInProgress = false;
     private static boolean sAutomaticSetupAttemptedThisSession = false;
+    private static boolean sCreateDefaultContainerAfterBundledInstall = true;
 
     /**
      * First-run setup uses only the pinned runtime packaged in the APK.
@@ -132,7 +132,6 @@ public class WineDownloader {
         if (sAutomaticSetupInProgress || sAutomaticSetupAttemptedThisSession) return;
 
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(activity);
-        if (preferences.getBoolean(AUTO_SETUP_COMPLETE_KEY, false)) return;
 
         com.winlator.cmod.xenvironment.RootFs rootFs =
                 com.winlator.cmod.xenvironment.RootFs.find(activity);
@@ -141,18 +140,27 @@ public class WineDownloader {
 
         com.winlator.cmod.container.ContainerManager manager =
                 new com.winlator.cmod.container.ContainerManager(activity);
-        if (!manager.getContainers().isEmpty()) {
-            preferences.edit().putBoolean(AUTO_SETUP_COMPLETE_KEY, true)
-                    .putBoolean("first_wine_prompt_shown", true).apply();
-            return;
-        }
+        boolean hasExistingContainers = !manager.getContainers().isEmpty();
+        ContentsManager contentsManager = new ContentsManager(activity);
+        boolean bundledRuntimeReady = isBundledRuntimeInstalled(activity, contentsManager);
+
+        // A previous release marked first-run setup complete when any legacy
+        // container existed. Still install the bundled runtime once, without
+        // touching those containers.
+        if (preferences.getBoolean(AUTO_SETUP_COMPLETE_KEY, false) && bundledRuntimeReady) return;
 
         sAutomaticSetupAttemptedThisSession = true;
         sAutomaticSetupInProgress = true;
+        sCreateDefaultContainerAfterBundledInstall = !hasExistingContainers;
 
-        ContentsManager contentsManager = new ContentsManager(activity);
-        if (isBundledRuntimeInstalled(activity, contentsManager)) {
-            createDefaultContainerAutomatically(activity, BUNDLED_RUNTIME_INSTALL_ID);
+        if (bundledRuntimeReady) {
+            if (hasExistingContainers) {
+                preferences.edit().putBoolean(AUTO_SETUP_COMPLETE_KEY, true)
+                        .putBoolean("first_wine_prompt_shown", true).apply();
+                sAutomaticSetupInProgress = false;
+            } else {
+                createDefaultContainerAutomatically(activity, BUNDLED_RUNTIME_INSTALL_ID);
+            }
         } else {
             installBundledRuntime(activity);
         }
@@ -269,7 +277,16 @@ public class WineDownloader {
                                     contentsManager.syncContents();
                                     activity.runOnUiThread(() -> {
                                         if (progressDialog.isShowing()) progressDialog.dismiss();
-                                        createDefaultContainerAutomatically(activity, BUNDLED_RUNTIME_INSTALL_ID);
+                                        if (sCreateDefaultContainerAfterBundledInstall) {
+                                            createDefaultContainerAutomatically(activity, BUNDLED_RUNTIME_INSTALL_ID);
+                                        } else {
+                                            SharedPreferences preferences =
+                                                    PreferenceManager.getDefaultSharedPreferences(activity);
+                                            preferences.edit().putBoolean(AUTO_SETUP_COMPLETE_KEY, true)
+                                                    .putBoolean("first_wine_prompt_shown", true).apply();
+                                            sAutomaticSetupInProgress = false;
+                                            AppUtils.showToast(activity, "Bundled Proton 11 is ready. Existing containers were preserved.");
+                                        }
                                     });
                                 }
                             });
