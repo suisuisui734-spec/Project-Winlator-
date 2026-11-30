@@ -112,13 +112,20 @@ public class WineDownloader {
     private static boolean sPromptShownThisSession = false;
 
     private static final String AUTO_SETUP_COMPLETE_KEY = "auto_runtime_container_setup_complete";
+    private static final String BUNDLED_RUNTIME_ASSET =
+            "bundled_runtime/exp-cachyos-11.0-20261005-x86_64.wcp";
+    private static final String BUNDLED_RUNTIME_VERSION_NAME =
+            "proton-11.0-20261005-x86_64";
+    private static final String BUNDLED_RUNTIME_INSTALL_ID =
+            BUNDLED_RUNTIME_VERSION_NAME + "-3";
+    private static final int BUNDLED_RUNTIME_VERSION_CODE = 3;
     private static volatile boolean sAutomaticSetupInProgress = false;
     private static boolean sAutomaticSetupAttemptedThisSession = false;
-    private static String sAutomaticFallbackRuntime = null;
 
     /**
-     * First-run setup: obtain a non-ARM64EC x86_64 Wine/Proton runtime for Box64,
-     * then create one default container. Existing user containers are never overwritten.
+     * First-run setup uses only the pinned runtime packaged in the APK.
+     * It never opens the remote Wine catalog and never downloads a runtime.
+     * Existing user containers and their game data are left untouched.
      */
     public static synchronized void checkFirstLaunchWineSetup(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
@@ -143,124 +150,149 @@ public class WineDownloader {
         sAutomaticSetupAttemptedThisSession = true;
         sAutomaticSetupInProgress = true;
 
-        List<String> installed = getInstalledWineVersions(activity);
-        sAutomaticFallbackRuntime = choosePreferredInstalledRuntime(installed);
-
-        if (isRecommendedRuntimeInstalled(installed)) {
-            createDefaultContainerAutomatically(activity, sAutomaticFallbackRuntime);
+        ContentsManager contentsManager = new ContentsManager(activity);
+        if (isBundledRuntimeInstalled(activity, contentsManager)) {
+            createDefaultContainerAutomatically(activity, BUNDLED_RUNTIME_INSTALL_ID);
         } else {
-            startAutomaticRuntimeSetup(activity, sAutomaticFallbackRuntime);
+            installBundledRuntime(activity);
         }
     }
 
-    private static boolean isRecommendedRuntimeInstalled(List<String> versions) {
-        return choosePreferredInstalledRuntime(versions) != null;
+    private static boolean isBundledRuntimeInstalled(Context context, ContentsManager contentsManager) {
+        ContentProfile expected = new ContentProfile();
+        expected.type = ContentProfile.ContentType.CONTENT_TYPE_PROTON;
+        expected.verName = BUNDLED_RUNTIME_VERSION_NAME;
+        expected.verCode = BUNDLED_RUNTIME_VERSION_CODE;
+        File installDir = ContentsManager.getInstallDir(context, expected);
+        ContentProfile installed = contentsManager.readProfile(new File(installDir, ContentsManager.PROFILE_NAME));
+        return isValidBundledRuntimePayload(installDir, installed);
     }
 
-    // Explicitly select Proton x86_64 for Box64; never fall back to ARM64EC or an
-    // architecture-ambiguous runtime during automatic first-run setup.
-    private static String choosePreferredInstalledRuntime(List<String> versions) {
-        if (versions == null) return null;
-        for (String version : versions) {
-            String name = version == null ? "" : version.toLowerCase(Locale.ROOT);
-            if (name.contains("arm64ec")) continue;
-            if (name.contains("proton") && (name.contains("x86_64") || name.contains("x64"))) return version;
-        }
-        return null;
+    private static boolean isValidBundledRuntimePayload(File runtimeDir, ContentProfile profile) {
+        if (runtimeDir == null || profile == null
+                || profile.type != ContentProfile.ContentType.CONTENT_TYPE_PROTON
+                || profile.verCode != BUNDLED_RUNTIME_VERSION_CODE
+                || profile.verName == null
+                || !profile.verName.toLowerCase(Locale.ROOT).contains("x86_64")
+                || profile.verName.toLowerCase(Locale.ROOT).contains("arm64ec")) return false;
+
+        String binPath = profile.wineBinPath == null || profile.wineBinPath.isEmpty()
+                ? "bin" : profile.wineBinPath;
+        String libPath = profile.wineLibPath == null || profile.wineLibPath.isEmpty()
+                ? "lib" : profile.wineLibPath;
+        String prefixPack = profile.winePrefixPack == null || profile.winePrefixPack.isEmpty()
+                ? "prefixPack.txz" : profile.winePrefixPack;
+
+        if (new File(binPath).isAbsolute() || new File(libPath).isAbsolute()
+                || new File(prefixPack).isAbsolute()
+                || binPath.contains("..") || libPath.contains("..") || prefixPack.contains("..")) return false;
+
+        return new File(runtimeDir, binPath).isDirectory()
+                && new File(runtimeDir, binPath + "/wine").isFile()
+                && new File(runtimeDir, libPath).isDirectory()
+                && new File(runtimeDir, prefixPack).isFile();
     }
 
-    private static CloudWineOption chooseRecommendedRuntime(List<CloudWineOption> options) {
-        if (options == null) return null;
-        CloudWineOption protonX64 = null;
-        for (CloudWineOption option : options) {
-            if (option == null) continue;
-            String name = ((option.targetVersionName == null ? "" : option.targetVersionName)
-                    + " " + (option.title == null ? "" : option.title)).toLowerCase(Locale.ROOT);
-            if (name.contains("arm64ec")) continue;
-            if (name.contains("proton") && (name.contains("x86_64") || name.contains("x64"))) {
-                protonX64 = option;
-                break;
-            }
-        }
-        return protonX64;
-    }
-
-    private static void startAutomaticRuntimeSetup(Activity activity, String fallbackRuntime) {
+    private static void installBundledRuntime(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             sAutomaticSetupInProgress = false;
             return;
         }
 
-        ContentDialog dialog = new ContentDialog(activity, R.layout.wine_downloader_dialog);
-        dialog.setTitle("Automatic Windows Runtime Setup");
-        dialog.setIcon(R.drawable.icon_wine);
-        View view = dialog.getContentView();
-
-        Spinner sourceSpinner = view.findViewById(R.id.SCatalogSource);
-        ImageButton refresh = view.findViewById(R.id.BTRefreshSources);
-        ProgressBar sourceProgress = view.findViewById(R.id.PBSourcesLoading);
-        TextView emptyList = view.findViewById(R.id.TVEmptyList);
-        ListView wineList = view.findViewById(R.id.LVWineList);
-        LinearLayout progressPanel = view.findViewById(R.id.LLDownloadProgressPanel);
-        TextView progressTitle = view.findViewById(R.id.TVProgressTitle);
-        ProgressBar downloadProgress = view.findViewById(R.id.PBDownload);
-        TextView progressStatus = view.findViewById(R.id.TVProgressStatus);
-        TextView progressPercent = view.findViewById(R.id.TVProgressPercent);
-
-        if (sourceSpinner != null) sourceSpinner.setVisibility(View.GONE);
-        if (refresh != null) refresh.setVisibility(View.GONE);
-        if (sourceProgress != null) sourceProgress.setVisibility(View.GONE);
-        if (emptyList != null) emptyList.setVisibility(View.GONE);
-        if (wineList != null) wineList.setVisibility(View.GONE);
-
-        progressPanel.setVisibility(View.VISIBLE);
-        progressTitle.setText("Finding non-ARM64EC x86_64 Wine/Proton (Box64)");
-        downloadProgress.setIndeterminate(true);
-        progressStatus.setText("Checking the runtime catalog...");
-        progressPercent.setText("Preparing");
-        dialog.setCancelable(false);
-        dialog.show();
+        android.app.ProgressDialog progressDialog = new android.app.ProgressDialog(activity);
+        progressDialog.setMessage("Preparing the built-in Proton 11 runtime...");
+        progressDialog.setIndeterminate(true);
+        progressDialog.setCancelable(false);
+        progressDialog.show();
 
         Executors.newSingleThreadExecutor().execute(() -> {
-            List<CloudWineOption> options = fetchRemoteWineList(ContentsManager.BANNERLATOR_PROFILES);
-            CloudWineOption selected = chooseRecommendedRuntime(options);
-
-            activity.runOnUiThread(() -> {
-                if (activity.isFinishing() || activity.isDestroyed()) {
-                    if (dialog.isShowing()) dialog.dismiss();
-                    sAutomaticSetupInProgress = false;
-                    return;
-                }
-
-                if (selected == null) {
-                    if (dialog.isShowing()) dialog.dismiss();
-                    if (fallbackRuntime != null) {
-                        AppUtils.showToast(activity, "Recommended runtime unavailable; using the installed fallback.");
-                        createDefaultContainerAutomatically(activity, fallbackRuntime);
-                    } else {
-                        automaticSetupFailed(activity,
-                                "No compatible non-ARM64EC Wine/Proton runtime was found in the catalog.");
-                    }
-                    return;
-                }
-
-                progressTitle.setText("Installing " + selected.title);
-                progressStatus.setText("Downloading and registering the runtime...");
-                downloadProgress.setIndeterminate(false);
-                progressPercent.setText("0%");
-
-                startDownload(activity, selected, dialog, progressPanel, progressTitle,
-                        downloadProgress, progressStatus, progressPercent, () -> {
-                            String installedRuntime =
-                                    choosePreferredInstalledRuntime(getInstalledWineVersions(activity));
-                            if (installedRuntime == null) {
-                                automaticSetupFailed(activity,
-                                        "The runtime download finished, but no compatible installation was detected.");
-                            } else {
-                                createDefaultContainerAutomatically(activity, installedRuntime);
-                            }
+            ContentsManager contentsManager = new ContentsManager(activity);
+            File stagingDir = new File(activity.getCacheDir(), "bundled-proton11-stage");
+            try {
+                contentsManager.extraContentAsset(BUNDLED_RUNTIME_ASSET, stagingDir,
+                        new ContentsManager.OnInstallFinishedCallback() {
+                    @Override
+                    public void onFailed(ContentsManager.InstallFailedReason reason, Exception error) {
+                        FileUtils.delete(stagingDir);
+                        activity.runOnUiThread(() -> {
+                            if (progressDialog.isShowing()) progressDialog.dismiss();
+                            automaticSetupFailed(activity,
+                                    "The built-in Proton 11 archive could not be extracted (" + reason + ").");
                         });
-            });
+                    }
+
+                    @Override
+                    public void onSucceed(ContentProfile profile) {
+                        try {
+                            if (profile == null
+                                    || profile.type != ContentProfile.ContentType.CONTENT_TYPE_PROTON
+                                    || profile.verCode != BUNDLED_RUNTIME_VERSION_CODE
+                                    || profile.verName == null
+                                    || !profile.verName.toLowerCase(Locale.ROOT).contains("x86_64")
+                                    || profile.verName.toLowerCase(Locale.ROOT).contains("arm64ec")) {
+                                throw new IllegalStateException("The bundled archive is not the expected Proton 11 x86_64 profile.");
+                            }
+
+                            if (!isValidBundledRuntimePayload(stagingDir, profile)) {
+                                throw new IllegalStateException("The bundled Proton runtime is missing required bin, lib, wine, or prefix files.");
+                            }
+
+                            File profileFile = new File(stagingDir, ContentsManager.PROFILE_NAME);
+                            String profileText = FileUtils.readString(profileFile);
+                            if (profileText == null || profileText.isEmpty()) {
+                                throw new IllegalStateException("The bundled runtime manifest is unreadable.");
+                            }
+                            JSONObject manifest = new JSONObject(profileText);
+                            manifest.put("versionName", BUNDLED_RUNTIME_VERSION_NAME);
+                            if (manifest.has("verName")) manifest.put("verName", BUNDLED_RUNTIME_VERSION_NAME);
+                            manifest.put("versionCode", BUNDLED_RUNTIME_VERSION_CODE);
+                            if (manifest.has("verCode")) manifest.put("verCode", BUNDLED_RUNTIME_VERSION_CODE);
+                            if (!FileUtils.writeString(profileFile, manifest.toString())) {
+                                throw new IllegalStateException("Unable to register the bundled runtime manifest.");
+                            }
+
+                            profile.verName = BUNDLED_RUNTIME_VERSION_NAME;
+                            contentsManager.finishInstallContent(profile, stagingDir,
+                                    new ContentsManager.OnInstallFinishedCallback() {
+                                @Override
+                                public void onFailed(ContentsManager.InstallFailedReason reason, Exception error) {
+                                    FileUtils.delete(stagingDir);
+                                    activity.runOnUiThread(() -> {
+                                        if (progressDialog.isShowing()) progressDialog.dismiss();
+                                        automaticSetupFailed(activity,
+                                                "The built-in Proton 11 runtime could not be installed (" + reason + ").");
+                                    });
+                                }
+
+                                @Override
+                                public void onSucceed(ContentProfile installedProfile) {
+                                    contentsManager.syncContents();
+                                    activity.runOnUiThread(() -> {
+                                        if (progressDialog.isShowing()) progressDialog.dismiss();
+                                        createDefaultContainerAutomatically(activity, BUNDLED_RUNTIME_INSTALL_ID);
+                                    });
+                                }
+                            });
+                        } catch (Exception error) {
+                            Log.e(TAG, "Bundled Proton 11 validation/install failed", error);
+                            FileUtils.delete(stagingDir);
+                            activity.runOnUiThread(() -> {
+                                if (progressDialog.isShowing()) progressDialog.dismiss();
+                                automaticSetupFailed(activity, "The built-in Proton 11 runtime failed validation: "
+                                        + error.getMessage());
+                            });
+                        }
+                    }
+                });
+            } catch (Exception error) {
+                Log.e(TAG, "Unable to prepare built-in Proton 11 runtime", error);
+                FileUtils.delete(stagingDir);
+                activity.runOnUiThread(() -> {
+                    if (progressDialog.isShowing()) progressDialog.dismiss();
+                    automaticSetupFailed(activity, "Unable to prepare the built-in Proton 11 runtime: "
+                            + error.getMessage());
+                });
+            }
         });
     }
 
@@ -339,19 +371,7 @@ public class WineDownloader {
 
     private static void handleAutomaticSetupFailure(Activity activity, ContentDialog dialog, String message) {
         if (dialog != null && dialog.isShowing()) dialog.dismiss();
-
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
-            sAutomaticSetupInProgress = false;
-            return;
-        }
-
-        String fallbackRuntime = sAutomaticFallbackRuntime;
-        if (fallbackRuntime != null) {
-            AppUtils.showToast(activity, "Using installed fallback runtime.");
-            createDefaultContainerAutomatically(activity, fallbackRuntime);
-        } else {
-            automaticSetupFailed(activity, message);
-        }
+        automaticSetupFailed(activity, message);
     }
 
     private static void automaticSetupFailed(Activity activity, String message) {
@@ -359,14 +379,9 @@ public class WineDownloader {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
 
         new AlertDialog.Builder(activity)
-                .setTitle("Automatic setup could not finish")
-                .setMessage(message + "\n\nOpen Runtime Setup to select a compatible runtime manually.")
-                .setPositiveButton("Open Runtime Setup", (dialog, which) ->
-                        showDownloadDialog(activity, () -> {
-                            String runtime = choosePreferredInstalledRuntime(getInstalledWineVersions(activity));
-                            createDefaultContainerAutomatically(activity, runtime);
-                        }))
-                .setNegativeButton("Later", null)
+                .setTitle("Built-in Proton 11 setup failed")
+                .setMessage(message + "\n\nNo runtime was downloaded. Check available storage or reinstall the APK containing the verified runtime asset.")
+                .setPositiveButton("OK", null)
                 .show();
     }
 
