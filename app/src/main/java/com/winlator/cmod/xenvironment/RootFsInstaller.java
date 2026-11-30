@@ -55,15 +55,24 @@ public abstract class RootFsInstaller {
     public static void installWineFromAssets(final MainActivity activity) {
         String[] versions = activity.getResources().getStringArray(R.array.wine_entries);
         File rootDir = RootFs.find(activity).getRootDir();
+        File optDir = new File(rootDir, "opt");
         for (String version : versions) {
             String assetName = version + ".tzst";
-            try {
-                java.io.InputStream is = activity.getAssets().open(assetName);
-                is.close();
-                File outFile = new File(rootDir, "/opt/" + version);
-                outFile.mkdirs();
-                TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, assetName, outFile);
-            } catch (Exception ignored) {}
+            File outFile = new File(optDir, version);
+            try (InputStream ignored = activity.getAssets().open(assetName)) {
+                if (outFile.exists() && !FileUtils.delete(outFile)) throw new IOException("Unable to replace " + version);
+                if (!outFile.mkdirs() && !outFile.isDirectory()) throw new IOException("Unable to create runtime directory for " + version);
+                if (!TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity, assetName, outFile)) {
+                    throw new IOException("Unable to extract bundled runtime " + assetName);
+                }
+                if (!new File(outFile, "bin").isDirectory() && !new File(outFile, "lib").isDirectory()) {
+                    FileUtils.delete(outFile);
+                    throw new IOException("Bundled runtime is missing bin/ and lib/: " + assetName);
+                }
+                Log.i(TAG, "Installed bundled runtime " + version);
+            } catch (Exception error) {
+                Log.w(TAG, "Bundled runtime unavailable: " + assetName, error);
+            }
         }
     }
 
@@ -91,6 +100,10 @@ public abstract class RootFsInstaller {
                 if (success) {
                     SettingsFragment.resetEmulatorsVersion(activity);
                     installWineFromAssets(activity);
+                    File bundledMainRuntime = new File(new File(rootDir, "opt"), BUNDLED_MAIN_RUNTIME);
+                    if (!new File(bundledMainRuntime, "bin").isDirectory() && !new File(bundledMainRuntime, "lib").isDirectory()) {
+                        throw new IOException("The APK is missing the verified bundled Proton runtime");
+                    }
                     installDriversFromAssets(activity);
                     rootFs.createRootFsVersionFile(LATEST_VERSION);
                     FileUtils.symlink("libSDL2-2.0.so", new File(rootFs.getLibDir(), "libSDL2-2.0.so.0").getAbsolutePath());
