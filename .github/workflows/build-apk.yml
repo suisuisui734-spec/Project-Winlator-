@@ -36,6 +36,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/devil-launcher-bundled-runtime-20261130
       - feature/maliforge-gx-stage2-runtime
       - feature/maliforge-gx-stage3-backend-integration
       - feature/maliforge-gx-stage4-real-graphics-runtime
