@@ -55,7 +55,7 @@ The balanced profile sets:
 | `BOX64_DYNAREC_X87DOUBLE` | `0` | Keep the faster default x87 precision mode |
 | `BOX64_DYNAREC_BIGBLOCK` | `2` | Use the upstream default block policy |
 | `BOX64_DYNAREC_STRONGMEM` | `0` | Avoid additional strong-memory barriers |
-| `BOX64_DYNAREC_FORWARD` | `128` | Use the upstream bounded forward-block default |
+| `BOX64_DYNAREC_FORWARD` | `256` | Use a moderate forward-block optimization value |
 | `BOX64_DYNAREC_CALLRET` | `0` | Keep the jump-table path for broad JIT compatibility |
 | `BOX64_DYNAREC_ALIGNED_ATOMICS` | `0` | Preserve unaligned atomic handling |
 | `BOX64_DYNAREC_DIRTY` | `0` | Do not run potentially dirty code blocks |
