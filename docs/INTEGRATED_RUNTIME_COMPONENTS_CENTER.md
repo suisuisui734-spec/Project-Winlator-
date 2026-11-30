@@ -40,9 +40,9 @@ This is a build-server/build-machine download, not a phone download. After insta
 
 The automatic setup path never calls the remote Wine catalog. The manual Wine Manager remains available elsewhere in the app for users who explicitly choose to manage other content.
 
-## Box64 performance and stability profile
+## New-container baseline for native-like responsiveness
 
-New containers with no explicit emulator use Box64. New containers with no explicit Box64 preset use **Performance + Stability**. Existing saved container configurations are loaded separately and retain their stored choices.
+New manual and automatic containers use the same baseline: bundled Proton 11 x86_64 when present, Box64, Performance + Stability, and 960×544. The manual creation screen filters ARM64EC out of new-profile choices and selects the bundled x86_64 runtime first. Existing saved containers retain their saved runtime, resolution, graphics wrapper, and Box64 preset.
 
 The balanced profile sets:
 
@@ -67,6 +67,9 @@ No overclocking, CPU affinity forcing, or thermal-policy bypass is added. The An
 
 ## Graphics and device constraints
 
+- The new-container DXVK baseline is **1.11.1-sarek** (already packaged in this repository); **1.10.3** remains a selectable fallback. Treat this as a test baseline, not a guarantee that it is fastest for every title.
+- The generated DXVK config uses a conservative shader-compiler thread limit and valid optional memory caps only. It does not globally force experimental barrier changes or undocumented mobile-only switches.
+
 - Existing DXVK, WineD3D, and VKD3D components remain selectable based on game API requirements.
 - The app must not assume Adreno Turnip drivers work on the Infinix Hot 50 4G's Mali-G57 MC2.
 - No universal graphics wrapper is forced on every title.
@@ -75,7 +78,7 @@ No overclocking, CPU affinity forcing, or thermal-policy bypass is added. The An
 
 ## Validation status
 
-Code integration is present on the feature branch, but no APK build or physical-device test is claimed yet. Required checks:
+Source defaults and the bundled runtime packaging are integrated on the feature branch. CI validates source, native smoke tests, unit tests/lint, APK assembly, and package inspection; physical-device performance is not yet claimed. Required device checks:
 
 - Run `testUniversalDebugUnitTest`, lint, and APK assembly.
 - Inspect APK assets and verify the generated Zstandard TAR is present and stored without APK recompression.
