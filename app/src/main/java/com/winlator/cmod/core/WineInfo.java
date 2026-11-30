@@ -17,7 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class WineInfo implements Parcelable {
-    public static final WineInfo MAIN_WINE_VERSION = new WineInfo("proton","10", "arm64ec");
+    public static final WineInfo MAIN_WINE_VERSION = new WineInfo("proton", "11.0", "20261005", "x86_64", null);
     private static final Pattern pattern = Pattern.compile("^(wine|proton)\\-([0-9\\.]+)\\-?([0-9\\.]+)?\\-(x86|x86_64|arm64ec)$");
     public final String version;
     public final String type;
@@ -120,7 +120,7 @@ public class WineInfo implements Parcelable {
         Log.d("WineInfo", "Creating WineInfo from identifier: " + identifier);
 
         if (identifier == null || identifier.isEmpty()) {
-            return new WineInfo(MAIN_WINE_VERSION.type, MAIN_WINE_VERSION.version, MAIN_WINE_VERSION.arch, rootFs.getRootDir().getPath() + "/opt/" + MAIN_WINE_VERSION.identifier());
+            identifier = MAIN_WINE_VERSION.identifier();
         }
 
         String cleanId = identifier;
@@ -131,7 +131,9 @@ public class WineInfo implements Parcelable {
             cleanId = cleanId.replaceAll("\\-\\d+$", "");
         }
 
-        String type = cleanId.contains("proton") ? "proton" : "wine";
+        String type = wineProfile != null
+                && wineProfile.type == ContentProfile.ContentType.CONTENT_TYPE_PROTON
+                ? "proton" : (cleanId.toLowerCase(java.util.Locale.ROOT).contains("proton") ? "proton" : "wine");
         String arch = cleanId.contains("arm64ec") ? "arm64ec" : (cleanId.contains("x86_64") ? "x86_64" : "x86");
         String version = "9.0";
         Matcher m = Pattern.compile("(\\d+(\\.\\d+)*)").matcher(cleanId);
