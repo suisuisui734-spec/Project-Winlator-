@@ -82,7 +82,7 @@
         android:layout_marginEnd="20dp"
         android:layout_marginBottom="20dp"
         android:contentDescription="@string/add_pc_game"
-        android:text="Add Game"
+        android:text="@string/add_pc_game"
         android:textColor="#FFFFF1E8"
         app:backgroundTint="#FF8C3C27"
         app:icon="@drawable/icon_action_bar_import"
