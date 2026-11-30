@@ -158,22 +158,30 @@ public class ContainerManager {
             // container files are loaded separately and retain their saved settings.
             contentsManager.syncContents();
             String requestedWineVersion = data.optString("wineVersion", "");
-            if (requestedWineVersion.isEmpty()
-                    || com.winlator.cmod.core.WineInfo.isMainWineVersion(requestedWineVersion)) {
+            boolean requestsDefaultRuntime = requestedWineVersion.isEmpty()
+                    || com.winlator.cmod.core.WineInfo.isMainWineVersion(requestedWineVersion);
+            if (requestsDefaultRuntime) {
                 ContentProfile bundledProton = contentsManager.getProfileByEntryName(
                         com.winlator.cmod.core.WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER);
-                if (bundledProton != null) {
-                    data.put("wineVersion",
-                            com.winlator.cmod.core.WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER);
-                } else if (requestedWineVersion.isEmpty()) {
-                    data.put("wineVersion",
-                            com.winlator.cmod.core.WineInfo.MAIN_WINE_VERSION.identifier());
+                if (bundledProton == null) {
+                    Log.e("ContainerManager", "The bundled Proton 11 x86_64 runtime is not installed.");
+                    FileUtils.delete(containerDir);
+                    return null;
                 }
+                data.put("wineVersion",
+                        com.winlator.cmod.core.WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER);
+            }
+
+            String selectedRuntime = data.optString("wineVersion", "");
+            if (selectedRuntime.toLowerCase(Locale.ROOT).contains("arm64ec")) {
+                Log.e("ContainerManager", "Refusing to create a new ARM64EC container; this build defaults to Proton 11 x86_64 + Box64.");
+                FileUtils.delete(containerDir);
+                return null;
             }
 
             if (!data.has("emulator") || data.optString("emulator").trim().isEmpty()
                     || com.winlator.cmod.core.WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER
-                            .equals(data.optString("wineVersion"))) {
+                            .equals(selectedRuntime)) {
                 data.put("emulator", "Box64");
             }
             if (!data.has("box64Preset")) {
