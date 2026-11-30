@@ -59,7 +59,7 @@ public final class RuntimeSelector {
     }
 
     private static String normalizeEmulator(String emulator) {
-        if (emulator == null || emulator.trim().isEmpty()) return "FEXCore";
+        if (emulator == null || emulator.trim().isEmpty()) return "Box64";
         String lower = emulator.trim().toLowerCase(Locale.ROOT);
         if (lower.contains("box64")) return "Box64";
         if (lower.contains("fex")) return "FEXCore";
