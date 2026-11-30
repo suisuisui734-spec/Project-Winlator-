@@ -557,6 +557,10 @@ public class ShortcutSettingsDialog extends ContentDialog {
             }
             sDXWrapper.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, items.toArray(new String[0])));
             AppUtils.setSpinnerSelectionFromIdentifier(sDXWrapper, selectedDXWrapper);
+            String selectedWrapper = StringUtils.parseIdentifier(sDXWrapper.getSelectedItem());
+            View wrapperConfigButton = findViewById(R.id.BTDXWrapperConfig);
+            if (wrapperConfigButton != null) wrapperConfigButton.setVisibility(
+                    "automatic".equalsIgnoreCase(selectedWrapper) ? View.GONE : View.VISIBLE);
         };
 
         sGraphicsDriver.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
