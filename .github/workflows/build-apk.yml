@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/devil-game-import-launch-20261130
       - feature/game-settings-center-rootfs-decoupling
       - feature/thermal-center-lean-apk-20261129
       - feature/nxforge-fusion-profiles
