@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -72,4 +73,18 @@
                 android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
+
+    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+        android:id="@+id/BTAddGame"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="20dp"
+        android:contentDescription="@string/add_pc_game"
+        android:text="Add Game"
+        android:textColor="#FFFFF1E8"
+        app:backgroundTint="#FF8C3C27"
+        app:icon="@drawable/icon_action_bar_import"
+        app:iconTint="#FFFFF1E8" />
 </FrameLayout>
