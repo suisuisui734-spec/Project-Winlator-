@@ -1,13 +1,6 @@
 import java.net.URL
 import java.nio.file.Files
-import java.nio.file.Paths
 import java.security.MessageDigest
-
-def bundledProton11AssetsDir = layout.buildDirectory.dir("generated/bundled-runtime-assets")
-def bundledProton11AssetPath = "bundled_runtime/exp-cachyos-11.0-20261005-x86_64.wcp"
-def bundledProton11AssetUrl = "https://github.com/skynetigor/winlator-skynet-components/releases/download/proton-cachyos-11.0-20261005/exp-cachyos-11.0-20261005-x86_64.wcp"
-def bundledProton11ExpectedSize = 60715604L
-def bundledProton11ExpectedSha256 = "36de3c0418ac93267ff1df1cdca911b2c725bd8ad6af5b0c664659c2387296f7"
 
 buildscript {
     repositories {
@@ -15,93 +8,7 @@ buildscript {
         mavenCentral()
         gradlePluginPortal()
     }
-    // Bundle one Android/Bionic x86_64 Wine 11 runtime (published as a Proton component).
-// The device installs it from APK assets; the device never contacts Wine Manager.
-// Pin both byte length and SHA-256 so release builds cannot silently package a changed asset.
-tasks.register("prepareBundledProton11Runtime") {
-    def outputFileProvider = bundledProton11AssetsDir.map { it.file(bundledProton11AssetPath) }
-    outputs.file(outputFileProvider)
-    outputs.upToDateWhen { false }
-
-    doLast {
-        File outputFile = outputFileProvider.get().asFile
-        outputFile.parentFile.mkdirs()
-
-        def calculateSha256 = { File inputFile ->
-            MessageDigest digest = MessageDigest.getInstance("SHA-256")
-            inputFile.withInputStream { stream ->
-                byte[] buffer = new byte[1024 * 1024]
-                int count
-                while ((count = stream.read(buffer)) != -1) {
-                    digest.update(buffer, 0, count)
-                }
-            }
-            digest.digest().collect { String.format("%02x", it & 0xff) }.join()
-        }
-
-        boolean alreadyVerified = outputFile.isFile()
-                && outputFile.length() == bundledProton11ExpectedSize
-                && calculateSha256(outputFile).equalsIgnoreCase(bundledProton11ExpectedSha256)
-
-        if (!alreadyVerified) {
-            if (outputFile.exists() && !outputFile.delete()) {
-                throw new GradleException("Unable to replace invalid bundled Proton 11 asset.")
-            }
-
-            File temporaryFile = new File(outputFile.parentFile, outputFile.name + ".part")
-            if (temporaryFile.exists()) temporaryFile.delete()
-
-            def connection = new URL(bundledProton11AssetUrl).openConnection()
-            connection.setConnectTimeout(20000)
-            connection.setReadTimeout(60000)
-            connection.setRequestProperty("User-Agent", "NXFORGE-FUSION-Android-Build")
-            try {
-                connection.connect()
-                long remoteSize = connection.getContentLengthLong()
-                if (remoteSize > 0 && remoteSize != bundledProton11ExpectedSize) {
-                    throw new GradleException("Bundled Proton 11 archive size changed: " + remoteSize)
-                }
-
-                MessageDigest digest = MessageDigest.getInstance("SHA-256")
-                long totalBytes = 0L
-                connection.getInputStream().withCloseable { input ->
-                    temporaryFile.withOutputStream { output ->
-                        byte[] buffer = new byte[1024 * 1024]
-                        int count
-                        while ((count = input.read(buffer)) != -1) {
-                            output.write(buffer, 0, count)
-                            digest.update(buffer, 0, count)
-                            totalBytes += count
-                        }
-                    }
-                }
-
-                String actualSha256 = digest.digest()
-                        .collect { String.format("%02x", it & 0xff) }.join()
-                if (totalBytes != bundledProton11ExpectedSize
-                        || !actualSha256.equalsIgnoreCase(bundledProton11ExpectedSha256)) {
-                    temporaryFile.delete()
-                    throw new GradleException("Bundled Proton 11 archive failed size/SHA-256 verification.")
-                }
-
-                Files.move(temporaryFile.toPath(), outputFile.toPath(),
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-            } finally {
-                if (connection instanceof java.net.HttpURLConnection) {
-                    connection.disconnect()
-                }
-            }
-        }
-
-        logger.lifecycle("Verified bundled Proton 11 x86_64 asset: ${outputFile.length()} bytes, SHA-256 ${bundledProton11ExpectedSha256}")
-    }
-}
-
-tasks.named("preBuild").configure {
-    dependsOn(tasks.named("prepareBundledProton11Runtime"))
-}
-
-dependencies {
+    dependencies {
         // Adjust Gradle plugin versions if needed
         classpath 'com.android.tools.build:gradle:8.8.0'
         classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.0'
@@ -112,6 +19,13 @@ dependencies {
 plugins {
     id 'com.android.application'
 }
+
+def bundledProton11AssetsDir = layout.buildDirectory.dir("generated/bundled-runtime-assets")
+def bundledProton11AssetPath = "bundled_runtime/exp-cachyos-11.0-20261005-x86_64.wcp"
+def bundledProton11AssetUrl = "https://github.com/skynetigor/winlator-skynet-components/releases/download/proton-cachyos-11.0-20261005/exp-cachyos-11.0-20261005-x86_64.wcp"
+def bundledProton11ExpectedSize = 60715604L
+def bundledProton11ExpectedSha256 = "36de3c0418ac93267ff1df1cdca911b2c725bd8ad6af5b0c664659c2387296f7"
+
 
 tasks.register("prepareKotlinBuildScriptModel"){}
 
@@ -241,6 +155,93 @@ android {
         }
     }
 }
+
+// Bundle one Android/Bionic x86_64 Wine 11 runtime (published as a Proton component).
+// The device installs it from APK assets; the device never contacts Wine Manager.
+// Pin both byte length and SHA-256 so release builds cannot silently package a changed asset.
+tasks.register("prepareBundledProton11Runtime") {
+    def outputFileProvider = bundledProton11AssetsDir.map { it.file(bundledProton11AssetPath) }
+    outputs.file(outputFileProvider)
+    outputs.upToDateWhen { false }
+
+    doLast {
+        File outputFile = outputFileProvider.get().asFile
+        outputFile.parentFile.mkdirs()
+
+        def calculateSha256 = { File inputFile ->
+            MessageDigest digest = MessageDigest.getInstance("SHA-256")
+            inputFile.withInputStream { stream ->
+                byte[] buffer = new byte[1024 * 1024]
+                int count
+                while ((count = stream.read(buffer)) != -1) {
+                    digest.update(buffer, 0, count)
+                }
+            }
+            digest.digest().collect { String.format("%02x", it & 0xff) }.join()
+        }
+
+        boolean alreadyVerified = outputFile.isFile()
+                && outputFile.length() == bundledProton11ExpectedSize
+                && calculateSha256(outputFile).equalsIgnoreCase(bundledProton11ExpectedSha256)
+
+        if (!alreadyVerified) {
+            if (outputFile.exists() && !outputFile.delete()) {
+                throw new GradleException("Unable to replace invalid bundled Proton 11 asset.")
+            }
+
+            File temporaryFile = new File(outputFile.parentFile, outputFile.name + ".part")
+            if (temporaryFile.exists()) temporaryFile.delete()
+
+            def connection = new URL(bundledProton11AssetUrl).openConnection()
+            connection.setConnectTimeout(20000)
+            connection.setReadTimeout(60000)
+            connection.setRequestProperty("User-Agent", "NXFORGE-FUSION-Android-Build")
+            try {
+                connection.connect()
+                long remoteSize = connection.getContentLengthLong()
+                if (remoteSize > 0 && remoteSize != bundledProton11ExpectedSize) {
+                    throw new GradleException("Bundled Proton 11 archive size changed: " + remoteSize)
+                }
+
+                MessageDigest digest = MessageDigest.getInstance("SHA-256")
+                long totalBytes = 0L
+                connection.getInputStream().withCloseable { input ->
+                    temporaryFile.withOutputStream { output ->
+                        byte[] buffer = new byte[1024 * 1024]
+                        int count
+                        while ((count = input.read(buffer)) != -1) {
+                            output.write(buffer, 0, count)
+                            digest.update(buffer, 0, count)
+                            totalBytes += count
+                        }
+                    }
+                }
+
+                String actualSha256 = digest.digest()
+                        .collect { String.format("%02x", it & 0xff) }.join()
+                if (totalBytes != bundledProton11ExpectedSize
+                        || !actualSha256.equalsIgnoreCase(bundledProton11ExpectedSha256)) {
+                    temporaryFile.delete()
+                    throw new GradleException("Bundled Proton 11 archive failed size/SHA-256 verification.")
+                }
+
+                Files.move(temporaryFile.toPath(), outputFile.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                if (connection instanceof java.net.HttpURLConnection) {
+                    connection.disconnect()
+                }
+            }
+        }
+
+        logger.lifecycle("Verified bundled Proton 11 x86_64 asset: ${outputFile.length()} bytes, SHA-256 ${bundledProton11ExpectedSha256}")
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(tasks.named("prepareBundledProton11Runtime"))
+}
+
 
 dependencies {
     // Winlator’s dependencies
