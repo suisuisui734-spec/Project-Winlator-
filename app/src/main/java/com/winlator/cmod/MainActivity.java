@@ -205,10 +205,11 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         startupRuntimeSetupScheduled = true;
 
         final View decor = getWindow().getDecorView();
-        decor.post(() -> decor.postOnAnimation(() -> {
+        // A short delay gives Android time to commit the first launcher frame.
+        decor.postDelayed(() -> {
             if (isFinishing() || isDestroyed()) return;
             performStartupRuntimeSetup();
-        }));
+        }, 350L);
     }
 
     private void performStartupRuntimeSetup() {
