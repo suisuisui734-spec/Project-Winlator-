@@ -117,8 +117,8 @@ public class WineDownloader {
     private static String sAutomaticFallbackRuntime = null;
 
     /**
-     * First-run setup: obtain the recommended ARM64EC runtime automatically, then
-     * create one default container. Existing user containers are never overwritten.
+     * First-run setup: obtain a non-ARM64EC x86_64 Wine/Proton runtime for Box64,
+     * then create one default container. Existing user containers are never overwritten.
      */
     public static synchronized void checkFirstLaunchWineSetup(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
@@ -154,55 +154,44 @@ public class WineDownloader {
     }
 
     private static boolean isRecommendedRuntimeInstalled(List<String> versions) {
-        if (versions == null) return false;
-        for (String version : versions) {
-            if (version == null) continue;
-            String name = version.toLowerCase(Locale.ROOT);
-            if (name.contains("proton") && name.contains("11.0-2") && name.contains("arm64ec")) return true;
-        }
-        return false;
+        return choosePreferredInstalledRuntime(versions) != null;
     }
 
+    // Prefer a Box64-compatible 64-bit Wine/Proton runtime; never auto-select ARM64EC.
     private static String choosePreferredInstalledRuntime(List<String> versions) {
         if (versions == null || versions.isEmpty()) return null;
-
         for (String version : versions) {
             String name = version == null ? "" : version.toLowerCase(Locale.ROOT);
-            if (name.contains("proton") && name.contains("11.0-2") && name.contains("arm64ec")) return version;
+            if (name.contains("arm64ec")) continue;
+            if ((name.contains("wine") || name.contains("proton")) &&
+                    (name.contains("x86_64") || name.contains("x64"))) return version;
         }
+        // Fallback for names that omit architecture, while excluding ARM64EC.
         for (String version : versions) {
             String name = version == null ? "" : version.toLowerCase(Locale.ROOT);
-            if (name.contains("proton") && name.contains("arm64ec")) return version;
-        }
-        for (String version : versions) {
-            String name = version == null ? "" : version.toLowerCase(Locale.ROOT);
-            if (name.contains("wine") && name.contains("arm64ec")) return version;
-        }
-        // x86_64 is a last-resort translator path; don't silently select a 32-bit-only runtime.
-        for (String version : versions) {
-            String name = version == null ? "" : version.toLowerCase(Locale.ROOT);
-            if (name.contains("x86_64")) return version;
+            if (name.contains("arm64ec")) continue;
+            if (name.startsWith("wine-") || name.startsWith("proton-")) return version;
         }
         return null;
     }
 
     private static CloudWineOption chooseRecommendedRuntime(List<CloudWineOption> options) {
         if (options == null) return null;
-        CloudWineOption proton112 = null;
-        CloudWineOption proton104 = null;
-        CloudWineOption otherArm64Ec = null;
-
+        CloudWineOption preferredX64 = null;
+        CloudWineOption fallbackNonEc = null;
         for (CloudWineOption option : options) {
             if (option == null) continue;
             String name = ((option.targetVersionName == null ? "" : option.targetVersionName)
                     + " " + (option.title == null ? "" : option.title)).toLowerCase(Locale.ROOT);
-            if (!name.contains("proton") || !name.contains("arm64ec")) continue;
-            if (name.contains("11.0-2")) proton112 = option;
-            else if (name.contains("10.0-4")) proton104 = option;
-            else if (otherArm64Ec == null) otherArm64Ec = option;
+            if (name.contains("arm64ec")) continue;
+            if (!name.contains("wine") && !name.contains("proton")) continue;
+            if (name.contains("x86_64") || name.contains("x64")) {
+                if (preferredX64 == null) preferredX64 = option;
+            } else if (fallbackNonEc == null) {
+                fallbackNonEc = option;
+            }
         }
-
-        return proton112 != null ? proton112 : (proton104 != null ? proton104 : otherArm64Ec);
+        return preferredX64 != null ? preferredX64 : fallbackNonEc;
     }
 
     private static void startAutomaticRuntimeSetup(Activity activity, String fallbackRuntime) {
@@ -234,7 +223,7 @@ public class WineDownloader {
         if (wineList != null) wineList.setVisibility(View.GONE);
 
         progressPanel.setVisibility(View.VISIBLE);
-        progressTitle.setText("Finding Proton 11.0-2 ARM64EC");
+        progressTitle.setText("Finding non-ARM64EC x86_64 Wine/Proton (Box64)");
         downloadProgress.setIndeterminate(true);
         progressStatus.setText("Checking the runtime catalog...");
         progressPercent.setText("Preparing");
@@ -259,7 +248,7 @@ public class WineDownloader {
                         createDefaultContainerAutomatically(activity, fallbackRuntime);
                     } else {
                         automaticSetupFailed(activity,
-                                "No compatible Proton ARM64EC runtime was found in the catalog.");
+                                "No compatible non-ARM64EC Wine/Proton runtime was found in the catalog.");
                     }
                     return;
                 }
@@ -324,7 +313,8 @@ public class WineDownloader {
             data.put("name", "Container-1");
             data.put("screenSize", "960x544");
             data.put("wineVersion", wineVersion);
-            data.put("emulator", wineInfo.isArm64EC() ? "FEXCore" : "Box64");
+            // Box64 path by design; don't auto-create FEXCore/ARM64EC containers.
+            data.put("emulator", "Box64");
             data.put("startupSelection",
                     com.winlator.cmod.container.Container.STARTUP_SELECTION_ESSENTIAL);
             data.put("fexcorePreset", com.winlator.cmod.fexcore.FEXCorePreset.STABILITY);
