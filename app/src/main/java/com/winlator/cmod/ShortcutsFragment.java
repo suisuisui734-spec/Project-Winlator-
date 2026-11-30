@@ -383,15 +383,30 @@ public class ShortcutsFragment extends Fragment {
                 File volumeRoot = "primary".equalsIgnoreCase(volume)
                         ? Environment.getExternalStorageDirectory()
                         : new File("/storage", volume);
-                return new File(volumeRoot, relative);
+                File resolved = new File(volumeRoot, relative);
+                if (resolved.isFile() && resolved.canRead()) return resolved;
             }
         } else if ("com.android.providers.downloads.documents".equals(authority)) {
             String documentId = DocumentsContract.getDocumentId(uri);
             if (documentId.startsWith("raw:")) {
-                return new File(documentId.substring(4));
+                File raw = new File(documentId.substring(4));
+                if (raw.isFile() && raw.canRead()) return raw;
+            }
+            // Downloads provider numeric IDs often need a public-download URI lookup.
+            File resolved = queryFilesystemPath(uri);
+            if (resolved != null) return resolved;
+            if (documentId.matches("\\d+")) {
+                Uri publicDownload = Uri.parse("content://downloads/public_downloads/" + documentId);
+                resolved = queryFilesystemPath(publicDownload);
+                if (resolved != null) return resolved;
             }
         }
+        // MediaStore and other document providers may expose a readable DATA path.
+        return queryFilesystemPath(uri);
+    }
 
+    @Nullable
+    private File queryFilesystemPath(Uri uri) {
         String[] projection = {MediaStore.MediaColumns.DATA};
         try (android.database.Cursor cursor = requireContext().getContentResolver().query(
                 uri, projection, null, null, null)) {
@@ -399,7 +414,10 @@ public class ShortcutsFragment extends Fragment {
                 int index = cursor.getColumnIndex(MediaStore.MediaColumns.DATA);
                 if (index >= 0) {
                     String path = cursor.getString(index);
-                    if (path != null && !path.isEmpty()) return new File(path);
+                    if (path != null && !path.trim().isEmpty()) {
+                        File candidate = new File(path);
+                        if (candidate.isFile() && candidate.canRead()) return candidate;
+                    }
                 }
             }
         } catch (Exception ignored) {}
