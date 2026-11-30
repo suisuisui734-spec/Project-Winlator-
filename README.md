@@ -12,6 +12,7 @@ NXFORGE FUSION puts the game library first. Import a Windows executable, keep se
 - **Per-game settings:** supported display, graphics, audio, CPU-translation, environment, and controller options are stored with the game profile.
 - **Execution preflight:** a bounded PE check records CPU architecture, graphics API imports, and relevant Wine runtime capabilities. The result is shown as an execution-profile hint; it is not a guarantee that a game will run.
 - **RootFS-centered runtime:** the active compatibility filesystem is managed through RootFS paths. Runtime migration and repair must preserve game data, saves, prefixes, and recovery options.
+- **RootFS migration is not yet fully ImageFS-independent:** the canonical runtime directory is `files/rootfs`, but the current installer still consumes the verified legacy `imagefs.tzst` base archive and extracts it into RootFS. Independent, versioned base layers and their verified checksums are not yet available, so no unverified replacement archive is configured.
 - **Diagnostics stay optional:** MaliForge GX diagnostics are developer/diagnostic facilities and are not required in the normal Game-Only launch path.
 
 ## Execution model
