@@ -33,6 +33,11 @@ Game Library
 
 The native-style goal is to remove duplicate wrappers, repeated setup work, and unnecessary background activity—not to delete compatibility components that a Windows game depends on. See [the universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md) and [runtime implementation/validation notes](docs/LEAN_DIRECT_RUNTIME.md).
 
+
+### Integrated Runtime Components Center (planned)
+
+The launcher is planned to own its runtime lifecycle in-app: one APK with a verified baseline runtime and a Runtime Components Center for optional runtime downloads, updates, repair, removal, and per-game selection. The initial packaging target is 150–250 MB, but this is a design target—not measured APK size. Proton 11 ARM64EC versions are candidates to validate; no version is confirmed as a universal default. Optional payloads should stay out of the APK, use private storage, and be installed transactionally with SHA-256 verification and rollback. Implementation and validation details: [Integrated Runtime Components Center](docs/INTEGRATED_RUNTIME_COMPONENTS_CENTER.md).
+
 ## Current implementation status
 
 - Game Library is the default home screen.
@@ -147,6 +152,7 @@ Keep the normal user flow launcher-first. Hide internal compatibility machinery 
 - [x] Synthetic RAM-pressure booster removed.
 - [x] Universal native-style execution architecture documented.
 - [ ] Execution-provider contract and separate native/Windows compatibility providers.
+- [ ] Integrated Runtime Components Center: bundled baseline, verified optional catalog, install/update/repair/remove, and per-game runtime selection.
 - [ ] Automatic per-game CPU and graphics route selection.
 - [ ] Full physical-device validation on MediaTek/Mali hardware.
 - [ ] Verified NXFORGE APK release and game compatibility reports.
