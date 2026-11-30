@@ -2,6 +2,7 @@ package com.winlator.cmod;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.ContentUris;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ShortcutInfo;
@@ -112,6 +113,9 @@ public class ShortcutsFragment extends Fragment {
 
         recyclerView = view.findViewById(R.id.RecyclerView);
         updateGridLayout();
+
+        View addGameButton = view.findViewById(R.id.BTAddGame);
+        if (addGameButton != null) addGameButton.setOnClickListener(v -> addPcGameWorkflow());
 
         loadShortcutsList();
     }
@@ -231,7 +235,7 @@ public class ShortcutsFragment extends Fragment {
         float density = getResources().getDisplayMetrics().density;
         int padding = (int) (8 * density);
 
-        recyclerView.setPadding(padding, 0, padding, 0);
+        recyclerView.setPadding(padding, 0, padding, Math.round(88 * density));
         recyclerView.setClipToPadding(false);
         RecyclerView.LayoutManager lm = recyclerView.getLayoutManager();
         if (lm instanceof GridLayoutManager) {
@@ -369,8 +373,11 @@ public class ShortcutsFragment extends Fragment {
     }
 
     private File resolveSelectedGameFile(Uri uri) {
+        if (uri == null) return null;
+
         if ("file".equalsIgnoreCase(uri.getScheme())) {
-            return new File(uri.getPath());
+            File file = new File(uri.getPath());
+            return file.isFile() ? file : null;
         }
 
         String authority = uri.getAuthority();
@@ -383,40 +390,93 @@ public class ShortcutsFragment extends Fragment {
                 File volumeRoot = "primary".equalsIgnoreCase(volume)
                         ? Environment.getExternalStorageDirectory()
                         : new File("/storage", volume);
-                return new File(volumeRoot, relative);
+                File file = new File(volumeRoot, relative);
+                if (file.isFile()) return file;
             }
         } else if ("com.android.providers.downloads.documents".equals(authority)) {
             String documentId = DocumentsContract.getDocumentId(uri);
             if (documentId.startsWith("raw:")) {
-                return new File(documentId.substring(4));
+                File file = new File(documentId.substring(4));
+                if (file.isFile()) return file;
+            }
+
+            // DownloadsProvider may return a numeric ID (or "msf:<id>") instead of a raw path.
+            String idPart = documentId;
+            int colon = idPart.lastIndexOf(':');
+            if (colon >= 0) idPart = idPart.substring(colon + 1);
+            try {
+                long downloadId = Long.parseLong(idPart);
+                Uri[] candidates = new Uri[] {
+                        ContentUris.withAppendedId(Uri.parse("content://downloads/public_downloads"), downloadId),
+                        ContentUris.withAppendedId(Uri.parse("content://downloads/my_downloads"), downloadId),
+                        ContentUris.withAppendedId(Uri.parse("content://media/external/downloads"), downloadId),
+                        ContentUris.withAppendedId(Uri.parse("content://media/external/file"), downloadId)
+                };
+                for (Uri candidate : candidates) {
+                    File file = queryFilesystemPath(candidate);
+                    if (file != null && file.isFile()) return file;
+                }
+            } catch (NumberFormatException ignored) {
+                // Non-numeric document IDs continue to the generic provider fallback.
+            }
+        } else if ("com.android.providers.media.documents".equals(authority)) {
+            String documentId = DocumentsContract.getDocumentId(uri);
+            int separator = documentId.indexOf(':');
+            if (separator > 0) {
+                String mediaId = documentId.substring(separator + 1);
+                try {
+                    long id = Long.parseLong(mediaId);
+                    Uri mediaUri = ContentUris.withAppendedId(
+                            MediaStore.Files.getContentUri("external"), id);
+                    File file = queryFilesystemPath(mediaUri);
+                    if (file != null && file.isFile()) return file;
+                } catch (NumberFormatException ignored) {
+                    // Continue with the provider URI below.
+                }
             }
         }
 
-        String[] projection = {MediaStore.MediaColumns.DATA};
+        // OEM file pickers may expose a direct filesystem path through the DATA column.
+        File file = queryFilesystemPath(uri);
+        return file != null && file.isFile() ? file : null;
+    }
+
+    @Nullable
+    private File queryFilesystemPath(Uri uri) {
+        if (uri == null) return null;
         try (android.database.Cursor cursor = requireContext().getContentResolver().query(
-                uri, projection, null, null, null)) {
+                uri, new String[]{MediaStore.MediaColumns.DATA}, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) {
                 int index = cursor.getColumnIndex(MediaStore.MediaColumns.DATA);
                 if (index >= 0) {
                     String path = cursor.getString(index);
-                    if (path != null && !path.isEmpty()) return new File(path);
+                    if (path != null && !path.trim().isEmpty()) return new File(path);
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+            // A provider may intentionally deny direct filesystem-path access.
+        }
         return null;
     }
 
     private void ensureRuntimeProfileAndAddGame(File executable, String dosPath) {
         Context context = getContext();
-        if (context == null || manager == null) return;
-
-        ArrayList<Container> profiles = new ArrayList<>(manager.getContainers());
-        if (!profiles.isEmpty()) {
-            addGameShortcut(executable, dosPath, profiles.get(0));
-            return;
-        }
+        if (context == null || manager == null || executable == null || !executable.isFile()) return;
 
         List<String> installedWine = WineDownloader.getInstalledWineVersions(context);
+        ArrayList<Container> profiles = new ArrayList<>(manager.getContainers());
+
+        // Reuse only a profile whose Wine runtime, prefix and shared-storage drive are usable.
+        for (Container profile : profiles) {
+            if (profile == null
+                    || !installedWine.contains(profile.getWineVersion())
+                    || !hasSharedStorageDrive(profile)) continue;
+            File winePrefix = new File(profile.getRootDir(), ".wine/drive_c");
+            if (winePrefix.isDirectory()) {
+                addGameShortcut(executable, dosPath, profile);
+                return;
+            }
+        }
         if (installedWine.isEmpty()) {
             Toast.makeText(context,
                     "A Windows runtime is needed for Windows PC games. Install a Wine/Proton runtime to continue.",
@@ -471,11 +531,36 @@ public class ShortcutsFragment extends Fragment {
                     Toast.makeText(getContext(), R.string.default_profile_create_failed, Toast.LENGTH_LONG).show();
                     return;
                 }
+                File winePrefix = new File(profile.getRootDir(), ".wine/drive_c");
+                if (!winePrefix.isDirectory()) {
+                    Toast.makeText(getContext(),
+                            "The game environment was created, but its Wine prefix is incomplete. Repair the runtime before launching.",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
                 addGameShortcut(executable, dosPath, profile);
             });
         } catch (JSONException e) {
             Toast.makeText(context, R.string.default_profile_create_failed, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private boolean hasSharedStorageDrive(Container profile) {
+        if (profile == null) return false;
+        try {
+            String expectedRoot = Environment.getExternalStorageDirectory().getCanonicalPath();
+            for (String[] drive : profile.drivesIterator()) {
+                if (drive != null && drive.length >= 2
+                        && "F".equalsIgnoreCase(drive[0])
+                        && drive[1] != null
+                        && expectedRoot.equals(new File(drive[1]).getCanonicalPath())) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+            // Treat an inaccessible or malformed mapping as unusable.
+        }
+        return false;
     }
 
     private String chooseDefaultWineVersion(List<String> installed) {
@@ -517,6 +602,25 @@ public class ShortcutsFragment extends Fragment {
         boolean saved = FileUtils.writeString(shortcutFile, desktopContent);
         if (!saved || !shortcutFile.isFile()) {
             Toast.makeText(context, "Could not save the game to your library.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        // Validate the generated desktop entry through the same resolver used at launch.
+        try {
+            Shortcut launchCheck = new Shortcut(profile, shortcutFile);
+            File resolvedExecutable = launchCheck.resolveExeFile();
+            if (resolvedExecutable == null
+                    || !resolvedExecutable.isFile()
+                    || !resolvedExecutable.getCanonicalFile().equals(executable.getCanonicalFile())) {
+                shortcutFile.delete();
+                Toast.makeText(context,
+                        "The selected game could not be mapped into this runtime profile. Keep the complete game folder in shared internal storage and try again.",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+        } catch (Exception error) {
+            shortcutFile.delete();
+            Toast.makeText(context, R.string.game_executable_not_found, Toast.LENGTH_LONG).show();
             return;
         }
 
