@@ -374,6 +374,79 @@
                     </LinearLayout>
                 </LinearLayout>
 
+                <!-- Per-game Unreal Engine graphics overrides. -->
+                <TextView
+                    android:id="@+id/TVGameGraphicsOverrides"
+                    android:tag="section_header"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Game Graphics Overrides · Unreal Engine"
+                    android:textStyle="bold"
+                    android:textSize="14sp"
+                    android:textColor="?attr/colorAccent"
+                    android:layout_marginBottom="8dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bordered_panel_dark"
+                    android:padding="14dp"
+                    android:orientation="vertical"
+                    android:layout_marginBottom="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Applies to an existing Unreal Engine Saved/Config/.../Engine.ini. Game Default leaves that setting unchanged. Other game engines are not modified by this adapter."
+                        android:textSize="11sp"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:layout_marginBottom="10dp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Shadow Quality"
+                        android:textSize="13sp"
+                        android:layout_marginBottom="4dp" />
+
+                    <Spinner
+                        style="@style/ComboBox"
+                        android:id="@+id/SGameShadowQuality"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:entries="@array/game_shadow_quality_entries"
+                        android:layout_marginBottom="10dp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="VSync"
+                        android:textSize="13sp"
+                        android:layout_marginBottom="4dp" />
+
+                    <Spinner
+                        style="@style/ComboBox"
+                        android:id="@+id/SGameVSync"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:entries="@array/game_vsync_entries"
+                        android:layout_marginBottom="10dp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="FXAA Quality"
+                        android:textSize="13sp"
+                        android:layout_marginBottom="4dp" />
+
+                    <Spinner
+                        style="@style/ComboBox"
+                        android:id="@+id/SGameFxaaQuality"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:entries="@array/game_fxaa_quality_entries" />
+                </LinearLayout>
+
                 <!-- CARD 3: SYSTEM & AUDIO -->
                 <TextView
                     android:id="@+id/TVSystemAudio"
