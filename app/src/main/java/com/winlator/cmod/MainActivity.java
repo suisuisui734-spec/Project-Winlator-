@@ -68,6 +68,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private boolean adrenoGpuProbeStarted = false;
     private boolean adrenoGpuProbeFinished = false;
     private boolean adrenoGpuDetected = false;
+    private boolean startupRuntimeSetupScheduled = false;
+    private boolean startupRuntimeSetupFinished = false;
 
     /**
      * A Vulkan/GL vendor probe can stall while a device driver initializes.
@@ -182,17 +184,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             onNavigationItemSelected(navigationView.getMenu().findItem(menuItemId));
             navigationView.setCheckedItem(menuItemId);
 
-            if (checkStoragePermissions()) {
-                if (!RootFsInstaller.installIfNeeded(this)) {
-                    com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
-                }
-            } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    showAllFilesAccessDialog();
-                } else {
-                    ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, PERMISSION_WRITE_EXTERNAL_STORAGE_REQUEST_CODE);
-                }
-            }
+            // Defer filesystem inspection and runtime installation until after the first UI frame.
+            scheduleStartupRuntimeSetup();
 
             if (Build.VERSION.SDK_INT >= 33) {
                 if (ActivityCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -200,6 +193,40 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 }
             }
         }
+    }
+
+    /**
+     * Let Android present the launcher first. RootFS migration/checks and the initial
+     * runtime download can perform filesystem and network work; neither should delay
+     * the first visible frame or leave the system splash screen on screen.
+     */
+    private void scheduleStartupRuntimeSetup() {
+        if (startupRuntimeSetupScheduled) return;
+        startupRuntimeSetupScheduled = true;
+
+        final View decor = getWindow().getDecorView();
+        decor.post(() -> decor.postOnAnimation(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            performStartupRuntimeSetup();
+        }));
+    }
+
+    private void performStartupRuntimeSetup() {
+        if (startupRuntimeSetupFinished || isFinishing() || isDestroyed()) return;
+
+        if (checkStoragePermissions()) {
+            if (!RootFsInstaller.installIfNeeded(this)) {
+                com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            showAllFilesAccessDialog();
+        } else {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE},
+                    PERMISSION_WRITE_EXTERNAL_STORAGE_REQUEST_CODE);
+        }
+
+        startupRuntimeSetupFinished = true;
     }
 
     private void showAllFilesAccessDialog() {
@@ -246,7 +273,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     @Override
     protected void onResume() {
         super.onResume();
-        if (checkStoragePermissions()) {
+        // onResume may fire before the first frame. Runtime setup is started by the
+        // deferred post-layout callback; later resumes still re-check permissions.
+        if (startupRuntimeSetupFinished && checkStoragePermissions()) {
             if (!RootFsInstaller.installIfNeeded(this)) {
                 com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(this);
             }
