@@ -13,7 +13,7 @@ pass() { echo "::notice::$1"; }
 [[ -f app/src/main/cpp/CMakeLists.txt ]] || fail "Native CMakeLists.txt is missing"
 [[ ! -e upstream ]] || fail "Optional source-reference mirrors must not be checked into the lean application tree"
 [[ ! -e android_sysvshm ]] || fail "The standalone Android SysVSHM copy is obsolete; the app builds its JNI implementation from app/src/main/cpp/winlator/sysvshared_memory.c"
-[[ ! -e app/gradle && ! -e app/gradlew && ! -e app/gradlew.bat ]] || fail "Use the single root Gradle wrapper; duplicate app-level wrappers are not supported"
+[[ ! -e app/gradle && ! -e app/gradle.properties && ! -e app/gradlew && ! -e app/gradlew.bat ]] || fail "Use the single root Gradle wrapper; duplicate app-level wrappers are not supported"
 [[ ! -e app/java_file_list.txt && ! -e app/dexopt_backup ]] || fail "Generated Java file lists and detached dexopt backups must not be kept in the app source tree"
 
 grep -Eq "abiFilters[[:space:]]+['\"]arm64-v8a['\"]" app/build.gradle \

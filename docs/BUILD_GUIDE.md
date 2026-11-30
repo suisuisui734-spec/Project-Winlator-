@@ -50,7 +50,7 @@ A release build falls back to the debug signing configuration unless a valid rel
 
 ## GitHub Actions
 
-The `Build Project Winlator APK` workflow runs source validation, MaliForge GX software smoke tests, Android unit tests/lint, and APK packaging inspection. The workflow uploads the APK and inspection reports as temporary artifacts; it does not publish a GitHub Release.
+The `Build NXFORGE FUSION APK` workflow runs source validation, MaliForge GX software smoke tests, Android unit tests/lint, and APK packaging inspection. The workflow uploads the APK and inspection reports as temporary artifacts; it does not publish a GitHub Release.
 
 ## Troubleshooting
 

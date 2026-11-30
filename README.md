@@ -90,7 +90,7 @@ Expected debug APK directory:
 app/build/outputs/apk/universal/debug/
 ```
 
-A CI artifact is a test build, not a release-signed APK. Release signing keys must remain outside the repository.
+CI artifacts are test builds, not official release packages. A verified release APK should be treated as available only when a tagged release and its device notes are published. Release signing keys must remain outside the repository.
 
 ## Source lineage and licensing
 
