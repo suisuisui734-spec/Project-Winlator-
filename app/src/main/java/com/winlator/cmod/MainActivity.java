@@ -65,6 +65,52 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private SharedPreferences sharedPreferences;
     private ContainerManager containerManager;
     private boolean isDarkMode;
+    private boolean adrenoGpuProbeStarted = false;
+    private boolean adrenoGpuProbeFinished = false;
+    private boolean adrenoGpuDetected = false;
+
+    /**
+     * A Vulkan/GL vendor probe can stall while a device driver initializes.
+     * Keep it off the UI thread so Android can draw the launcher immediately.
+     * Failure is conservative: the Adreno-only menu entry stays hidden unless
+     * the user explicitly enables "show unsupported" in preferences.
+     */
+    private void updateAdrenoGpuMenuVisibility(@Nullable NavigationView navigationView) {
+        if (navigationView == null) return;
+
+        boolean forceShow = PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean("show_adrenotools_unsupported", false);
+        MenuItem menuItem = navigationView.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers);
+        if (menuItem != null) menuItem.setVisible(forceShow || (adrenoGpuProbeFinished && adrenoGpuDetected));
+
+        if (forceShow || adrenoGpuProbeStarted || adrenoGpuProbeFinished) return;
+        adrenoGpuProbeStarted = true;
+
+        Thread probe = new Thread(() -> {
+            boolean detected = false;
+            try {
+                detected = com.winlator.cmod.core.GPUInformation.isAdrenoGPU(getApplicationContext());
+            } catch (Throwable error) {
+                android.util.Log.w("NXForgeStartup", "GPU vendor probe failed; keeping Adreno-only tools hidden", error);
+            }
+
+            final boolean result = detected;
+            runOnUiThread(() -> {
+                adrenoGpuDetected = result;
+                adrenoGpuProbeFinished = true;
+                if (isFinishing() || isDestroyed()) return;
+
+                NavigationView currentNavigation = findViewById(R.id.NavigationView);
+                if (currentNavigation == null) return;
+                MenuItem currentItem = currentNavigation.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers);
+                boolean forceShowNow = PreferenceManager.getDefaultSharedPreferences(this)
+                        .getBoolean("show_adrenotools_unsupported", false);
+                if (currentItem != null) currentItem.setVisible(forceShowNow || result);
+            });
+        }, "NXForge-GPU-Vendor-Probe");
+        probe.setDaemon(true);
+        probe.start();
+    }
 
 
     @Override
@@ -87,12 +133,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         NavigationView navigationView = findViewById(R.id.NavigationView);
         navigationView.setNavigationItemSelectedListener(this);
 
-        boolean forceShowAdreno = sharedPreferences.getBoolean("show_adrenotools_unsupported", false);
-        if (!forceShowAdreno && !com.winlator.cmod.core.GPUInformation.isAdrenoGPU(this)) {
-            navigationView.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers).setVisible(false);
-        } else {
-            navigationView.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers).setVisible(true);
-        }
+        // Do not run the native GPU/Vulkan probe inside onCreate: a slow Mali driver
+        // must not block Android from drawing the first launcher frame.
+        updateAdrenoGpuMenuVisibility(navigationView);
 
         androidx.appcompat.widget.Toolbar toolbar = findViewById(R.id.Toolbar);
         setSupportActionBar(toolbar);
@@ -209,13 +252,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             }
         }
         NavigationView navigationView = findViewById(R.id.NavigationView);
-        if (navigationView != null) {
-            boolean forceShowAdreno = PreferenceManager.getDefaultSharedPreferences(this).getBoolean("show_adrenotools_unsupported", false);
-            MenuItem item = navigationView.getMenu().findItem(R.id.main_menu_adrenotools_gpu_drivers);
-            if (item != null) {
-                item.setVisible(forceShowAdreno || com.winlator.cmod.core.GPUInformation.isAdrenoGPU(this));
-            }
-        }
+        updateAdrenoGpuMenuVisibility(navigationView);
     }
 
     // Main sections L1/R1 cycle through, in drawer order (About is a dialog, not a section).
