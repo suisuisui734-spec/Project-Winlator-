@@ -17,7 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class WineInfo implements Parcelable {
-    public static final WineInfo MAIN_WINE_VERSION = new WineInfo("proton", "11.0", "20261005", "x86_64", null);
+    public static final WineInfo MAIN_WINE_VERSION = new WineInfo("proton", "10", "arm64ec");
     private static final Pattern pattern = Pattern.compile("^(wine|proton)\\-([0-9\\.]+)\\-?([0-9\\.]+)?\\-(x86|x86_64|arm64ec)$");
     public final String version;
     public final String type;
@@ -120,7 +120,7 @@ public class WineInfo implements Parcelable {
         Log.d("WineInfo", "Creating WineInfo from identifier: " + identifier);
 
         if (identifier == null || identifier.isEmpty()) {
-            identifier = MAIN_WINE_VERSION.identifier();
+            return new WineInfo(MAIN_WINE_VERSION.type, MAIN_WINE_VERSION.version, MAIN_WINE_VERSION.arch, rootFs.getRootDir().getPath() + "/opt/" + MAIN_WINE_VERSION.identifier());
         }
 
         String cleanId = identifier;
