@@ -1,8 +1,8 @@
-# NXFORGE FUSION
+# DEVIL LAUNCHER
 
 <p align="center">
   <strong>Universal PC Game Launcher for Android · ARM64</strong><br/>
-  <em>A game-library-first launcher with a native-style execution strategy.</em>
+  <em>File · Execute · Play — Android PC game launcher with integrated compatibility runtime.</em>
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 
 ## Product
 
-NXFORGE FUSION is an Android-first **universal PC game launcher**. Its primary screen is the Game Library: organize PC games, keep game-specific launch profiles, select the appropriate execution route, and launch directly into a session.
+DEVIL LAUNCHER is an Android-first **universal PC game launcher**. Its primary screen is the Game Library: organize PC games, keep game-specific launch profiles, select the appropriate execution route, and launch directly into a session.
 
 The user-facing product is not a Windows desktop or a container manager. Runtime Profiles are an advanced compatibility tool used only when a game needs a distinct environment.
 
@@ -119,7 +119,7 @@ Submodules preserve provenance and reproducible source pins; they are not shippe
 
 ## Installation
 
-A verified NXFORGE FUSION release APK is not available yet. Do not treat an upstream Windows-compatibility app build as a NXFORGE release. When releases are published, use the repository **Releases** page and review device compatibility notes.
+A verified DEVIL LAUNCHER release APK is not available yet. Do not treat an upstream Windows-compatibility app build as a NXFORGE release. When releases are published, use the repository **Releases** page and review device compatibility notes.
 
 ## Build from source
 
@@ -163,8 +163,8 @@ Keep the normal user flow launcher-first. Hide internal compatibility machinery 
 
 ## Credits
 
-NXFORGE FUSION uses third-party open-source components for its current Windows compatibility backend. Their copyright notices, license files, and upstream attributions must remain intact. Refer to source headers and bundled license files for the applicable terms.
+DEVIL LAUNCHER uses third-party open-source components for its current Windows compatibility backend. Their copyright notices, license files, and upstream attributions must remain intact. Refer to source headers and bundled license files for the applicable terms.
 
 ---
 
-<p align="center"><strong>NXFORGE FUSION</strong><br/>Universal PC Game Launcher for Android</p>
+<p align="center"><strong>DEVIL LAUNCHER</strong><br/>Universal PC Game Launcher for Android</p>
