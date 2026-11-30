@@ -23,6 +23,14 @@ public class GXGameProfileTest {
     }
 
     @Test
+    public void presetsProvideExpectedPresentOutputCaps() {
+        assertEquals(30, GXGameProfile.forMode(GXGameProfile.Mode.ECO).getTargetFps());
+        assertEquals(60, GXGameProfile.forMode(GXGameProfile.Mode.BALANCED).getTargetFps());
+        assertEquals(0, GXGameProfile.forMode(GXGameProfile.Mode.PERFORMANCE).getTargetFps());
+        assertEquals(60, GXGameProfile.forMode(GXGameProfile.Mode.COMPATIBILITY).getTargetFps());
+    }
+
+    @Test
     public void presetsMapToSupportedAndroidPerformancePolicies() {
         assertEquals("cool", GXGameProfile.forMode(GXGameProfile.Mode.ECO).getAndroidPerformanceProfile());
         assertEquals("balanced", GXGameProfile.forMode(GXGameProfile.Mode.BALANCED).getAndroidPerformanceProfile());

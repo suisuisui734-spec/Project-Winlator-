@@ -904,6 +904,23 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         return gameProfile.getAndroidPerformanceProfile();
     }
 
+    /**
+     * Resolve the saved per-game output pacing target. This caps X Present output,
+     * not the game's own simulation or internal render loop.
+     */
+    private int resolveGameProfileTargetFps() {
+        if (shortcut == null) return 0;
+        com.winlator.cmod.maliforge.gx.GXGameProfile profile =
+                com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.loadSavedProfile(this, shortcut);
+        if (profile == null) return 0;
+        if (profile.getMode() == com.winlator.cmod.maliforge.gx.GXGameProfile.Mode.ADAPTIVE) {
+            com.winlator.cmod.maliforge.gx.GXGameProfile.Mode recommended =
+                    com.winlator.cmod.maliforge.gx.GXAdaptiveProfileStore.loadRecommendedMode(this, shortcut);
+            profile = com.winlator.cmod.maliforge.gx.GXGameProfile.forMode(recommended);
+        }
+        return profile.getTargetFps();
+    }
+
     @Override
     public void onResume() {
         super.onResume();
@@ -1779,10 +1796,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             xServerView.setUnviewableWMClass("explorer.exe");
         }
         xServerView.setPostProcessing(getSavedPostProcessing());
-        // The FPS limit saved with the graphics enhancements.
+        // An explicit Screen Effects FPS limit always wins. Otherwise use the saved
+        // per-game profile as an X Present output cap; do not double-limit frame generation.
         com.winlator.cmod.renderer.PostProcessing savedSettings = new com.winlator.cmod.renderer.PostProcessing(getSavedPostProcessing());
-        if (savedSettings.fpsLimit > 0)
+        if (savedSettings.fpsLimit <= 0 && !savedSettings.frameGen) {
+            int profileTargetFps = resolveGameProfileTargetFps();
+            if (profileTargetFps > 0) savedSettings.fpsLimit = profileTargetFps;
+        }
+        if (savedSettings.fpsLimit > 0) {
             xServer.setFpsLimit(savedSettings.fpsLimit);
+        }
         com.winlator.cmod.core.RefreshRateUtils.setFrameCadence(this, savedSettings.displayCadence());
         xServer.setRenderer(xServerView);
         rootView.addView(xServerView);

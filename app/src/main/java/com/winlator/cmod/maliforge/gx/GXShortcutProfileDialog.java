@@ -49,17 +49,17 @@ public final class GXShortcutProfileDialog {
         }
 
         String message = currentText + "\n\n"
-                + "The selected preset is applied on the next game launch through supported Android "
-                + "thermal/performance hints. FPS and render-scale values are reference targets only; "
-                + "they are not forced because this build has no verified universal Wine game-renderer hook. "
-                + "No CPU/GPU clock or voltage is changed, and Android thermal protection remains active.";
+                + "The selected preset is applied on the next game launch. FPS targets cap X Present output "
+                + "when no explicit Screen Effects FPS limit is set and frame generation is off; they do not "
+                + "force the game's internal simulation rate. Render-scale values remain advisory. "
+                + "Performance hints never change CPU/GPU clocks or voltages, and Android thermal protection stays active.";
 
         String[] options = {
-                "ECO — conservative power policy (75% scale / 30 FPS reference)",
-                "BALANCED — balanced policy (85% scale / 60 FPS reference)",
-                "PERFORMANCE — sustained Android hint (100% scale reference)",
-                "COMPATIBILITY — conservative policy; keep current graphics backend",
-                "ADAPTIVE — learn from real frame pacing and Android device state",
+                "ECO — conservative power policy (30 FPS output cap / 75% scale reference)",
+                "BALANCED — balanced policy (60 FPS output cap / 85% scale reference)",
+                "PERFORMANCE — sustained Android hint; no forced FPS cap",
+                "COMPATIBILITY — conservative policy (60 FPS output cap; keep graphics backend)",
+                "ADAPTIVE — adjust the next-launch output cap from measured frame pacing and device state",
                 "Clear saved profile"
         };
 

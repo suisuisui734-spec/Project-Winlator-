@@ -74,6 +74,7 @@ No overclocking, CPU affinity forcing, or thermal-policy bypass is added. The An
 - The app must not assume Adreno Turnip drivers work on the Infinix Hot 50 4G's Mali-G57 MC2.
 - No universal graphics wrapper is forced on every title.
 - The initial container resolution is 960×544 as a low-cost baseline; the actual best setting depends on the game and frame pacing.
+- Per-game ECO/BALANCED/COMPATIBILITY FPS targets are applied through the existing X Present output pacer when there is no explicit Screen Effects FPS limit and frame generation is disabled. This caps presentation cadence, not the game's internal simulation rate; render-scale remains advisory.
 - Proton/Wine and Box64 do not remove GPU-driver, Vulkan-version, memory, DRM, anti-cheat, or game-specific compatibility limits.
 
 ## Validation status
