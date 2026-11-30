@@ -21,7 +21,9 @@ plugins {
 }
 
 def bundledProton11AssetsDir = layout.buildDirectory.dir("generated/bundled-runtime-assets")
-def bundledProton11AssetPath = "bundled_runtime/exp-cachyos-11.0-20261005-x86_64.wcp"
+def bundledProton11SourceDir = layout.buildDirectory.dir("tmp/bundled-proton11-source")
+def bundledProton11AssetPath = "bundled_runtime/exp-cachyos-11.0-20261005-x86_64.tzst"
+def bundledProton11SourceName = "exp-cachyos-11.0-20261005-x86_64.wcp"
 def bundledProton11AssetUrl = "https://github.com/skynetigor/winlator-skynet-components/releases/download/proton-cachyos-11.0-20261005/exp-cachyos-11.0-20261005-x86_64.wcp"
 def bundledProton11ExpectedSize = 60715604L
 def bundledProton11ExpectedSha256 = "36de3c0418ac93267ff1df1cdca911b2c725bd8ad6af5b0c664659c2387296f7"
@@ -32,16 +34,15 @@ tasks.register("prepareKotlinBuildScriptModel"){}
 android {
     namespace 'com.winlator.cmod'
 
-    // The runtime archive is generated into this assets source set by a pinned,
-    // checksum-verified build task. It is kept uncompressed inside the APK because
-    // the WCP is already compressed and is streamed by the runtime asset installer.
+    // The runtime is converted into a Zstandard-compressed TAR during the APK build.
+    // The phone uses the existing Zstandard TAR extractor; no XZ fallback is needed.
     sourceSets {
         main {
             assets.srcDir(bundledProton11AssetsDir)
         }
     }
     androidResources {
-        noCompress += ['wcp']
+        noCompress += ['tzst']
     }
     buildFeatures {
         buildConfig true
@@ -161,12 +162,14 @@ android {
 // Pin both byte length and SHA-256 so release builds cannot silently package a changed asset.
 tasks.register("prepareBundledProton11Runtime") {
     def outputFileProvider = bundledProton11AssetsDir.map { it.file(bundledProton11AssetPath) }
+    def sourceFileProvider = bundledProton11SourceDir.map { it.file(bundledProton11SourceName) }
     outputs.file(outputFileProvider)
-    outputs.upToDateWhen { false }
 
     doLast {
         File outputFile = outputFileProvider.get().asFile
+        File sourceFile = sourceFileProvider.get().asFile
         outputFile.parentFile.mkdirs()
+        sourceFile.parentFile.mkdirs()
 
         def calculateSha256 = { File inputFile ->
             MessageDigest digest = MessageDigest.getInstance("SHA-256")
@@ -180,17 +183,28 @@ tasks.register("prepareBundledProton11Runtime") {
             digest.digest().collect { String.format("%02x", it & 0xff) }.join()
         }
 
-        boolean alreadyVerified = outputFile.isFile()
-                && outputFile.length() == bundledProton11ExpectedSize
-                && calculateSha256(outputFile).equalsIgnoreCase(bundledProton11ExpectedSha256)
-
-        if (!alreadyVerified) {
-            if (outputFile.exists() && !outputFile.delete()) {
-                throw new GradleException("Unable to replace invalid bundled Proton 11 asset.")
+        def runCommand = { List command, Map extraEnv, String description ->
+            ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true)
+            extraEnv.each { key, value -> builder.environment().put(key.toString(), value.toString()) }
+            Process process = builder.start()
+            String commandOutput = process.inputStream.getText("UTF-8")
+            int exitCode = process.waitFor()
+            if (exitCode != 0) {
+                throw new GradleException(description + " failed (exit " + exitCode + "): " + commandOutput)
             }
+            return commandOutput
+        }
 
-            File temporaryFile = new File(outputFile.parentFile, outputFile.name + ".part")
-            if (temporaryFile.exists()) temporaryFile.delete()
+        boolean sourceVerified = sourceFile.isFile()
+                && sourceFile.length() == bundledProton11ExpectedSize
+                && calculateSha256(sourceFile).equalsIgnoreCase(bundledProton11ExpectedSha256)
+
+        if (!sourceVerified) {
+            File downloadPart = new File(sourceFile.parentFile, sourceFile.name + ".part")
+            if (downloadPart.exists()) downloadPart.delete()
+            if (sourceFile.exists() && !sourceFile.delete()) {
+                throw new GradleException("Unable to replace invalid bundled Proton 11 source archive.")
+            }
 
             def connection = new URL(bundledProton11AssetUrl).openConnection()
             connection.setConnectTimeout(20000)
@@ -200,13 +214,13 @@ tasks.register("prepareBundledProton11Runtime") {
                 connection.connect()
                 long remoteSize = connection.getContentLengthLong()
                 if (remoteSize > 0 && remoteSize != bundledProton11ExpectedSize) {
-                    throw new GradleException("Bundled Proton 11 archive size changed: " + remoteSize)
+                    throw new GradleException("Bundled Proton 11 source size changed: " + remoteSize)
                 }
 
                 MessageDigest digest = MessageDigest.getInstance("SHA-256")
                 long totalBytes = 0L
                 connection.getInputStream().withCloseable { input ->
-                    temporaryFile.withOutputStream { output ->
+                    downloadPart.withOutputStream { output ->
                         byte[] buffer = new byte[1024 * 1024]
                         int count
                         while ((count = input.read(buffer)) != -1) {
@@ -221,11 +235,11 @@ tasks.register("prepareBundledProton11Runtime") {
                         .collect { String.format("%02x", it & 0xff) }.join()
                 if (totalBytes != bundledProton11ExpectedSize
                         || !actualSha256.equalsIgnoreCase(bundledProton11ExpectedSha256)) {
-                    temporaryFile.delete()
-                    throw new GradleException("Bundled Proton 11 archive failed size/SHA-256 verification.")
+                    downloadPart.delete()
+                    throw new GradleException("Bundled Proton 11 source failed size/SHA-256 verification.")
                 }
 
-                Files.move(temporaryFile.toPath(), outputFile.toPath(),
+                Files.move(downloadPart.toPath(), sourceFile.toPath(),
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             } finally {
                 if (connection instanceof java.net.HttpURLConnection) {
@@ -234,7 +248,38 @@ tasks.register("prepareBundledProton11Runtime") {
             }
         }
 
-        logger.lifecycle("Verified bundled Proton 11 x86_64 asset: ${outputFile.length()} bytes, SHA-256 ${bundledProton11ExpectedSha256}")
+        // The upstream .wcp is an XZ-compressed TAR. Convert it at build time to
+        // the Zstandard TAR format already used by this app's on-device extractor.
+        runCommand(["xz", "-t", "--", sourceFile.absolutePath], [:], "Original Proton 11 XZ validation")
+
+        File convertedPart = new File(outputFile.parentFile, outputFile.name + ".part")
+        if (convertedPart.exists()) convertedPart.delete()
+        runCommand(
+                ["bash", "-o", "pipefail", "-c",
+                 'xz -dc -- "$WCP_SOURCE" | zstd -q -9 -T1 -o "$WCP_OUTPUT"'],
+                ["WCP_SOURCE": sourceFile.absolutePath, "WCP_OUTPUT": convertedPart.absolutePath],
+                "Proton 11 XZ-to-Zstandard conversion")
+
+        runCommand(["zstd", "-q", "-t", "--", convertedPart.absolutePath],
+                [:], "Converted Proton 11 Zstandard validation")
+
+        String tarListing = runCommand(
+                ["bash", "-o", "pipefail", "-c",
+                 'zstd -q -dc -- "$WCP_ARCHIVE" | tar -tf -'],
+                ["WCP_ARCHIVE": convertedPart.absolutePath],
+                "Converted Proton 11 TAR validation")
+        Set<String> entries = tarListing.readLines().collect { it.trim() } as Set<String>
+        Set<String> requiredEntries = ["profile.json", "prefixPack.txz", "bin/", "lib/"] as Set<String>
+        if (!entries.containsAll(requiredEntries)) {
+            convertedPart.delete()
+            throw new GradleException("Converted Proton 11 archive is missing required root entries: "
+                    + (requiredEntries - entries))
+        }
+
+        Files.move(convertedPart.toPath(), outputFile.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        logger.lifecycle("Verified Proton 11 source: ${sourceFile.length()} bytes, SHA-256 ${bundledProton11ExpectedSha256}")
+        logger.lifecycle("Packaged Proton 11 Zstandard TAR asset: ${outputFile.length()} bytes at ${bundledProton11AssetPath}")
     }
 }
 
