@@ -32,7 +32,8 @@ public final class GameGraphicsRouter {
                                String vkd3dVersion,
                                String ddrawrapper) {
         String dxvk = usable(dxvkVersion) ? dxvkVersion : DefaultVersion.DXVK;
-        String vkd3d = usable(vkd3dVersion) ? vkd3dVersion : DefaultVersion.VKD3D;
+        String vkd3d = usable(vkd3dVersion) && !"none".equalsIgnoreCase(vkd3dVersion)
+                ? vkd3dVersion : "2.14.1";
         String draw = usable(ddrawrapper) ? ddrawrapper : Container.DEFAULT_DDRAWRAPPER;
 
         boolean useDxvk = false;
