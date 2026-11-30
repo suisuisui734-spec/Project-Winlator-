@@ -99,6 +99,10 @@ jobs:
         shell: bash
         run: bash scripts/prepare-bundled-runtime.sh
 
+      - name: Verify bundled CPU and graphics runtime asset inventory
+        shell: bash
+        run: bash scripts/verify-bundled-runtime-assets.sh
+
       - name: Initialize required native submodule only
         run: git submodule update --init --recursive app/src/main/cpp/adrenotools
 
