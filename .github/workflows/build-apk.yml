@@ -1,4 +1,4 @@
-name: Build Project Winlator APK
+name: Build NXFORGE FUSION APK
 
 on:
   push:
@@ -89,13 +89,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - name: Check out Project Winlator with native submodules
+      - name: Check out NXFORGE without optional source mirrors
         uses: actions/checkout@v4
         with:
           submodules: false
           fetch-depth: 1
 
-      - name: Initialize required native submodule only
+      - name: Initialize the required native dependency only
         run: git submodule update --init --recursive app/src/main/cpp/adrenotools
 
       - name: Validate source structure and ARM64/Mali integration

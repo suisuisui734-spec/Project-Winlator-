@@ -1,4 +1,4 @@
-# Project Winlator Build Guide
+# NXFORGE FUSION Build Guide
 
 ## Requirements
 
@@ -7,55 +7,59 @@
 - Android Build Tools 35.0.0
 - Android NDK 29.0.14206865
 - CMake 3.22.1
-- Git with recursive submodule support
-- Linux/macOS shell or Windows with the Gradle wrapper
+- Git with submodule support
 
-The app's Gradle ABI filter currently targets `arm64-v8a`.
+The Android app currently targets the `arm64-v8a` ABI and the `universal` product flavor.
 
 ## Clone
 
 ```bash
 git clone --recurse-submodules https://github.com/suisuisui734-spec/Project-Winlator-.git
 cd Project-Winlator-
-git checkout feature/helio-g100-mali-optimization
 ```
 
-If already cloned:
+The only direct submodule is `app/src/main/cpp/adrenotools`, a required native CMake dependency. If the repository was cloned without submodules, initialize that dependency and its nested requirements:
 
 ```bash
-git submodule update --init --recursive
+git submodule update --init --recursive app/src/main/cpp/adrenotools
 ```
 
-## Validate and build a debug APK
+The former `upstream/` source-reference submodules and their synchronization workflows are intentionally not part of the application build.
+
+## Validate, test, lint, and build
 
 ```bash
 bash scripts/validate-source.sh
-chmod +x ./gradlew
-./gradlew --no-daemon :app:testStandardDebugUnitTest :app:lintStandardDebug :app:assembleStandardDebug
+./gradlew :app:testUniversalDebugUnitTest :app:lintUniversalDebug
+./gradlew :app:assembleUniversalDebug
 ```
 
-The APK is expected under:
+The debug APK is expected under:
 
-```
-app/build/outputs/apk/standard/debug/
+```text
+app/build/outputs/apk/universal/debug/
 ```
 
-The Gradle `downloadAssets` task downloads the upstream `imagefs.tzst` asset before pre-build tasks. A network connection to the configured release URL is required.
+For a release build, run:
+
+```bash
+./gradlew :app:assembleUniversalRelease
+```
+
+A release build falls back to the debug signing configuration unless a valid release key is configured locally. Do not commit keystores, signing passwords, or private keys.
 
 ## GitHub Actions
 
-Pushes to `feature/helio-g100-mali-optimization` run source validation, standard debug unit-test/lint/build tasks and upload a debug APK as a workflow artifact. The workflow can also be started manually to choose another flavor or release build type.
-
-Artifacts are temporary CI outputs and are not published as a GitHub Release. A release-signed APK requires a separately configured signing key; never commit a keystore or signing password.
+The `Build Project Winlator APK` workflow runs source validation, MaliForge GX software smoke tests, Android unit tests/lint, and APK packaging inspection. The workflow uploads the APK and inspection reports as temporary artifacts; it does not publish a GitHub Release.
 
 ## Troubleshooting
 
-- Check that the adrenotools submodule is initialized recursively.
-- Confirm the NDK and CMake versions match `app/build.gradle`.
-- Check that `imagefs.tzst` can be downloaded from the upstream release configured in Gradle.
-- Inspect the failed Actions job log and fix the first causal error before downstream errors.
-- Do not remove native libraries or graphics assets as a build-size workaround without tracing their dependencies.
+- Initialize the required `adrenotools` submodule recursively.
+- Confirm that the installed JDK, Android SDK, NDK, Build Tools, and CMake match the versions above.
+- Check the first causal error in the GitHub Actions or Gradle log.
+- Do not delete Wine, Box64/FEX, graphics wrappers, audio, input, or runtime assets as a build-size shortcut. Trace their runtime dependencies first.
+- Device compatibility, sustained FPS, heat, and throttling require physical Android/MediaTek/Mali testing.
 
-## Rollback
+## Runtime data safety
 
-The optimization work is isolated in `feature/helio-g100-mali-optimization`. Checkout `main` to return to the imported upstream source; this workflow does not merge to main.
+RootFS and Wine prefixes are separate from imported game files and saves. Back up the active runtime and profile before migration or repair. Do not replace a user's RootFS with an unverified archive.

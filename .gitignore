@@ -3,11 +3,13 @@
 local.properties
 **/local.properties
 /.idea/
-.DS_Store
+/.DS_Store
 /build
 /captures
 .externalNativeBuild
 .cxx
+
+# Large runtime payloads are fetched or supplied separately.
 app/src/main/assets/imagefs.txz
 app/src/main/assets/imagefs.tzst
 app/src/main/assets/proton-9.0-x86_64.txz
@@ -24,10 +26,6 @@ app/src/main/assets/proton-9.0-arm64ec.tzst
 *.ap_
 *.dex
 output-metadata.json
-/app/antutu/
-/app/standard/
-/app/ludashi/
-/app/pubg/
 /app/build/
 build/
 bin/
@@ -39,4 +37,3 @@ bin/
 *.key
 *.p12
 *.pem
-

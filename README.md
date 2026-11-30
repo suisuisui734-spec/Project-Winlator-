@@ -1,166 +1,107 @@
 # NXFORGE FUSION
 
-<p align="center">
-  <strong>Universal PC Game Launcher for Android · ARM64</strong><br/>
-  <em>A game-library-first launcher with a native-style execution strategy.</em>
-</p>
+**Android-first ARM64 PC game launcher and Windows-compatibility runtime.**
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Android"/>
-  <img src="https://img.shields.io/badge/Architecture-ARM64--v8a-8B5CF6" alt="ARM64"/>
-  <img src="https://img.shields.io/badge/Execution-Native%20when%20available%20%7C%20Compatibility%20when%20needed-00B8D9" alt="Execution strategy"/>
-</p>
+NXFORGE FUSION puts the game library first. Import a Windows executable, keep settings with that game, and launch through the smallest compatible execution route available on the device.
 
-## Product
+## Product behavior
 
-NXFORGE FUSION is an Android-first **universal PC game launcher**. Its primary screen is the Game Library: organize PC games, keep game-specific launch profiles, select the appropriate execution route, and launch directly into a session.
+- **Game Library first:** imported games, artwork, search, sorting, play history, and per-game actions are the primary experience.
+- **Import without manual container setup:** select a game's `.exe` from shared internal storage. The launcher keeps the original executable path so files beside the executable remain available. It creates a default compatibility profile when an installed Windows runtime is available.
+- **Game-Only launch:** ordinary game shortcuts launch without opening an extra Wine Explorer desktop shell.
+- **Per-game settings:** supported display, graphics, audio, CPU-translation, environment, and controller options are stored with the game profile.
+- **Execution preflight:** a bounded PE check records CPU architecture, graphics API imports, and relevant Wine runtime capabilities. The result is shown as an execution-profile hint; it is not a guarantee that a game will run.
+- **RootFS-centered runtime:** the active compatibility filesystem is managed through RootFS paths. Runtime migration and repair must preserve game data, saves, prefixes, and recovery options.
+- **Diagnostics stay optional:** MaliForge GX diagnostics are developer/diagnostic facilities and are not required in the normal Game-Only launch path.
 
-The user-facing product is not a Windows desktop or a container manager. Runtime Profiles are an advanced compatibility tool used only when a game needs a distinct environment.
-
-## Native-style execution strategy
-
-The launcher prefers a real ARM64/native Android game build when one exists. Ordinary Windows x86/x64 games still need CPU and Windows API compatibility unless they have been separately ported or recompiled for Android. The current branch primarily provides that Windows compatibility execution backend; a general-purpose native porting engine is **not** implemented.
+## Execution model
 
 ```text
-Game Library
-    → Game Profile
-    → Execution Route Selector
-        → ARM64 native game provider (when a real native build exists)
-        → Windows compatibility provider (only when required)
-    → Android graphics driver
-    → GPU
+Android Game Library
+        |
+        v
+Per-game profile and executable preflight
+        |
+        v
+Execution route selection
+   |                         |
+   v                         v
+Real Android/ARM64       Windows compatibility
+native build             only when required
+   |                     Wine + Box64/FEX
+   |                     DXVK/VKD3D/WineD3D
+   |                         |
+   +------------+------------+
+                |
+                v
+       Android graphics driver
+                |
+                v
+               GPU
 ```
 
-The native-style goal is to remove duplicate wrappers, repeated setup work, and unnecessary background activity—not to delete compatibility components that a Windows game depends on. See [the universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md) and [runtime implementation/validation notes](docs/LEAN_DIRECT_RUNTIME.md).
+A real native route is available only when a compatible Android/ARM64 game build or game-specific port exists. Removing Wine or CPU translation does not convert an arbitrary Windows executable into an Android game. Windows games continue to need the compatibility components their binaries and APIs require.
 
+The lean-runtime rule is to remove duplicate or unnecessary work—not to remove required compatibility layers. A game may need Wine, Box64 or FEX, a Direct3D translator, audio/input bridges, and filesystem services. The launcher should activate only the components required by the selected route and preserve a safe fallback.
 
-### Integrated Runtime Components Center (planned)
+## Current implementation and limits
 
-The launcher is planned to own its runtime lifecycle in-app: one APK with a verified baseline runtime and a Runtime Components Center for optional runtime downloads, updates, repair, removal, and per-game selection. The initial packaging target is 150–250 MB, but this is a design target—not measured APK size. Proton 11 ARM64EC versions are candidates to validate; no version is confirmed as a universal default. Optional payloads should stay out of the APK, use private storage, and be installed transactionally with SHA-256 verification and rollback. Implementation and validation details: [Integrated Runtime Components Center](docs/INTEGRATED_RUNTIME_COMPONENTS_CENTER.md).
+- Platform: Android, primary host ABI `arm64-v8a`.
+- The current provider primarily executes Windows games through the existing compatibility backend.
+- The Add PC Game path currently maps executables from shared internal storage. Removable SD/USB volumes and arbitrary cloud document providers are not automatically mapped.
+- Automatic execution-profile detection reports evidence and compatibility hints. Full capability-driven route selection is still in progress.
+- MaliForge GX includes diagnostics and experimental graphics-runtime work. It is **not** a complete replacement Vulkan ICD or a universal game renderer.
+- The Runtime Components Center is a planned lifecycle manager. Optional runtime catalog installation, repair, and removal must be checksum-verified and transactional before being treated as production-ready.
+- Universal compatibility, native-equivalent performance, a 28–30 FPS result, and thermal improvements are not guaranteed. CI cannot replace sustained tests on physical MediaTek/Mali devices.
 
-## Current implementation status
+See:
+- [Universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md)
+- [Lean direct runtime design and current status](docs/LEAN_DIRECT_RUNTIME.md)
+- [RootFS migration safety](docs/ROOTFS_RUNTIME_MIGRATION.md)
+- [RootFS installation safety](docs/ROOTFS_INSTALL_SAFETY.md)
+- [Integrated Runtime Components Center plan](docs/INTEGRATED_RUNTIME_COMPONENTS_CENTER.md)
+- [Helio G100 audit](docs/HELIO_G100_AUDIT.md)
+- [MaliForge GX final audit](docs/MALIFORGE_GX_FINAL_AUDIT.md)
 
-- Game Library is the default home screen.
-- **Add PC Game** imports a `.exe` from shared internal storage and creates the first default Runtime Profile automatically when an installed Windows runtime is available.
-- **Add PC Game** imports a selected Windows `.exe` directly from shared internal storage, creates a default compatibility profile on first use when needed, and adds the game to the library without requiring manual profile setup.
-- Game-Only launch skips the extra Wine Explorer desktop shell for ordinary game shortcuts.
-- Every Windows game launch now resolves the shortcut through its profile drive map and runs a bounded PE preflight in release builds: CPU architecture, graphics DLL imports, and the selected Wine runtime's WoW64/ARM64EC capability are recorded per game.
-- The shortcut menu exposes **Automatic Execution Profile** with the detected runtime route, CPU translator, graphics API hints, and compatibility status.
-- Runtime Profiles are a secondary configuration surface.
-- Graphics-wrapper installation is cached and the effective route is capability-checked before DLL setup.
-- RAM Booster/LMK synthetic memory pressure has been removed.
-- The Android app identity is NXFORGE FUSION; the Universal package ID is `com.nxforge.fusion`.
-- The current execution backend still uses Windows compatibility components where required. This is not yet a general native ARM64 port system. The current Add PC Game picker maps executables from shared internal storage; removable-volume and arbitrary cloud-provider path mapping are not implemented.
+## Build
 
-**Build status, compatibility, FPS, temperatures, and stability must be confirmed by CI and physical-device tests. No native-equivalent performance claim is made without those tests.**
+The project uses JDK 17, Android SDK 34, Build Tools 35.0.0, NDK 29.0.14206865, and CMake 3.22.1.
 
-## Technical lineage
-
-This repository retains an existing ARM64 Windows-compatibility backend and gradually changes its front end and runtime architecture into a separate game launcher product. Internal source package names and some compatibility modules still reflect that legacy code lineage; they are implementation details, not the intended product experience.
-
-## Technical implementation details
-
-### Game Settings Center
-
-The Game Library exposes per-game launch settings for supported options: display size/mode, graphics path, audio, CPU translation preferences, environment variables, controls, and thermal policy. Settings are applied through the game's saved profile. The editor does not claim to understand every game's private INI format.
-
-### Lean execution backend
-
-The current Windows compatibility provider:
-- Skips the extra Wine Explorer desktop shell for ordinary Game-Only launches.
-- Checks graphics capability before installing/activating a selected wrapper.
-- Caches unchanged wrapper/Gladio/BCn payloads rather than decompressing on every launch.
-- Avoids advisory PE preflight and redundant `ldd` work in normal release launches.
-- Keeps required Wine, Box64/FEX, graphics, audio, input, and display components.
-- Has removed the synthetic RAM Booster/LMK-pressure feature.
-
-This reduces avoidable setup work and optional background activity. It is not proof of native execution or a measured FPS/temperature gain.
-
-### Graphics diagnostics status
-
-MaliForge GX remains an optional development diagnostics workstream, not a production game renderer.
-
-| Component | Status |
-|---|---|
-| Host Vulkan diagnostics and device/queue discovery | Implemented in code; CI validation |
-| Basic host Vulkan buffer-copy and offscreen image smoke tests | Implemented; device result depends on execution |
-| Guest Vulkan queue/present diagnostics | Opt-in diagnostic layer; per-game results require hardware testing |
-| Complete guest Vulkan renderer / replacement ICD | Not implemented or verified |
-| Full native game renderer | Not implemented |
-| Physical MediaTek/Mali device testing | Pending |
-
-Diagnostics are hidden from the normal navigation by default. They must not run as a required layer in the Universal Game-Only path.
-
-## Product roadmap
-
-- **Game Library:** import flows, artwork, search, sorting, play history, and stable shortcut lifecycle.
-- **Execution providers:** define a small provider contract separating genuine ARM64/native builds from Windows compatibility launches.
-- **Execution routing:** PE architecture and API import preflight is integrated; complete capability-driven backend selection and per-title validation remain in progress.
-- **Per-game profiles:** keep CPU, graphics, audio, controller, and display configuration attached to each game.
-- **Session management:** launch state, reliable child-process tracking, return-to-library behavior, and crash recovery.
-- **Device validation:** repeatable sustained-session benchmarks for FPS, 1% lows, frame times, CPU/GPU use, temperature, battery, and crashes.
-- **Native ports:** integrate only when a real Android/ARM64 game build or game-specific port is available.
-
-See [the universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md), [runtime implementation and validation](docs/LEAN_DIRECT_RUNTIME.md), and the documentation in [docs](docs/).
-
-## Technical provenance
-
-The current Windows compatibility backend descends from the Winlator Mali/Bionic source tree and selected upstream components. This is implementation lineage, not the intended NXFORGE user experience. Third-party components retain their respective licenses and attribution.
-
-Registered upstream references:
-- [Winlator Mali/Bionic](https://github.com/Pipetto-crypto/winlator) — source lineage for the current compatibility backend.
-- [Winlator Classic](https://github.com/brunodev85/winlator) — LGPL-2.1; runtime source reference for compatible components.
-- [GameNative](https://github.com/utkarshdalal/GameNative) — GPL-3.0; game-library and service-integration source reference.
-- [GameHub Lite](https://github.com/Producdevity/gamehub-lite) — reference-only; no license clearance for reuse of its code or patches.
-
-Submodules preserve provenance and reproducible source pins; they are not shipped as separate Android apps. See `upstream/UPSTREAMS.md` for clone, validation, synchronization, and license instructions.
-
-## Installation
-
-A verified NXFORGE FUSION release APK is not available yet. Do not treat an upstream Windows-compatibility app build as a NXFORGE release. When releases are published, use the repository **Releases** page and review device compatibility notes.
-
-## Build from source
+Clone the project with its required native dependency:
 
 ```bash
 git clone --recurse-submodules https://github.com/suisuisui734-spec/Project-Winlator-.git
 cd Project-Winlator-
+```
+
+The only direct submodule in this repository is `app/src/main/cpp/adrenotools`, which is required by the native CMake build. External project mirrors and reference repositories are not stored as submodules.
+
+Validate, test, lint, and build the Android ARM64 debug APK:
+
+```bash
+bash scripts/validate-source.sh
 ./gradlew :app:testUniversalDebugUnitTest :app:lintUniversalDebug
 ./gradlew :app:assembleUniversalDebug
 ```
 
-Use the CI workflow to confirm the active JDK, Android SDK, NDK, flavor, and APK output path. On Windows, use `gradlew.bat`.
+Expected debug APK directory:
 
-## Compatibility and testing
+```text
+app/build/outputs/apk/universal/debug/
+```
 
-- Platform: Android.
-- Primary host ABI: ARM64 (arm64-v8a).
-- A true native route requires a real compatible Android/ARM64 game build.
-- Windows x86/x64 game support depends on CPU translation, Windows APIs, graphics APIs, device drivers, and game-specific requirements.
-- CI validates source/build integration; it cannot replace physical-device testing.
-- No universal compatibility, native-equivalent FPS, or thermal guarantee is claimed.
+A CI artifact is a test build, not a release-signed APK. Release signing keys must remain outside the repository.
+
+## Source lineage and licensing
+
+The Windows-compatibility backend descends from the Winlator Mali/Bionic source lineage and contains third-party components with their own licenses and notices. See the source headers, bundled notices, and [LICENSE](LICENSE) before redistributing. Removing optional source-reference submodules does not remove third-party license or attribution obligations.
 
 ## Development principles
 
-Keep the normal user flow launcher-first. Hide internal compatibility machinery behind execution providers, avoid redundant runtime layers, preserve user game data, and make every optimization measurable and reversible.
-
-## Roadmap
-
-- [x] NXFORGE application branding and application ID for the Universal build.
-- [x] Game Library as the default home screen.
-- [x] Game-Only launch path without the extra Wine Explorer shell.
-- [x] Runtime Profiles moved to a secondary navigation section.
-- [x] Synthetic RAM-pressure booster removed.
-- [x] Universal native-style execution architecture documented.
-- [ ] Execution-provider contract and separate native/Windows compatibility providers.
-- [ ] Integrated Runtime Components Center: bundled baseline, verified optional catalog, install/update/repair/remove, and per-game runtime selection.
-- [ ] Automatic per-game CPU and graphics route selection.
-- [ ] Full physical-device validation on MediaTek/Mali hardware.
-- [ ] Verified NXFORGE APK release and game compatibility reports.
-
-## Credits
-
-NXFORGE FUSION uses third-party open-source components for its current Windows compatibility backend. Their copyright notices, license files, and upstream attributions must remain intact. Refer to source headers and bundled license files for the applicable terms.
-
----
-
-<p align="center"><strong>NXFORGE FUSION</strong><br/>Universal PC Game Launcher for Android</p>
+1. Keep the normal workflow launcher-first and Android-native.
+2. Keep required compatibility components; remove duplicate wrappers, redundant setup, and unnecessary background work.
+3. Keep runtime and game data separate, with verified migration and rollback.
+4. Make graphics and CPU routing capability-driven and reversible.
+5. Respect Android scheduling, memory reclamation, and thermal management.
+6. Measure FPS, frame pacing, utilization, temperature, battery, and stability on physical devices before claiming performance gains.
+7. Preserve upstream copyright notices and third-party licenses for every component that remains in the app.
