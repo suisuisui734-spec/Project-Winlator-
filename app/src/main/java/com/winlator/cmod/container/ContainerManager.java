@@ -155,7 +155,23 @@ public class ContainerManager {
 
             // Defaults here apply only to newly created containers. Existing
             // container files are loaded separately and retain their saved settings.
-            if (!data.has("emulator") || data.optString("emulator").trim().isEmpty()) {
+            String requestedWineVersion = data.optString("wineVersion", "");
+            if (requestedWineVersion.isEmpty()
+                    || com.winlator.cmod.core.WineInfo.isMainWineVersion(requestedWineVersion)) {
+                ContentProfile bundledProton = contentsManager.getProfileByEntryName(
+                        com.winlator.cmod.core.WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER);
+                if (bundledProton != null) {
+                    data.put("wineVersion",
+                            com.winlator.cmod.core.WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER);
+                } else if (requestedWineVersion.isEmpty()) {
+                    data.put("wineVersion",
+                            com.winlator.cmod.core.WineInfo.MAIN_WINE_VERSION.identifier());
+                }
+            }
+
+            if (!data.has("emulator") || data.optString("emulator").trim().isEmpty()
+                    || com.winlator.cmod.core.WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER
+                            .equals(data.optString("wineVersion"))) {
                 data.put("emulator", "Box64");
             }
             if (!data.has("box64Preset")) {
