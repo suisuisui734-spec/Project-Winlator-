@@ -31,7 +31,23 @@ public abstract class Box64PresetManager {
         String ucPrefix = prefix.toUpperCase(Locale.ENGLISH);
         EnvVars envVars = new EnvVars();
 
-        if (id.equals(Box64Preset.STABILITY)) {
+        if (id.equals(Box64Preset.PERFORMANCE_STABILITY)) {
+            // Balanced defaults: keep conservative flag correctness while enabling
+            // the low-risk DynaRec optimizations documented by upstream Box64.
+            envVars.put(ucPrefix+"_DYNAREC_SAFEFLAGS", "2");
+            envVars.put(ucPrefix+"_DYNAREC_FASTNAN", "1");
+            envVars.put(ucPrefix+"_DYNAREC_FASTROUND", "1");
+            envVars.put(ucPrefix+"_DYNAREC_X87DOUBLE", "1");
+            envVars.put(ucPrefix+"_DYNAREC_BIGBLOCK", "2");
+            envVars.put(ucPrefix+"_DYNAREC_STRONGMEM", "0");
+            envVars.put(ucPrefix+"_DYNAREC_FORWARD", "128");
+            envVars.put(ucPrefix+"_DYNAREC_CALLRET", "1");
+            if (ucPrefix.equals("BOX64")) {
+                // Leave AVX, MMAP32, aligned atomics and dirty-block handling at
+                // the binary's safe defaults; they vary by Box64 build and workload.
+            }
+        }
+        else if (id.equals(Box64Preset.STABILITY)) {
             envVars.put(ucPrefix+"_DYNAREC_SAFEFLAGS", "2");
             envVars.put(ucPrefix+"_DYNAREC_FASTNAN", "0");
             envVars.put(ucPrefix+"_DYNAREC_FASTROUND", "0");
@@ -165,6 +181,7 @@ public abstract class Box64PresetManager {
     public static ArrayList<Box64Preset> getPresets(String prefix, Context context) {
         ArrayList<Box64Preset> presets = new ArrayList<>();
         presets.add(new Box64Preset(Box64Preset.STABILITY, context.getString(R.string.stability)));
+        presets.add(new Box64Preset(Box64Preset.PERFORMANCE_STABILITY, context.getString(R.string.performance_stability)));
         presets.add(new Box64Preset(Box64Preset.COMPATIBILITY, context.getString(R.string.compatibility)));
         presets.add(new Box64Preset(Box64Preset.INTERMEDIATE, context.getString(R.string.intermediate)));
         presets.add(new Box64Preset(Box64Preset.PERFORMANCE, context.getString(R.string.performance)));
