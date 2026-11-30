@@ -1,73 +1,83 @@
 # Integrated Runtime Components Center
 
-## Goal
+## Current product decision
 
-Ship NXFORGE FUSION as one Android app that owns runtime lifecycle and offers an integrated Runtime Components Center. Users should not need to install a separate runtime-manager app. The launcher can bundle a small, verified baseline runtime and download optional runtime variants from a catalog.
+The default installation contains **one Android-compatible x86_64 Wine runtime packaged as a Proton component**. First-run setup installs it from the APK itself. A user does not need to open Wine Manager or download the default runtime.
 
-This is an implementation plan, not a claim that Proton/ARM64EC is already bundled or that Windows games run near-native on all devices.
+The selected package is **CachyOS Wine 11.0-20261005 for Android (x86_64)**, published by the Winlator skyNET components project as a Proton component. It is not an official Valve Proton build. It is rebuilt for Android/Bionic and intended to run with Box64.
 
-## Distribution model
+## Runtime package provenance
 
-- **APK baseline:** target compressed APK size 150–250 MB, subject to actual artifact measurement. Include launcher, manager UI, verified runtime manifest, and only the runtime payload selected as baseline.
-- **Private runtime storage:** install runtime payloads into app-private files storage. Never extract executable runtime components to shared storage.
-- **Optional catalog downloads:** install additional runtimes on demand. The APK stays relatively compact and users choose optional versions.
-- **Runtime data is separate from game data:** removing/updating a runtime must not remove game files, saves, profiles, or shortcuts.
-- **Install transaction:** download to temporary staging, validate manifest hash and size, extract safely, verify required files, then atomically activate. Keep prior working runtime for rollback.
-- **Repair:** verify installed files against manifest; repair missing/corrupt files without touching game content.
-- **Uninstall:** remove selected runtime only after confirmation and after checking active-profile references.
+- Release: https://github.com/skynetigor/winlator-skynet-components/releases/tag/proton-cachyos-11.0-20261005
+- Asset: `exp-cachyos-11.0-20261005-x86_64.wcp`
+- Published size: `60,715,604` bytes
+- SHA-256: `36de3c0418ac93267ff1df1cdca911b2c725bd8ad6af5b0c664659c2387296f7`
+- Package profile version code: `3`
+- Source Wine tree: https://github.com/CachyOS/wine-cachyos/commit/2ce6b44caa66a56ec99c7826ae564c088abc1b9f
+- Android patch series: https://github.com/skynetigor/proton-wine-cachyos/commit/50cb1c90c5a5f2cf7e1715adda708d5726b74754
 
-## Runtime catalog model
+The release notes identify Wine as LGPL-2.1-or-later and state the Android patches use the same terms. Keep source references and license notices in distributions. The package is third-party and experimental; the release notes report a successful container and game launch on one Samsung device, while other devices, broad game compatibility, audio/graphics coverage, and 32-bit game behavior remain unverified.
 
-Each catalog entry should include:
-- stable ID and display name
-- upstream and release tag/version
-- host ABI/device compatibility (ARM64 host; runtime variant such as ARM64EC or x86_64)
-- payload size and compressed size
-- download URI, SHA-256, license/attribution metadata
-- release channel (stable, experimental, fallback)
-- required and optional dependencies
-- install state, update state, and verified timestamp
+## Build-time packaging
 
-Do not ship a catalog entry as installable until its origin, license, checksum, and device compatibility are verified. Do not rely on UI labels alone to identify CPU/runtime architecture.
+- Gradle downloads the immutable release asset during APK build only when the generated asset cache does not already match.
+- The task checks both the exact byte count and SHA-256 before accepting the file.
+- The WCP is added under `assets/bundled_runtime/` and stored without extra APK compression because the WCP is already compressed.
+- The final APK size must be measured from the build artifact; the runtime payload alone adds about 57.9 MiB before APK/container overhead.
+- A successful build requires network access to the pinned GitHub release unless a previously verified generated asset is already present.
 
-## Proposed default policy
+This is a build-server/build-machine download, not a phone download. After installation, runtime extraction and container creation are local operations and work without contacting the runtime catalog.
 
-- Keep **Automatic** as per-game default: choose among installed, verified runtime versions based on architecture and capability checks.
-- **Stable baseline:** Proton 11.0-2 ARM64EC is a candidate for validation, not a confirmed compatible universal default.
-- **Experimental:** Proton 11.0-3 ARM64EC should be opt-in until repeatable device/game validation.
-- **Fallback:** GE-Proton ARM64EC and Proton 10 ARM64EC are catalog candidates only after their packaging, license, checksum, and device-specific requirements are confirmed.
-- Do not bundle x86_64 runtime payloads in the ARM64 APK by default; expose them only for explicit compatibility needs.
-- Runtime selection must never override game-specific CPU, graphics, or Windows API requirements without capability checks.
+## First-run installation
 
-## Runtime Components Center UI
+1. Wait until the app's RootFS is valid and at the required version.
+2. If there are no user containers, check for the exact bundled runtime profile.
+3. If it is not installed, extract the WCP from APK assets into app-private cache staging.
+4. Validate that it is a Proton profile, x86_64 (not ARM64EC), version code 3, with the required Wine executable, libraries, and prefix pack.
+5. Register the runtime under the app-private Proton contents directory.
+6. Create and activate `Container-1` using the bundled runtime, Box64, the balanced preset, and 960×544.
+7. Mark first-run setup complete. Existing containers are not replaced or migrated.
 
-The user-facing page should provide:
-- filters by component type, architecture, release channel, and catalog source
-- search and sort by release/date/name/size
-- entry cards with version, ABI, size, source, and installed status
-- actions: Install, Update, Repair, Remove, Set as default, Details
-- progress, pause/resume when supported, cancel, integrity verification, failure and retry states
-- import runtime archive from a user-selected file with validation
-- per-game runtime selection and Auto profile
+The automatic setup path never calls the remote Wine catalog. The manual Wine Manager remains available elsewhere in the app for users who explicitly choose to manage other content.
 
-No unverified direct-download buttons. Use a maintained manifest with immutable release assets and checksum verification.
+## Box64 performance and stability profile
 
-## Runtime execution and compatibility
+New containers with no explicit emulator use Box64. New containers with no explicit Box64 preset use **Performance + Stability**. Existing saved container configurations are loaded separately and retain their stored choices.
 
-Keep the execution provider contract narrow. A runtime provider exposes availability, supported host ABI, capability probe, per-game profile, launch, session tracking, and error reporting. Runtime components must be isolated and loaded only by the provider that needs them. Do not introduce duplicate wrappers or parallel compatibility stacks just to bundle components.
+The balanced profile sets:
 
-Bundling is a distribution/integration change; it does not itself reduce translation overhead or guarantee FPS, stability, heat, or compatibility improvements. Measure sustained game sessions on physical Android/MediaTek devices.
+| Box64 variable | Value | Intent |
+|---|---:|---|
+| `BOX64_DYNAREC_SAFEFLAGS` | `2` | Keep conservative flag handling |
+| `BOX64_DYNAREC_FASTNAN` | `1` | Use faster NaN handling |
+| `BOX64_DYNAREC_FASTROUND` | `1` | Use faster rounding path |
+| `BOX64_DYNAREC_X87DOUBLE` | `1` | Preserve x87 double-precision behavior |
+| `BOX64_DYNAREC_BIGBLOCK` | `2` | Use upstream default block size |
+| `BOX64_DYNAREC_STRONGMEM` | `0` | Avoid extra strong-memory barriers |
+| `BOX64_DYNAREC_FORWARD` | `128` | Keep bounded forward translation |
+| `BOX64_DYNAREC_CALLRET` | `1` | Enable CALL/RET fast path |
 
-## Build and release validation
+The preset intentionally does not force AVX, MMAP32, dirty-block handling, or aligned atomics. Their suitability depends on the specific Box64 build, CPU, and game. The profile is a conservative optimization starting point, not a guaranteed FPS increase. FASTNAN and FASTROUND trade some edge-case numeric behavior for speed; games that misbehave can use the separate Stability or Compatibility profiles.
 
-- APK artifact size measured in CI and published with release notes.
-- Runtime manifest and bundled archive checksums verified.
-- Unit tests for catalog parsing, ABI filtering, install-state transitions, checksum mismatch, rollback, repair, uninstall reference safety, and profile resolution.
-- Verify APK packaging excludes optional runtimes and unused host architectures.
-- Verify first-run install/recovery with a clean app-private directory.
-- Device test baseline and fallback game profiles for launch, crash, sustained FPS/frame time, CPU/GPU utilization, temperature, battery, and storage.
-- Preserve upstream license notices for every bundled runtime component; confirm distribution terms before publishing.
+No overclocking, CPU affinity forcing, or thermal-policy bypass is added. The Android scheduler and thermal manager remain in control.
 
-## Status
+## Graphics and device constraints
 
-Design and packaging target only. Bundled Proton payload, catalog download implementation, install/repair UI, APK size, and physical-device validation remain unimplemented until code and CI artifacts confirm them.
+- Existing DXVK, WineD3D, and VKD3D components remain selectable based on game API requirements.
+- The app must not assume Adreno Turnip drivers work on the Infinix Hot 50 4G's Mali-G57 MC2.
+- No universal graphics wrapper is forced on every title.
+- The initial container resolution is 960×544 as a low-cost baseline; the actual best setting depends on the game and frame pacing.
+- Proton/Wine and Box64 do not remove GPU-driver, Vulkan-version, memory, DRM, anti-cheat, or game-specific compatibility limits.
+
+## Validation status
+
+Code integration is present on the feature branch, but no APK build or physical-device test is claimed yet. Required checks:
+
+- Run `testUniversalDebugUnitTest`, lint, and APK assembly.
+- Inspect APK assets and verify the packaged WCP size and SHA-256.
+- Clean-install the APK with the device offline; verify first-run local extraction and container creation.
+- Verify the created container resolves the installed runtime path and unpacks its prefix pack.
+- On the Infinix Hot 50 4G, test several games and capture launch success, crash rate, average FPS, 1% lows, frame-time consistency, CPU/GPU utilization, thermal trend, and memory use.
+- Check legacy containers with missing/older fields to ensure no silent runtime migration occurs.
+
+No broad old/new game compatibility claim or performance percentage should be made until those tests pass.
