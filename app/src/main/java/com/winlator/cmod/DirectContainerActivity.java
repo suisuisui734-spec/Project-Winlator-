@@ -36,6 +36,8 @@ public final class DirectContainerActivity extends AppCompatActivity {
     public static final String PREFS_NAME = "direct_container_boot";
     public static final String KEY_LAST_CONTAINER_ID = "last_container_id";
     public static final String KEY_LAST_FAILED_CONTAINER_ID = "last_failed_container_id";
+    public static final String KEY_PENDING_CONTAINER_ID = "pending_container_id";
+    public static final String KEY_PENDING_CONTAINER_LAUNCH_TIME = "pending_container_launch_time";
     private static final String TAG = "DirectContainerBoot";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -52,6 +54,12 @@ public final class DirectContainerActivity extends AppCompatActivity {
     }
 
     private void resolveAndLaunchContainer() {
+        String previousFailure = com.winlator.cmod.logs.SessionLog.capturePendingContainerExit(getApplicationContext());
+        if (previousFailure != null) {
+            openSetup(previousFailure);
+            return;
+        }
+
         try {
             if (!hasRequiredStorageAccess()) {
                 openSetup("Izinkan akses penyimpanan agar container dan file game dapat digunakan.");
@@ -93,6 +101,10 @@ public final class DirectContainerActivity extends AppCompatActivity {
             mainHandler.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 setStatus("Membuka container...");
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                        .putInt(KEY_PENDING_CONTAINER_ID, containerId)
+                        .putLong(KEY_PENDING_CONTAINER_LAUNCH_TIME, System.currentTimeMillis())
+                        .apply();
                 Intent intent = new Intent(this, XServerDisplayActivity.class);
                 intent.putExtra("container_id", containerId);
                 intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
