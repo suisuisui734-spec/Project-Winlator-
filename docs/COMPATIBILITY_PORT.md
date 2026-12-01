@@ -64,7 +64,7 @@ These are heuristics, not per-game benchmark results. PE architecture and import
 
 - x86_64 executables are routed to the configured 64-bit Wine compatibility runtime.
 - x86 executables require a detected WoW64-capable Wine runtime. Box64 or FEXCore alone does not provide the missing Wine 32-bit support files.
-- ARM64EC is excluded from the selected NXFORGE compatibility policy because the chosen target path is standard x86_64 Wine/Proton plus Box64.
+- ARM64EC is excluded from the selected NXFORGE compatibility policy. If the selected container points to an ARM64EC Wine runtime, the launcher stops before starting the session and asks the user to select a standard x86_64 Wine/Proton runtime with Box64.
 - Unknown or unsupported PE formats are recorded as unsupported by the planning layer. The existing launch path remains available; the planner does not claim the game is compatible.
 
 A capability result is not a guarantee that Wine can successfully launch every game. Runtime libraries, prefix state, DRM, launchers, anti-cheat, and individual game behavior still matter.
