@@ -110,44 +110,36 @@ android {
     sourceSets {
         main {
             assets {
+                // Keep only required Direct baseline archives. Paths are relative to assets root.
                 exclude 'imagefs.tzst'
-
-                // One validated Box64 build is the default direct x86_64 route.
-                exclude '**/box64/box64-0.3.7.tzst'
-                exclude '**/wowbox64/**'
-                exclude '**/fexcore/**'
-
-                // Keep the default DXVK 1.7.2 payload; additional DXVK/VKD3D builds are on-demand.
-                exclude '**/dxwrapper/d8vk-1.0.tzst'
-                exclude '**/dxwrapper/dxvk-1.5.5.tzst'
-                exclude '**/dxwrapper/dxvk-1.5.5-async.tzst'
-                exclude '**/dxwrapper/dxvk-1.7-async.tzst'
-                exclude '**/dxwrapper/dxvk-1.7.3-async.tzst'
-                exclude '**/dxwrapper/dxvk-1.9.3.tzst'
-                exclude '**/dxwrapper/dxvk-1.10.3.tzst'
-                exclude '**/dxwrapper/dxvk-1.10.3-async.tzst'
-                exclude '**/dxwrapper/dxvk-1.11.1-sarek.tzst'
-                exclude '**/dxwrapper/dxvk-1.12.1-sarek.tzst'
-                exclude '**/dxwrapper/dxvk-v2.3.1-stripped.tzst'
-                exclude '**/dxwrapper/vkd3d-2.8.tzst'
-                exclude '**/dxwrapper/vkd3d-2.14.1.tzst'
-
-                // Infinix Hot 50 4G uses Mali. Keep its Wrapper ICD and support layers;
-                // omit Adreno/Turnip and alternate wrapper bundles from this device-focused APK.
-                exclude '**/graphics_driver/adrenotools-*.tzst'
-                exclude '**/graphics_driver/wrapper-1.1.tzst'
-                exclude '**/graphics_driver/wrapper-v2.tzst'
-                exclude '**/graphics_driver/wrapper-leegao.tzst'
-                exclude '**/graphics_driver/wrapper-gamenative.tzst'
-                exclude '**/graphics_driver/leegao_bcn_legacy.tzst'
-
-                // Keep PulseAudio-GN, the default audio backend.
-
-                // The default prefix uses Direct3D + VC runtime; other WinComponents stay on demand.
+                exclude 'box64/box64-0.3.7.tzst'
+                exclude 'wowbox64/**'
+                exclude 'fexcore/**'
+                // Keep default DXVK 1.7.2; other versions are optional.
+                exclude 'dxwrapper/d8vk-1.0.tzst'
+                exclude 'dxwrapper/dxvk-1.5.5.tzst'
+                exclude 'dxwrapper/dxvk-1.5.5-async.tzst'
+                exclude 'dxwrapper/dxvk-1.7-async.tzst'
+                exclude 'dxwrapper/dxvk-1.7.3-async.tzst'
+                exclude 'dxwrapper/dxvk-1.9.3.tzst'
+                exclude 'dxwrapper/dxvk-1.10.3.tzst'
+                exclude 'dxwrapper/dxvk-1.10.3-async.tzst'
+                exclude 'dxwrapper/dxvk-1.11.1-sarek.tzst'
+                exclude 'dxwrapper/dxvk-1.12.1-sarek.tzst'
+                exclude 'dxwrapper/dxvk-v2.3.1-stripped.tzst'
+                exclude 'dxwrapper/vkd3d-2.8.tzst'
+                exclude 'dxwrapper/vkd3d-2.14.1.tzst'
+                // Mali device: omit Adreno/Turnip and optional Wrapper bundles.
+                exclude 'graphics_driver/adrenotools-v819.tzst'
+                exclude 'graphics_driver/adrenotools-turnip25.1.0.tzst'
+                exclude 'graphics_driver/wrapper-1.1.tzst'
+                exclude 'graphics_driver/wrapper-v2.tzst'
+                exclude 'graphics_driver/wrapper-leegao.tzst'
+                exclude 'graphics_driver/wrapper-gamenative.tzst'
+                exclude 'graphics_driver/leegao_bcn_legacy.tzst'
             }
         }
     }
-
     signingConfigs {
         release {
             def props = new Properties()
