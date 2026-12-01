@@ -13,14 +13,23 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public abstract class ProcessHelper {
     private static final String TAG = "ProcessHelper";
     public static final boolean PRINT_DEBUG = BuildConfig.DEBUG;
     private static final ArrayList<Callback<String>> debugCallbacks = new ArrayList<>();
+    // Capture only bounded child output for tracked launches and publish it only on failure.
+    private static final int MAX_FAILURE_OUTPUT_LINES = 80;
+    private static final int MAX_FAILURE_OUTPUT_LINE_LENGTH = 1200;
+    private static final Deque<String> failureOutput = new ArrayDeque<>();
+    private static final Object failureOutputLock = new Object();
     private static final byte SIGCONT = 18;
     private static final byte SIGSTOP = 19;
     private static final byte SIGTERM = 15;
@@ -117,6 +126,12 @@ public abstract class ProcessHelper {
         // Environment values can contain secrets. Log only the command in debug builds.
         debugLog("Starting child command: " + command);
 
+        // A termination callback means the caller tracks this process (Wine/Box64 or a prefix-update
+        // helper). Drain its pipes into a small ring buffer so a non-zero exit can be diagnosed even
+        // when optional Wine/Box64 debug logging is disabled. Successful launches discard the buffer.
+        final boolean captureFailureOutput = terminationCallback != null;
+        if (captureFailureOutput) clearFailureOutput();
+
         // Store env vars for future use
         EnvironmentManager.setEnvVars(envp);
 
@@ -124,16 +139,25 @@ public abstract class ProcessHelper {
         try {
             debugLog("Splitting command: " + command);
             String[] splitCommand = splitCommand(command);
+            if (splitCommand.length == 0 || splitCommand[0] == null || splitCommand[0].isEmpty()) {
+                throw new IOException("The runtime launch command is empty.");
+            }
             debugLog("Split command result: " + Arrays.toString(splitCommand));
             debugLog("Starting process...");
             ProcessBuilder pb = new ProcessBuilder(splitCommand);
             pb.directory(workingDir);
             pb.environment().putAll(EnvironmentManager.getEnvVars());
-            if (debugCallbacks.isEmpty()) {
-                File null_file = new File("/dev/null");
-                pb.redirectError(null_file);
-                pb.redirectOutput(null_file);
+
+            boolean hasDebugCallbacks;
+            synchronized (debugCallbacks) {
+                hasDebugCallbacks = !debugCallbacks.isEmpty();
             }
+            if (!hasDebugCallbacks && !captureFailureOutput) {
+                File nullFile = new File("/dev/null");
+                pb.redirectError(nullFile);
+                pb.redirectOutput(nullFile);
+            }
+
             java.lang.Process process = pb.start();
 
             // Accessing hidden field
@@ -144,16 +168,20 @@ public abstract class ProcessHelper {
             pidField.setAccessible(false);
             debugLog("Process started with pid: " + pid);
 
-            if (!debugCallbacks.isEmpty()) {
-                createDebugThread(process.getInputStream());
-                createDebugThread(process.getErrorStream());
+            if (hasDebugCallbacks || captureFailureOutput) {
+                CountDownLatch readersDone = captureFailureOutput ? new CountDownLatch(2) : null;
+                createDebugThread(process.getInputStream(), captureFailureOutput, "stdout", readersDone);
+                createDebugThread(process.getErrorStream(), captureFailureOutput, "stderr", readersDone);
+                if (terminationCallback != null) {
+                    createWaitForThread(process, terminationCallback, readersDone, captureFailureOutput);
+                }
+            } else if (terminationCallback != null) {
+                createWaitForThread(process, terminationCallback, null, false);
             }
-
-            if (terminationCallback != null) createWaitForThread(process, terminationCallback);
-
         }
         catch (Exception e) {
-            Log.e("ProcessHelper", "Error executing command: " + command, e);
+            clearFailureOutput();
+            Log.e(TAG, "Error executing command: " + command, e);
         }
         return pid;
     }
@@ -179,12 +207,17 @@ public abstract class ProcessHelper {
         if (PRINT_DEBUG) Log.d(TAG, message);
     }
 
-    private static void createDebugThread(final InputStream inputStream) {
+    private static void createDebugThread(
+            final InputStream inputStream,
+            final boolean captureForFailure,
+            final String streamName,
+            final CountDownLatch readersDone) {
         AppExecutors.executeBackground(() -> {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     if (PRINT_DEBUG) System.out.println(line);
+                    if (captureForFailure) appendFailureOutput(streamName + ": " + line);
                     synchronized (debugCallbacks) {
                         if (!debugCallbacks.isEmpty()) {
                             for (Callback<String> callback : debugCallbacks) callback.call(line);
@@ -193,24 +226,73 @@ public abstract class ProcessHelper {
                 }
             }
             catch (IOException e) {
-                Log.e("ProcessHelper", "Error in debug thread", e);
+                Log.e(TAG, "Error reading child " + streamName, e);
+            } finally {
+                if (readersDone != null) readersDone.countDown();
             }
         });
     }
 
-    private static void createWaitForThread(java.lang.Process process, final Callback<Integer> terminationCallback) {
-        AppExecutors.executeBackground(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    int status = process.waitFor();
-                    terminationCallback.call(status);
+    private static void createWaitForThread(
+            java.lang.Process process,
+            final Callback<Integer> terminationCallback,
+            final CountDownLatch readersDone,
+            final boolean captureForFailure) {
+        AppExecutors.executeBackground(() -> {
+            try {
+                int status = process.waitFor();
+                if (readersDone != null) {
+                    try {
+                        // Let both pipes reach EOF before emitting the failure report.
+                        readersDone.await(1500, TimeUnit.MILLISECONDS);
+                    } catch (InterruptedException error) {
+                        Thread.currentThread().interrupt();
+                    }
                 }
-                catch (InterruptedException e) {
-                    Log.e("ProcessHelper", "Error waiting for process termination", e);
+                if (captureForFailure) {
+                    if (status != 0) dumpFailureOutput(status);
+                    clearFailureOutput();
                 }
+                terminationCallback.call(status);
+            }
+            catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                Log.e(TAG, "Error waiting for child process termination", e);
+            } catch (Throwable error) {
+                Log.e(TAG, "Child process termination callback failed", error);
             }
         });
+    }
+
+    private static void appendFailureOutput(String line) {
+        if (line == null) return;
+        String boundedLine = line.length() > MAX_FAILURE_OUTPUT_LINE_LENGTH
+                ? line.substring(0, MAX_FAILURE_OUTPUT_LINE_LENGTH) + "…"
+                : line;
+        synchronized (failureOutputLock) {
+            while (failureOutput.size() >= MAX_FAILURE_OUTPUT_LINES) failureOutput.removeFirst();
+            failureOutput.addLast(boundedLine);
+        }
+    }
+
+    private static void dumpFailureOutput(int status) {
+        ArrayList<String> lines = new ArrayList<>();
+        synchronized (failureOutputLock) {
+            lines.addAll(failureOutput);
+        }
+        Log.e(TAG, "Tracked Wine/Box64 child exited with code " + status
+                + "; last " + lines.size() + " stdout/stderr lines follow.");
+        if (lines.isEmpty()) {
+            Log.e(TAG, "Child produced no captured stdout/stderr before exit.");
+            return;
+        }
+        for (String line : lines) Log.e(TAG, "Child[" + status + "] " + line);
+    }
+
+    private static void clearFailureOutput() {
+        synchronized (failureOutputLock) {
+            failureOutput.clear();
+        }
     }
 
     public static void removeAllDebugCallbacks() {
