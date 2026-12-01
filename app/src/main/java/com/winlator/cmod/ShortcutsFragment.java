@@ -33,6 +33,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SearchView;
 import androidx.core.widget.TextViewCompat;
@@ -60,6 +61,8 @@ import com.winlator.cmod.core.CommunityConfigUtils;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.StringUtils;
 import com.winlator.cmod.core.ImageUtils;
+import com.winlator.cmod.execution.CompatibilityPortProfile;
+import com.winlator.cmod.execution.CompatibilityPortRouter;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -84,6 +87,26 @@ public class ShortcutsFragment extends Fragment {
     private static final int REQUEST_CODE_CUSTOM_HERO_ART = 6;
     private static final int REQUEST_CODE_IMPORT_SHORTCUT = 1002;
     private static final int REQUEST_CODE_ADD_PC_GAME = 1003;
+
+    private File pendingRuntimeExecutable;
+    private String pendingRuntimeDosPath;
+    private final WineDownloader.BundledRuntimeSetupListener bundledRuntimeSetupListener =
+            (ready, message) -> {
+                File executable = pendingRuntimeExecutable;
+                String dosPath = pendingRuntimeDosPath;
+                pendingRuntimeExecutable = null;
+                pendingRuntimeDosPath = null;
+                if (!isAdded() || getContext() == null) return;
+                if (!ready) {
+                    Toast.makeText(getContext(),
+                            "The built-in Proton 11 runtime is not ready: " + message,
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (executable != null && dosPath != null) {
+                    ensureRuntimeProfileAndAddGame(executable, dosPath);
+                }
+            };
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -468,13 +491,18 @@ public class ShortcutsFragment extends Fragment {
         Context context = getContext();
         if (context == null || manager == null || executable == null || !executable.isFile()) return;
 
+        ContentsManager contentsManager = new ContentsManager(context);
+        contentsManager.syncContents();
         List<String> installedWine = WineDownloader.getInstalledWineVersions(context);
         ArrayList<Container> profiles = new ArrayList<>(manager.getContainers());
 
-        // Reuse only a profile whose Wine runtime, prefix and shared-storage drive are usable.
+        // Reuse only a working standard x86_64 + Box64 profile. Legacy ARM64EC
+        // containers remain untouched but are not selected for this NXFORGE route.
         for (Container profile : profiles) {
             if (profile == null
                     || !installedWine.contains(profile.getWineVersion())
+                    || !isStandardX64Runtime(profile.getWineVersion())
+                    || !"box64".equalsIgnoreCase(profile.getEmulator())
                     || !hasSharedStorageDrive(profile)) continue;
             File winePrefix = new File(profile.getRootDir(), ".wine/drive_c");
             if (winePrefix.isDirectory()) {
@@ -482,26 +510,24 @@ public class ShortcutsFragment extends Fragment {
                 return;
             }
         }
-        if (installedWine.isEmpty()) {
-            Toast.makeText(context,
-                    "A Windows runtime is needed for Windows PC games. Install a Wine/Proton runtime to continue.",
-                    Toast.LENGTH_LONG).show();
-            WineDownloader.showDownloadDialog(getActivity(),
-                    () -> ensureRuntimeProfileAndAddGame(executable, dosPath));
-            return;
-        }
-
-        ContentsManager contentsManager = new ContentsManager(context);
-        contentsManager.syncContents();
 
         String selectedWine = chooseDefaultWineVersion(installedWine);
-        WineInfo wineInfo = WineInfo.fromIdentifier(context, contentsManager, selectedWine);
-        boolean arm64Ec = wineInfo.isArm64EC();
+        if (selectedWine == null) {
+            Activity activity = getActivity();
+            if (activity == null) return;
+            pendingRuntimeExecutable = executable;
+            pendingRuntimeDosPath = dosPath;
+            Toast.makeText(context,
+                    "Preparing the built-in Proton 11 runtime from the APK. No Wine Manager download is required.",
+                    Toast.LENGTH_LONG).show();
+            WineDownloader.ensureBundledRuntimeReady(activity, bundledRuntimeSetupListener);
+            return;
+        }
 
         try {
             JSONObject data = new JSONObject();
             data.put("name", "Default Game Profile");
-            data.put("screenSize", Container.DEFAULT_SCREEN_SIZE);
+            data.put("screenSize", "960x544");
             data.put("envVars", Container.DEFAULT_ENV_VARS);
             data.put("cpuList", Container.getFallbackCPUList());
             data.put("cpuListWoW64", Container.getFallbackCPUListWoW64());
@@ -510,16 +536,14 @@ public class ShortcutsFragment extends Fragment {
             data.put("dxwrapper", Container.DEFAULT_DXWRAPPER);
             data.put("dxwrapperConfig", Container.DEFAULT_DXWRAPPERCONFIG);
             data.put("audioDriver", Container.DEFAULT_AUDIO_DRIVER);
-            data.put("emulator", arm64Ec ? "FEXCore" : "Box64");
+            data.put("emulator", "Box64");
+            data.put("box64Version", DefaultVersion.BOX64);
+            data.put("box64Preset", Box64Preset.PERFORMANCE_STABILITY);
             data.put("wincomponents", Container.DEFAULT_WINCOMPONENTS);
             data.put("drives", Container.DEFAULT_DRIVES);
             data.put("showFPS", false);
             data.put("fullscreenStretched", false);
             data.put("startupSelection", Container.STARTUP_SELECTION_ESSENTIAL);
-            data.put("box64Version", arm64Ec ? DefaultVersion.WOWBOX64 : DefaultVersion.BOX64);
-            data.put("box64Preset", Box64Preset.COMPATIBILITY);
-            data.put("fexcoreVersion", DefaultVersion.FEXCORE);
-            data.put("fexcorePreset", FEXCorePreset.INTERMEDIATE);
             data.put("desktopTheme", WineThemeManager.DEFAULT_DESKTOP_THEME);
             data.put("wineVersion", selectedWine);
             data.put("midiSoundFont", "");
@@ -530,7 +554,8 @@ public class ShortcutsFragment extends Fragment {
             extraData.put("screenAlignment", "0");
             data.put("extraData", extraData);
 
-            Toast.makeText(context, "Preparing the default game runtime…", Toast.LENGTH_SHORT).show();
+            Toast.makeText(context, "Preparing the game's Proton 11 + Box64 profile…",
+                    Toast.LENGTH_SHORT).show();
             manager.createContainerAsync(data, contentsManager, profile -> {
                 if (profile == null) {
                     Toast.makeText(getContext(), R.string.default_profile_create_failed, Toast.LENGTH_LONG).show();
@@ -548,6 +573,12 @@ public class ShortcutsFragment extends Fragment {
         } catch (JSONException e) {
             Toast.makeText(context, R.string.default_profile_create_failed, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private boolean isStandardX64Runtime(String runtimeIdentifier) {
+        if (runtimeIdentifier == null) return false;
+        String normalized = runtimeIdentifier.toLowerCase(Locale.ROOT);
+        return normalized.contains("x86_64") && !normalized.contains("arm64ec");
     }
 
     private boolean hasSharedStorageDrive(Container profile) {
@@ -569,12 +600,14 @@ public class ShortcutsFragment extends Fragment {
     }
 
     private String chooseDefaultWineVersion(List<String> installed) {
-        String preferred = WineInfo.MAIN_WINE_VERSION.identifier();
-        if (installed.contains(preferred)) return preferred;
-        for (String version : installed) {
-            if (version != null && version.toLowerCase(Locale.ROOT).endsWith("arm64ec")) return version;
+        String bundled = WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER;
+        if (installed != null && installed.contains(bundled)) return bundled;
+        if (installed != null) {
+            for (String version : installed) {
+                if (isStandardX64Runtime(version)) return version;
+            }
         }
-        return installed.get(0);
+        return null;
     }
 
     private void addGameShortcut(File executable, String dosPath, Container profile) {
@@ -970,6 +1003,11 @@ public class ShortcutsFragment extends Fragment {
             listItemMenu.inflate(R.menu.shortcut_popup_menu);
 
             Menu menu = listItemMenu.getMenu();
+            MenuItem fallbackItem = menu.findItem(R.id.shortcut_apply_compatibility_fallback);
+            if (fallbackItem != null) {
+                fallbackItem.setVisible(shortcut != null
+                        && !shortcut.getExtra(CompatibilityPortProfile.EXTRA_NEXT_FALLBACK_PRESET).isEmpty());
+            }
             int accent = ThemeManager.getAccentColor(context);
             for (int i = 0; i < menu.size(); i++) {
                 MenuItem item = menu.getItem(i);
@@ -982,7 +1020,17 @@ public class ShortcutsFragment extends Fragment {
 
             listItemMenu.setOnMenuItemClickListener((menuItem) -> {
                 int itemId = menuItem.getItemId();
-                if (itemId == R.id.shortcut_game_profile) {
+                if (itemId == R.id.shortcut_configure_compatibility_port) {
+                    showCompatibilityPortDialog(context, shortcut);
+                }
+                else if (itemId == R.id.shortcut_apply_compatibility_fallback) {
+                    String applied = CompatibilityPortProfile.applyNextFallback(shortcut);
+                    Toast.makeText(context,
+                            applied == null ? "No compatibility fallback is available yet."
+                                    : "Fallback applied: " + applied + ". Test the next launch and compare stability.",
+                            Toast.LENGTH_LONG).show();
+                }
+                else if (itemId == R.id.shortcut_game_profile) {
                     com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.show(context, shortcut);
                 }
                 else if (itemId == R.id.shortcut_execution_profile) {
@@ -1088,30 +1136,106 @@ public class ShortcutsFragment extends Fragment {
             });
         }
 
+        private void showCompatibilityPortDialog(Context context, Shortcut shortcut) {
+            if (context == null || shortcut == null) return;
+
+            CompatibilityPortProfile.Mode[] modes = CompatibilityPortProfile.Mode.values();
+            String[] labels = new String[modes.length];
+            int selectedIndex = 0;
+            String savedMode = shortcut.getExtra(CompatibilityPortProfile.EXTRA_MODE,
+                    CompatibilityPortProfile.Mode.AUTOMATIC.storedValue);
+            for (int i = 0; i < modes.length; i++) {
+                labels[i] = modes[i].displayName;
+                if (modes[i].storedValue.equalsIgnoreCase(savedMode)) selectedIndex = i;
+            }
+
+            final int[] selected = {selectedIndex};
+            new AlertDialog.Builder(context)
+                    .setTitle("NXFORGE Compatibility Engine · " + shortcut.name)
+                    .setMessage("NXFORGE analyzes the PE architecture and imported graphics libraries, then chooses a conservative per-game Box64 preset. The game still runs through the installed Wine/Proton and Box64 stack. Vulkan capability fallback remains separate. A non-zero exit can offer a manual fallback; it is not automatically treated as a crash.")
+                    .setSingleChoiceItems(labels, selectedIndex, (dialog, which) -> selected[0] = which)
+                    .setPositiveButton("Apply", (dialog, which) -> {
+                        CompatibilityPortProfile.apply(shortcut, modes[selected[0]]);
+                        Toast.makeText(context,
+                                "Compatibility Port profile saved. It will be used on the next launch.",
+                                Toast.LENGTH_LONG).show();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        }
+
         private void showExecutionProfile(Shortcut shortcut) {
             if (shortcut == null || getContext() == null) return;
-            String route = shortcut.getExtra("nxforge_execution_route", "Not analyzed yet");
+            String route = shortcut.getExtra("nxforge_execution_route", "COMPATIBILITY_PORT (not launched yet)");
             String supported = shortcut.getExtra("nxforge_execution_supported", "Pending first launch");
             String reason = shortcut.getExtra("nxforge_execution_reason",
-                    "Launch this game once so NXFORGE can inspect its PE architecture and available runtime files.");
-            String cpu = shortcut.getExtra("nxforge_cpu_translator", shortcut.container.getEmulator());
-            String graphics = shortcut.getExtra("nxforge_graphics_apis", "Not detected");
-            String message = "AUTOMATIC EXECUTION PROFILE\n\n"
-                    + "Route: " + route + "\n"
+                    "The original Windows executable is launched through the existing compatibility runtime.");
+            String cpu = shortcut.getExtra("emulator",
+                    shortcut.container != null ? shortcut.container.getEmulator() : "Unavailable");
+            String box64 = shortcut.getExtra(CompatibilityPortProfile.EXTRA_EFFECTIVE_PRESET,
+                    shortcut.getExtra("box64Preset",
+                            shortcut.container != null ? shortcut.container.getBox64Preset() : "Not configured"));
+            String graphics = shortcut.getExtra("nxforge_effective_dx_wrapper",
+                    shortcut.getExtra("dxwrapper",
+                            shortcut.container != null ? shortcut.container.getDXWrapper() : "Not configured"));
+            String graphicsApis = shortcut.getExtra("nxforge_graphics_apis", "Not analyzed");
+            String graphicsHints = shortcut.getExtra("nxforge_graphics_recommendations", "Not available");
+            String profileSource = shortcut.getExtra(CompatibilityPortProfile.EXTRA_PRESET_SOURCE, "Not analyzed");
+            String fallback = shortcut.getExtra(CompatibilityPortProfile.EXTRA_NEXT_FALLBACK_PRESET, "None");
+            String lastExit = shortcut.getExtra(CompatibilityPortProfile.EXTRA_LAST_EXIT_STATUS, "Not recorded");
+            String lastExitNote = shortcut.getExtra(CompatibilityPortProfile.EXTRA_LAST_EXIT_NOTE, "");
+            CompatibilityPortProfile.Mode mode = CompatibilityPortProfile.fromStoredValue(
+                    shortcut.getExtra(CompatibilityPortProfile.EXTRA_MODE, ""));
+            String message = "COMPATIBILITY ENGINE PROFILE\n\n"
+                    + "Execution route: " + route + "\n"
                     + "Runtime status: " + supported + "\n"
                     + "CPU translator: " + cpu + "\n"
-                    + "Graphics APIs: " + graphics + "\n\n"
+                    + "Applied Box64 preset: " + box64 + "\n"
+                    + "Requested profile: " + mode.displayName + "\n"
+                    + "Selection source: " + profileSource + "\n"
+                    + "Detected graphics imports: " + graphicsApis + "\n"
+                    + "Graphics wrapper: " + graphics + "\n"
+                    + "Graphics capability hints: " + graphicsHints + "\n\n"
+                    + "Next manual fallback: " + fallback + "\n"
+                    + "Last guest exit code: " + lastExit + "\n"
+                    + (lastExitNote.isEmpty() ? "" : lastExitNote + "\n\n")
                     + reason + "\n\n"
-                    + "This is a compatibility plan, not a native conversion. The game still uses the required Windows runtime.";
+                    + "A fallback is never applied silently. Wine/Proton, Box64, the Vulkan driver, and DXVK/VKD3D/WineD3D remain the compatibility layers; NXFORGE selects and records supported settings.";
             ContentDialog.alert(getContext(), message, null);
         }
 
         private void runFromShortcut(Shortcut shortcut) {
-            Intent intent = new Intent(getContext(), XServerDisplayActivity.class);
-            intent.putExtra("container_id", shortcut.container.id);
-            intent.putExtra("shortcut_path", shortcut.file.getPath());
-            intent.putExtra("shortcut_name", shortcut.name);
-            getContext().startActivity(intent);
+            Context context = getContext();
+            if (context == null || shortcut == null) return;
+
+            CompatibilityPortRouter.Plan plan = CompatibilityPortRouter.select(shortcut.container != null);
+            saveExecutionPlan(shortcut, plan);
+            if (plan.route == CompatibilityPortRouter.Route.COMPATIBILITY_PORT) {
+                Intent intent = new Intent(context, XServerDisplayActivity.class);
+                intent.putExtra("container_id", shortcut.container.id);
+                intent.putExtra("shortcut_path", shortcut.file.getPath());
+                intent.putExtra("shortcut_name", shortcut.name);
+                intent.putExtra("nxforge_execution_route", plan.route.name());
+                intent.putExtra(CompatibilityPortProfile.EXTRA_MODE,
+                        shortcut.getExtra(CompatibilityPortProfile.EXTRA_MODE,
+                                CompatibilityPortProfile.Mode.AUTOMATIC.storedValue));
+                context.startActivity(intent);
+            } else {
+                Toast.makeText(context, plan.reason, Toast.LENGTH_LONG).show();
+            }
+        }
+
+        private void saveExecutionPlan(Shortcut shortcut, CompatibilityPortRouter.Plan plan) {
+            shortcut.putExtra("nxforge_execution_route", plan.route.name());
+            shortcut.putExtra("nxforge_execution_supported", plan.supported ? "Supported" : "Unsupported");
+            shortcut.putExtra("nxforge_execution_reason", plan.reason);
+            shortcut.putExtra("nxforge_cpu_translator",
+                    shortcut.container != null ? shortcut.getExtra("emulator", shortcut.container.getEmulator()) : "Unavailable");
+            shortcut.putExtra("nxforge_box64_preset",
+                    shortcut.getExtra("box64Preset", shortcut.container != null ? shortcut.container.getBox64Preset() : "Unavailable"));
+            shortcut.putExtra("nxforge_graphics_wrapper",
+                    shortcut.getExtra("dxwrapper", shortcut.container != null ? shortcut.container.getDXWrapper() : "Unavailable"));
+            shortcut.saveData();
         }
 
         private void exportShortcut(Shortcut shortcut) {
