@@ -16,7 +16,6 @@ import com.winlator.cmod.contents.ContentsManager;
 import com.winlator.cmod.core.AppUtils;
 import com.winlator.cmod.core.DefaultVersion;
 import com.winlator.cmod.core.EnvVars;
-import com.winlator.cmod.core.GPUInformation;
 import com.winlator.cmod.core.KeyValueSet;
 import com.winlator.cmod.core.StringUtils;
 import com.winlator.cmod.core.VKD3DVersionItem;
@@ -137,16 +136,11 @@ public class DXVKConfigDialog extends ContentDialog {
             dialog.setIcon(R.drawable.ic_driver_info);
 
             TextView tvMessage = dialog.findViewById(R.id.TVInfoMessage);
-            String message = "<b>Pre-Configured DXVK Optimizations:</b><br/><br/>" +
-                    "&#8226; <b>memoryTrack:</b> Enables strict tracking of memory allocations. Prevents \"Out of Memory\" crashes by ensuring the heap is managed correctly on Android's shared RAM architecture.<br/><br/>" +
-                    "&#8226; <b>nvapiHack:</b> Disables NVIDIA-specific spoofing. Prevents games from attempting to call proprietary NVIDIA features that cause crashes on mobile hardware.<br/><br/>" +
-                    "&#8226; <b>numCompilerThreads:</b> Limits shader compilation to 4 threads. Prevents CPU cores from maxing out, reducing heat and avoiding thermal throttling for a stable framerate.<br/><br/>" +
-                    "<b>Mali Specialized (Non-Adreno):</b><br/><br/>" +
-                    "&#8226; <b>relaxedBarriers / ignoreGraphicsBarriers:</b> Reduces GPU \"sync points.\" Mali drivers struggle with frequent barriers; disabling non-essential ones significantly boosts FPS by letting the GPU work continuously.<br/><br/>" +
-                    "&#8226; <b>useEarlyDiscard:</b> Discards hidden pixels early in the pipeline. Ideal for Mali's Tile-Based architecture, reducing \"overdraw\" to save GPU power and battery.<br/><br/>" +
-                    "&#8226; <b>shrinkBindingSlots:</b> Minimizes the internal resource table size. Reduces the overall VRAM footprint, leaving more memory available for actual game assets.<br/><br/>" +
-                    "&#8226; <b>maxQueuedFrames:</b> Limits the CPU to preparing only 1 frame ahead. Prevents input lag (latency) and avoids large memory backlogs that can lead to crashes.<br/><br/>" +
-                    "&#8226; <b>allowMapFlagNoWait:</b> Allows the CPU to update resources without waiting for GPU confirmation. Eliminates \"CPU stalls\" and micro-stutters.";
+            String message = "<b>Conservative DXVK defaults:</b><br/><br/>" +
+                    "&#8226; Shader pipeline compilation is limited to 3 background threads to avoid oversubscribing the mobile CPU.<br/><br/>" +
+                    "&#8226; Optional memory limits are written only when you select a value in this dialog.<br/><br/>" +
+                    "<b>Compatibility first:</b><br/><br/>" +
+                    "Experimental barrier overrides are not enabled globally. They can improve selected games, but may also cause rendering glitches. Keep them off unless a per-game test demonstrates a clear benefit.";
             tvMessage.setText(android.text.Html.fromHtml(message, android.text.Html.FROM_HTML_MODE_LEGACY));
             dialog.findViewById(R.id.BTCancel).setVisibility(View.GONE);
             dialog.show();
@@ -255,26 +249,14 @@ public class DXVKConfigDialog extends ContentDialog {
                 }
             }
 
-            // Initialize default global optimizations for DXVK
+            // Use only documented, conservative options for every GPU. Experimental
+            // barrier overrides remain disabled because they can introduce rendering issues.
             StringBuilder content = new StringBuilder();
-            content.append("dxvk.memoryTrack = True\n");
-            content.append("dxgi.nvapiHack = False\n");
-            content.append("dxvk.numCompilerThreads = 4\n");
-
-            // Mali and non-Adreno specialized optimizations
-            if (!GPUInformation.isAdrenoGPU(context)) {
-                content.append("d3d11.relaxedBarriers = True\n");
-                content.append("d3d11.ignoreGraphicsBarriers = True\n");
-                content.append("dxvk.useEarlyDiscard = True\n");
-                content.append("d3d11.allowMapFlagNoWait = True\n");
-                content.append("dxvk.shrinkBindingSlots = True\n");
-                content.append("d3d11.maxQueuedFrames = 1\n");
-            }
+            content.append("dxvk.numCompilerThreads = 3\n");
 
             if (!maxDeviceMemoryValue.isEmpty()) {
                 content.append("dxgi.maxDeviceMemory = ").append(maxDeviceMemoryValue).append("\n");
                 content.append("dxgi.maxSharedMemory = ").append(maxDeviceMemoryValue).append("\n");
-                content.append("d3d9.maxDeviceMemory = ").append(maxDeviceMemoryValue).append("\n");
                 content.append("d3d9.maxAvailableMemory = ").append(maxDeviceMemoryValue).append("\n");
             }
 

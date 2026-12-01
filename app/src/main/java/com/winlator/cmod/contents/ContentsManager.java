@@ -491,6 +491,47 @@ public class ContentsManager {
         callback.onSucceed(profile);
     }
 
+    /**
+     * Installs a runtime archive shipped inside the APK. The archive is extracted
+     * into private cache staging and follows the same profile validation/install
+     * path as a user-selected runtime, without a network or Wine Manager step.
+     */
+    public void extraContentAsset(String assetFile, File stagingDir, OnInstallFinishedCallback callback) {
+        if (assetFile == null || assetFile.isEmpty() || stagingDir == null || callback == null) return;
+
+        FileUtils.delete(stagingDir);
+        if (!stagingDir.mkdirs() && !stagingDir.isDirectory()) {
+            callback.onFailed(InstallFailedReason.ERROR_UNKNOWN, null);
+            return;
+        }
+
+        boolean extracted = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, assetFile, stagingDir);
+        if (!extracted) {
+            FileUtils.delete(stagingDir);
+            extracted = TarCompressorUtils.extract(TarCompressorUtils.Type.XZ, context, assetFile, stagingDir);
+        }
+        if (!extracted) {
+            FileUtils.delete(stagingDir);
+            callback.onFailed(InstallFailedReason.ERROR_BADTAR, null);
+            return;
+        }
+
+        File profileFile = new File(stagingDir, PROFILE_NAME);
+        if (!profileFile.isFile()) {
+            FileUtils.delete(stagingDir);
+            callback.onFailed(InstallFailedReason.ERROR_NOPROFILE, null);
+            return;
+        }
+
+        ContentProfile profile = readProfile(profileFile);
+        if (profile == null) {
+            FileUtils.delete(stagingDir);
+            callback.onFailed(InstallFailedReason.ERROR_BADPROFILE, null);
+            return;
+        }
+        callback.onSucceed(profile);
+    }
+
     private void finishInstallWineDirect(File srcDir, ContentProfile profile, OnInstallFinishedCallback callback) {
         File optDir = new File(RootFs.find(context).getRootDir(), "opt/" + profile.verName);
         if (!optDir.exists()) optDir.mkdirs();

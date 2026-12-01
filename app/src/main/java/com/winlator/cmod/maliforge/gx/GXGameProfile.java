@@ -62,8 +62,10 @@ public final class GXGameProfile {
     public boolean isSafeMode() { return safeMode; }
 
     /**
-     * Maps a saved game preset to existing, supported Android performance-policy hints.
-     * FPS and render-scale values remain references until a verified guest-renderer hook exists.
+     * Maps a saved game preset to existing Android performance-policy hints.
+     * targetFps is used by XServer's Present output pacing when no explicit user FPS cap
+     * or frame-generation mode is active; it does not change the game's simulation rate.
+     * renderScalePercent remains advisory until a verified per-game scaling hook exists.
      */
     public String getAndroidPerformanceProfile() {
         if (!thermalAware) return "global";
