@@ -110,7 +110,7 @@ jobs:
           curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
             "https://github.com/GameNative/proton-wine/releases/download/proton-11.0-3-20261201/proton-wine-11.0-3-x86_64.wcp.xz" \
             --output app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz
-          echo "540a708626ec1948e77ea160e8cacfb8864725af499acb49ce11906a78f00c82  app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz" | sha256sum --check -
+          echo "7113027f98bc37d634da98f9655e82af26bd352a1f0545ce6f7ee321527bbda7  app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz" | sha256sum --check -
           xz --test app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz
           python3 - <<'PY'
           import tarfile
