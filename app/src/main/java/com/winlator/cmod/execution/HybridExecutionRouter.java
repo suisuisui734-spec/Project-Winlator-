@@ -1,9 +1,9 @@
 package com.winlator.cmod.execution;
 
 /**
- * Chooses between a verified installed Android game build and the existing
- * Windows compatibility path. Native is preferred only when the user explicitly
- * linked a valid port and Android can resolve its launcher activity.
+ * Chooses between an explicitly linked, launchable Android app and the existing
+ * Windows compatibility path. The package and build kind are user-declared; the
+ * router verifies launcher availability, not the app's game identity or ABI.
  */
 public final class HybridExecutionRouter {
     public enum Route {
@@ -31,8 +31,9 @@ public final class HybridExecutionRouter {
                               boolean windowsCompatibilityAvailable) {
         if (nativePort != null && nativePackageLaunchable) {
             return new Plan(Route.NATIVE_ANDROID, true,
-                    nativePort.getDisplayName() + " is installed and launchable as "
-                            + nativePort.packageName + ". Windows translation is not used for this launch.");
+                    nativePort.getDisplayName() + " package " + nativePort.packageName
+                            + " has a launchable Android activity. Windows translation is not used for this launch. "
+                            + "The declared game identity and ABI are not independently verified.");
         }
 
         if (windowsCompatibilityAvailable) {
