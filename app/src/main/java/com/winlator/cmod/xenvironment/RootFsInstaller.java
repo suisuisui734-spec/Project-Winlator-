@@ -295,7 +295,9 @@ public abstract class RootFsInstaller {
         java.util.List<String> runtimes =
                 com.winlator.cmod.contents.WineDownloader.getInstalledWineVersions(context);
         for (Container container : manager.getContainers()) {
-            if (container.getWineVersion() == null || !runtimes.contains(container.getWineVersion())
+            if (container.getWineVersion() == null
+                    || container.getWineVersion().toLowerCase(java.util.Locale.ROOT).contains("arm64ec")
+                    || !runtimes.contains(container.getWineVersion())
                     || container.getRootDir() == null) continue;
             File prefix = new File(container.getRootDir(), ".wine");
             if (new File(prefix, "system.reg").isFile()
