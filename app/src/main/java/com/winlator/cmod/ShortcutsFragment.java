@@ -23,9 +23,7 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.text.InputType;
 import android.widget.FrameLayout;
-import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.util.TypedValue;
@@ -63,9 +61,8 @@ import com.winlator.cmod.core.CommunityConfigUtils;
 import com.winlator.cmod.core.FileUtils;
 import com.winlator.cmod.core.StringUtils;
 import com.winlator.cmod.core.ImageUtils;
-import com.winlator.cmod.execution.NativePortDescriptor;
-import com.winlator.cmod.execution.NativePortLauncher;
-import com.winlator.cmod.execution.HybridExecutionRouter;
+import com.winlator.cmod.execution.CompatibilityPortProfile;
+import com.winlator.cmod.execution.CompatibilityPortRouter;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -988,11 +985,8 @@ public class ShortcutsFragment extends Fragment {
 
             listItemMenu.setOnMenuItemClickListener((menuItem) -> {
                 int itemId = menuItem.getItemId();
-                if (itemId == R.id.shortcut_link_native_port) {
-                    showNativePortEditor(context, shortcut, NativePortDescriptor.Kind.ANDROID_NATIVE_PORT);
-                }
-                else if (itemId == R.id.shortcut_link_recompiled_port) {
-                    showNativePortEditor(context, shortcut, NativePortDescriptor.Kind.STATIC_RECOMPILED_ARM64);
+                if (itemId == R.id.shortcut_configure_compatibility_port) {
+                    showCompatibilityPortDialog(context, shortcut);
                 }
                 else if (itemId == R.id.shortcut_game_profile) {
                     com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.show(context, shortcut);
@@ -1100,43 +1094,28 @@ public class ShortcutsFragment extends Fragment {
             });
         }
 
-        private void showNativePortEditor(Context context, Shortcut shortcut,
-                                          NativePortDescriptor.Kind kind) {
-            if (context == null || shortcut == null || kind == null) return;
+        private void showCompatibilityPortDialog(Context context, Shortcut shortcut) {
+            if (context == null || shortcut == null) return;
 
-            EditText packageInput = new EditText(context);
-            packageInput.setSingleLine(true);
-            packageInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-            packageInput.setHint("com.example.game");
-            packageInput.setText(shortcut.getExtra(NativePortDescriptor.EXTRA_PACKAGE, ""));
-            packageInput.setSelection(packageInput.getText().length());
+            CompatibilityPortProfile.Mode[] modes = CompatibilityPortProfile.Mode.values();
+            String[] labels = new String[modes.length];
+            int selectedIndex = 0;
+            String savedMode = shortcut.getExtra(CompatibilityPortProfile.EXTRA_MODE,
+                    CompatibilityPortProfile.Mode.CONTAINER_DEFAULT.storedValue);
+            for (int i = 0; i < modes.length; i++) {
+                labels[i] = modes[i].displayName;
+                if (modes[i].storedValue.equalsIgnoreCase(savedMode)) selectedIndex = i;
+            }
 
-            String title = kind == NativePortDescriptor.Kind.STATIC_RECOMPILED_ARM64
-                    ? "Link static-recompiled ARM64 build"
-                    : "Link Android native port";
+            final int[] selected = {selectedIndex};
             new AlertDialog.Builder(context)
-                    .setTitle(title)
-                    .setMessage("Enter the Android package ID of an already-built and installed game port. "
-                            + "This links an existing Android app; it does not convert the Windows EXE. "
-                            + "Leave the field empty and save to remove the link.")
-                    .setView(packageInput)
-                    .setPositiveButton("Save", (dialog, which) -> {
-                        String packageName = packageInput.getText().toString().trim();
-                        if (packageName.isEmpty()) {
-                            shortcut.putExtra(NativePortDescriptor.EXTRA_PACKAGE, null);
-                            shortcut.putExtra(NativePortDescriptor.EXTRA_KIND, null);
-                            shortcut.saveData();
-                            Toast.makeText(context, "Native port link removed.", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                        if (!NativePortDescriptor.isValidPackageName(packageName)) {
-                            Toast.makeText(context, "That package ID is not valid.", Toast.LENGTH_LONG).show();
-                            return;
-                        }
-                        shortcut.putExtra(NativePortDescriptor.EXTRA_PACKAGE, packageName);
-                        shortcut.putExtra(NativePortDescriptor.EXTRA_KIND, kind.storedValue);
-                        shortcut.saveData();
-                        Toast.makeText(context, "Native port link saved. NXFORGE will check package and launcher availability when you press Play.",
+                    .setTitle("Compatibility Port · " + shortcut.name)
+                    .setMessage("The Windows game remains an EXE and runs through the existing Wine/Proton, CPU-translation, and graphics-compatibility stack. This profile selects the per-game Box64 preset. Graphics wrapper and runtime versions remain controlled by Game Settings Center and the container.")
+                    .setSingleChoiceItems(labels, selectedIndex, (dialog, which) -> selected[0] = which)
+                    .setPositiveButton("Apply", (dialog, which) -> {
+                        CompatibilityPortProfile.apply(shortcut, modes[selected[0]]);
+                        Toast.makeText(context,
+                                "Compatibility Port profile saved. It will be used on the next launch.",
                                 Toast.LENGTH_LONG).show();
                     })
                     .setNegativeButton("Cancel", null)
@@ -1145,26 +1124,27 @@ public class ShortcutsFragment extends Fragment {
 
         private void showExecutionProfile(Shortcut shortcut) {
             if (shortcut == null || getContext() == null) return;
-            String route = shortcut.getExtra("nxforge_execution_route", "Not analyzed yet");
+            String route = shortcut.getExtra("nxforge_execution_route", "COMPATIBILITY_PORT (not launched yet)");
             String supported = shortcut.getExtra("nxforge_execution_supported", "Pending first launch");
             String reason = shortcut.getExtra("nxforge_execution_reason",
-                    "Launch this game once so NXFORGE can inspect its PE architecture and available runtime files.");
-            String cpu = shortcut.getExtra("nxforge_cpu_translator", shortcut.container.getEmulator());
-            String graphics = shortcut.getExtra("nxforge_graphics_apis", "Not detected");
-            String nativePackage = shortcut.getExtra(NativePortDescriptor.EXTRA_PACKAGE, "");
-            String nativeKind = shortcut.getExtra(NativePortDescriptor.EXTRA_KIND, "");
-            String nativeSummary = nativePackage.isEmpty()
-                    ? "Native port: Not linked"
-                    : "Native port candidate: " + nativePackage + " (" + nativeKind + ")";
-            String message = "AUTOMATIC EXECUTION PROFILE\n\n"
+                    "The original Windows executable is launched through the existing compatibility runtime.");
+            String cpu = shortcut.getExtra("emulator",
+                    shortcut.container != null ? shortcut.container.getEmulator() : "Unavailable");
+            String box64 = shortcut.getExtra("box64Preset",
+                    shortcut.container != null ? shortcut.container.getBox64Preset() : "Not configured");
+            String graphics = shortcut.getExtra("dxwrapper",
+                    shortcut.container != null ? shortcut.container.getDXWrapper() : "Not configured");
+            CompatibilityPortProfile.Mode mode = CompatibilityPortProfile.fromStoredValue(
+                    shortcut.getExtra(CompatibilityPortProfile.EXTRA_MODE, ""));
+            String message = "COMPATIBILITY PORT PROFILE\n\n"
                     + "Route: " + route + "\n"
                     + "Runtime status: " + supported + "\n"
                     + "CPU translator: " + cpu + "\n"
-                    + "Graphics APIs: " + graphics + "\n"
-                    + nativeSummary + "\n\n"
+                    + "Box64 preset: " + box64 + "\n"
+                    + "Profile: " + mode.displayName + "\n"
+                    + "Graphics wrapper: " + graphics + "\n\n"
                     + reason + "\n\n"
-                    + "A native route is used only when the linked Android package has a launchable activity. "
-                    + "Otherwise NXFORGE falls back to the Windows compatibility runtime.";
+                    + "No static recompilation or Android package linking is used. DXVK/VKD3D/WineD3D and the Vulkan driver continue to follow this game's existing settings.";
             ContentDialog.alert(getContext(), message, null);
         }
 
@@ -1172,41 +1152,33 @@ public class ShortcutsFragment extends Fragment {
             Context context = getContext();
             if (context == null || shortcut == null) return;
 
-            NativePortDescriptor nativePort = NativePortDescriptor.fromValues(
-                    shortcut.getExtra(NativePortDescriptor.EXTRA_PACKAGE, ""),
-                    shortcut.getExtra(NativePortDescriptor.EXTRA_KIND, ""));
-            Intent nativeIntent = NativePortLauncher.resolveLaunchIntent(context, nativePort);
-            HybridExecutionRouter.Plan plan = HybridExecutionRouter.select(
-                    nativePort, nativeIntent != null, shortcut.container != null);
-
-            if (plan.route == HybridExecutionRouter.Route.NATIVE_ANDROID) {
-                if (NativePortLauncher.launch(context, nativeIntent)) {
-                    saveExecutionPlan(shortcut, plan);
-                    return;
-                }
-                plan = HybridExecutionRouter.select(nativePort, false, shortcut.container != null);
-            }
-
+            CompatibilityPortRouter.Plan plan = CompatibilityPortRouter.select(shortcut.container != null);
             saveExecutionPlan(shortcut, plan);
-            if (plan.route == HybridExecutionRouter.Route.WINDOWS_COMPATIBILITY) {
+            if (plan.route == CompatibilityPortRouter.Route.COMPATIBILITY_PORT) {
                 Intent intent = new Intent(context, XServerDisplayActivity.class);
                 intent.putExtra("container_id", shortcut.container.id);
                 intent.putExtra("shortcut_path", shortcut.file.getPath());
                 intent.putExtra("shortcut_name", shortcut.name);
+                intent.putExtra("nxforge_execution_route", plan.route.name());
+                intent.putExtra(CompatibilityPortProfile.EXTRA_MODE,
+                        shortcut.getExtra(CompatibilityPortProfile.EXTRA_MODE,
+                                CompatibilityPortProfile.Mode.CONTAINER_DEFAULT.storedValue));
                 context.startActivity(intent);
             } else {
                 Toast.makeText(context, plan.reason, Toast.LENGTH_LONG).show();
             }
         }
 
-        private void saveExecutionPlan(Shortcut shortcut, HybridExecutionRouter.Plan plan) {
+        private void saveExecutionPlan(Shortcut shortcut, CompatibilityPortRouter.Plan plan) {
             shortcut.putExtra("nxforge_execution_route", plan.route.name());
             shortcut.putExtra("nxforge_execution_supported", plan.supported ? "Supported" : "Unsupported");
             shortcut.putExtra("nxforge_execution_reason", plan.reason);
             shortcut.putExtra("nxforge_cpu_translator",
-                    plan.route == HybridExecutionRouter.Route.NATIVE_ANDROID
-                            ? "None — Android ARM64"
-                            : (shortcut.container != null ? shortcut.container.getEmulator() : "Unavailable"));
+                    shortcut.container != null ? shortcut.getExtra("emulator", shortcut.container.getEmulator()) : "Unavailable");
+            shortcut.putExtra("nxforge_box64_preset",
+                    shortcut.getExtra("box64Preset", shortcut.container != null ? shortcut.container.getBox64Preset() : "Unavailable"));
+            shortcut.putExtra("nxforge_graphics_wrapper",
+                    shortcut.getExtra("dxwrapper", shortcut.container != null ? shortcut.container.getDXWrapper() : "Unavailable"));
             shortcut.saveData();
         }
 
