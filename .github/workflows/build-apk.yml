@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/nxforge-offline-compatibility-engine
       - feature/game-settings-center-rootfs-decoupling
       - feature/thermal-center-lean-apk-20261129
       - feature/nxforge-fusion-profiles
