@@ -26,7 +26,7 @@ grep -Eq "exclude ['\"]\\*\\*/fexcore/\\*\\*['\"]" app/build.gradle \
   || fail "Optional FEXCore archives must stay out of the device-focused direct APK"
 grep -Eq "exclude ['\"]\\*\\*/graphics_driver/adrenotools-\\*\\.tzst['\"]" app/build.gradle \
   || fail "Adreno-only driver archives must stay out of the Mali direct APK"
-grep -Fq "ignoreAssetsPatterns +=" app/build.gradle \
+grep -Fq "ignoreAssetsPatterns.addAll([" app/build.gradle \
   || fail "AAPT must filter optional archives from the final Direct APK"
 for asset_pattern in \
   'imagefs.tzst' \
