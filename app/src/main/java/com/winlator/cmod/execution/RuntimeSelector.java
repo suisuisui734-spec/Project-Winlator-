@@ -42,12 +42,8 @@ public final class RuntimeSelector {
                 return new RuntimePlan(RuntimeKind.WINE_WOW64, emulator, true,
                         "Use Wine WoW64 with the configured translator and the prefix's 32-bit compatibility files.");
             case ARM64EC:
-                if (!arm64EcAvailable) {
-                    return new RuntimePlan(RuntimeKind.UNSUPPORTED, emulator, false,
-                            "ARM64EC execution is unavailable in the selected Wine/runtime profile.");
-                }
-                return new RuntimePlan(RuntimeKind.WINE_ARM64EC, emulator, true,
-                        "Use the existing ARM64EC Wine path.");
+                return new RuntimePlan(RuntimeKind.UNSUPPORTED, emulator, false,
+                        "ARM64EC is excluded from the NXFORGE compatibility policy. Use a standard x86_64 Wine/Proton runtime with Box64 instead.");
             case ARM64:
                 return new RuntimePlan(RuntimeKind.UNSUPPORTED, emulator, false,
                         "A native ARM64 Windows PE is not interchangeable with an x86/x64 Wine application.");
@@ -59,7 +55,7 @@ public final class RuntimeSelector {
     }
 
     private static String normalizeEmulator(String emulator) {
-        if (emulator == null || emulator.trim().isEmpty()) return "Box64";
+        if (emulator == null || emulator.trim().isEmpty()) return "FEXCore";
         String lower = emulator.trim().toLowerCase(Locale.ROOT);
         if (lower.contains("box64")) return "Box64";
         if (lower.contains("fex")) return "FEXCore";
