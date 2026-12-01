@@ -89,7 +89,8 @@ public class ContainerDetailFragment extends Fragment {
 
     private ContainerManager manager;
     private ContentsManager contentsManager;
-    private final int containerId;
+    private int containerId;
+    private static final String ARG_CONTAINER_ID = "container_id";
     private static Container container;
     private PreloaderDialog preloaderDialog;
     private JSONArray gpuCards;
@@ -100,11 +101,15 @@ public class ContainerDetailFragment extends Fragment {
     private RootFs rootFs;
 
     public ContainerDetailFragment() {
-        this(0);
+        super();
     }
 
     public ContainerDetailFragment(int containerId) {
+        this();
         this.containerId = containerId;
+        Bundle args = new Bundle();
+        args.putInt(ARG_CONTAINER_ID, containerId);
+        setArguments(args);
     }
 
 
@@ -112,6 +117,8 @@ public class ContainerDetailFragment extends Fragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Bundle args = getArguments();
+        if (args != null) containerId = args.getInt(ARG_CONTAINER_ID, containerId);
         setHasOptionsMenu(false);
         preloaderDialog = new PreloaderDialog(getActivity());
 
@@ -226,7 +233,12 @@ public class ContainerDetailFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        ((AppCompatActivity)getActivity()).getSupportActionBar().setTitle(isEditMode() ? R.string.edit_container : R.string.new_container);
+        androidx.appcompat.app.ActionBar actionBar = ((AppCompatActivity)getActivity()).getSupportActionBar();
+        if (actionBar != null) {
+            actionBar.setTitle(getActivity() instanceof ContainerSettingsActivity
+                    ? R.string.container_settings
+                    : (isEditMode() ? R.string.edit_container : R.string.new_container));
+        }
 
         // Find TextViews by ID and apply dynamic styles
         TextView desktopLabel = view.findViewById(R.id.TVDesktop);

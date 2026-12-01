@@ -1139,6 +1139,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 showPerformanceDialog();
                 drawerLayout.closeDrawers();
                 break;
+            case R.id.main_menu_container_settings:
+                drawerLayout.closeDrawers();
+                if (container == null) {
+                    AppUtils.showToast(this, "Container aktif tidak ditemukan.");
+                    break;
+                }
+                Intent settingsIntent = new Intent(this, ContainerSettingsActivity.class);
+                settingsIntent.putExtra(ContainerSettingsActivity.EXTRA_CONTAINER_ID, container.id);
+                startActivity(settingsIntent);
+                break;
             case R.id.main_menu_logs:
                 debugDialog.show();
                 drawerLayout.closeDrawers();
