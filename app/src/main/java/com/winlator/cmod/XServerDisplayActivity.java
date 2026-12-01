@@ -5,6 +5,7 @@ import static com.winlator.cmod.core.AppUtils.showToast;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -99,6 +100,7 @@ import com.winlator.cmod.graphics.GraphicsCapabilityDetector;
 import com.winlator.cmod.graphics.GraphicsFallbackManager;
 import com.winlator.cmod.inputcontrols.RadialWheelConfig;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import com.winlator.cmod.PlayerSlotsDialog;
 import com.winlator.cmod.RadialWheelManager;
 import com.winlator.cmod.RadialWheelsDialog;
@@ -159,6 +161,7 @@ import java.util.regex.Pattern;
 import cn.sherlock.com.sun.media.sound.SF2Soundbank;
 
 public class XServerDisplayActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener, SensorEventListener {
+    private final AtomicBoolean sessionShutdownStarted = new AtomicBoolean(false);
     public static String NOTIFICATION_CHANNEL_ID = "NXFORGE_RUNTIME";
     public static int NOTIFICATION_ID = -1;
     private XServerView xServerView;
@@ -745,22 +748,31 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         // Notification is handled in foreground service (EmulationService)
 
         Runnable runnable = () -> {
-            setupUI();
-            if (controlsProfile.isEmpty()) {
-                // No profile defined, run the simulated dialog confirmation for input controls
-                simulateConfirmInputControlsDialog();
-            }
-            AppExecutors.executeBackground(() -> {
-                setupWineSystemFiles();
-                extractGraphicsDriverFiles();
-                changeWineAudioDriver();
-                applyWineModeEmulation();
-                try {
-                    setupXEnvironment();
-                } catch (PackageManager.NameNotFoundException e) {
-                    throw new RuntimeException(e);
+            try {
+                setupUI();
+                if (controlsProfile.isEmpty()) {
+                    // No profile defined, run the simulated dialog confirmation for input controls
+                    simulateConfirmInputControlsDialog();
                 }
-            });
+                AppExecutors.executeBackground(() -> {
+                    String startupStage = "Preparing Wine prefix and Windows files";
+                    try {
+                        setupWineSystemFiles();
+                        startupStage = "Extracting graphics driver";
+                        extractGraphicsDriverFiles();
+                        startupStage = "Configuring Wine audio";
+                        changeWineAudioDriver();
+                        startupStage = "Applying Wine display settings";
+                        applyWineModeEmulation();
+                        startupStage = "Starting XServer and Wine";
+                        setupXEnvironment();
+                    } catch (Throwable error) {
+                        handleContainerStartupFailure(startupStage, error);
+                    }
+                });
+            } catch (Throwable error) {
+                handleContainerStartupFailure("Preparing the container display", error);
+            }
         };
 
         if (xServer.screenInfo.height > xServer.screenInfo.width) {
@@ -1004,46 +1016,109 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         editor.apply();
     }
 
+    private void handleGuestProcessTermination(int status) {
+        if (status == 0) {
+            returnToContainersManagement(null, false);
+        } else {
+            String reason = "Wine/Box64 berhenti dengan kode " + status
+                    + ". Container ini ditandai gagal agar tidak diluncurkan ulang otomatis. "
+                    + "Buka Runtime Profiles untuk memeriksa pengaturan atau log sesi.";
+            returnToContainersManagement(reason, true);
+        }
+    }
+
+    private void handleContainerStartupFailure(String stage, Throwable error) {
+        String detail = error == null ? "Unknown error" : error.getClass().getSimpleName();
+        if (error != null && error.getMessage() != null && !error.getMessage().trim().isEmpty()) {
+            detail += ": " + error.getMessage();
+        }
+        Log.e("XServerDisplayActivity", "Container startup failed at " + stage, error);
+        returnToContainersManagement("Startup gagal pada tahap: " + stage + "\\n" + detail
+                + "\\nContainer ditandai gagal agar tidak terus dicoba otomatis.", true);
+    }
+
     private void exit() {
-        preloaderDialog.showOnUiThread(R.string.shutdown);
-        com.winlator.cmod.perf.PerformanceManager.onGameStop(this);
+        returnToContainersManagement(null, false);
+    }
+
+    private void returnToContainersManagement(String failureMessage, boolean markCurrentContainerFailed) {
+        if (!sessionShutdownStarted.compareAndSet(false, true)) return;
+
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed() && preloaderDialog != null) {
+                preloaderDialog.showOnUiThread(R.string.shutdown);
+            }
+        });
+
         AppExecutors.executeBackground(() -> {
-            savePlaytimeData();
-            handler.removeCallbacks(savePlaytimeRunnable);
-            if (midiHandler != null) midiHandler.stop();
-            if (environment != null) environment.stopEnvironmentComponents();
-            if (winHandler != null) winHandler.stop();
-            if (wineRequestHandler != null) wineRequestHandler.stop();
-
-            /* Gracefully terminate all running wine processes */
-            ProcessHelper.terminateAllWineProcesses();
-
-            /* Wait until all processes have gracefully terminated, forcefully killing them only after a certain amount of time */
-            long start = System.currentTimeMillis();
-            while (!ProcessHelper.listRunningWineProcesses().isEmpty()) {
-                long elapsed = System.currentTimeMillis() - start;
-                if (elapsed >= 2000) {
-                    ProcessHelper.killAllWineProcesses();
-                    break;
-                }
-                try {
-                    Thread.sleep(100);
-                } catch (InterruptedException e) {}
+            try { savePlaytimeData(); } catch (Throwable error) {
+                Log.w("XServerDisplayActivity", "Unable to save playtime while closing session", error);
+            }
+            if (handler != null && savePlaytimeRunnable != null) {
+                handler.removeCallbacks(savePlaytimeRunnable);
+            }
+            try { if (midiHandler != null) midiHandler.stop(); } catch (Throwable error) {
+                Log.w("XServerDisplayActivity", "Unable to stop MIDI handler", error);
+            }
+            try { if (environment != null) environment.stopEnvironmentComponents(); } catch (Throwable error) {
+                Log.w("XServerDisplayActivity", "Unable to stop XEnvironment cleanly", error);
+            }
+            try { if (winHandler != null) winHandler.stop(); } catch (Throwable error) {
+                Log.w("XServerDisplayActivity", "Unable to stop WinHandler", error);
+            }
+            try { if (wineRequestHandler != null) wineRequestHandler.stop(); } catch (Throwable error) {
+                Log.w("XServerDisplayActivity", "Unable to stop Wine request handler", error);
             }
 
-            // Log Manager: close this session's log and save logcat now; the process restart below skips onDestroy.
-            com.winlator.cmod.logs.SessionLog.stopAndWait(this);
+            ProcessHelper.terminateAllWineProcesses();
+            long stopStarted = System.currentTimeMillis();
+            while (!ProcessHelper.listRunningWineProcesses().isEmpty()
+                    && System.currentTimeMillis() - stopStarted < 2000L) {
+                try { Thread.sleep(100L); } catch (InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            if (!ProcessHelper.listRunningWineProcesses().isEmpty()) {
+                ProcessHelper.killAllWineProcesses();
+            }
+
+            if (markCurrentContainerFailed && container != null) {
+                getSharedPreferences(DirectContainerActivity.PREFS_NAME, MODE_PRIVATE)
+                        .edit()
+                        .putInt(DirectContainerActivity.KEY_LAST_FAILED_CONTAINER_ID, container.id)
+                        .apply();
+            }
+
+            try { com.winlator.cmod.logs.SessionLog.stopAndWait(this); } catch (Throwable error) {
+                Log.w("XServerDisplayActivity", "Unable to finalize session log", error);
+            }
 
             runOnUiThread(() -> {
-                // Hand the controller back to Android before the process restart, which may skip onDestroy.
-                if (usbRumbleClaimed) {
-                    usbRumbleClaimed = false;
-                    com.winlator.cmod.inputcontrols.DirectGamepHidRumbleEngine.getInstance(this).releaseClaim();
+                if (isFinishing() || isDestroyed()) return;
+                if (failureMessage == null || failureMessage.trim().isEmpty()) {
+                    openContainersManagement();
+                    return;
                 }
-                preloaderDialog.closeOnUiThread();
-                AppUtils.restartApplication(getApplicationContext());
+                if (preloaderDialog != null) preloaderDialog.closeOnUiThread();
+                new AlertDialog.Builder(this)
+                        .setTitle("Container gagal dijalankan")
+                        .setMessage(failureMessage)
+                        .setPositiveButton("Buka Runtime Profiles", (dialog, which) -> openContainersManagement())
+                        .setNegativeButton("Tutup", (dialog, which) -> finish())
+                        .setCancelable(false)
+                        .show();
             });
         });
+    }
+
+    private void openContainersManagement() {
+        if (isFinishing() || isDestroyed()) return;
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.putExtra("selected_menu_item_id", R.id.main_menu_containers);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(intent);
+        finish();
     }
 
     @Override
@@ -1737,7 +1812,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         // Pass final envVars to the launcher
         guestProgramLauncherComponent.setEnvVars(envVars);
-        guestProgramLauncherComponent.setTerminationCallback((status) -> exit());
+        guestProgramLauncherComponent.setTerminationCallback(this::handleGuestProcessTermination);
 
         // Add the launcher to our environment
         environment.addComponent(guestProgramLauncherComponent);
@@ -1752,6 +1827,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         // Start all environment components (XServer, Audio, Wine, etc.)
         environment.startEnvironmentComponents();
+
+        if (com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent.getPid() > 0) {
+            getSharedPreferences(DirectContainerActivity.PREFS_NAME, MODE_PRIVATE)
+                    .edit()
+                    .remove(DirectContainerActivity.KEY_LAST_FAILED_CONTAINER_ID)
+                    .apply();
+        }
 
         // Save the selected container only after the runtime environment has started.
         getSharedPreferences(DirectContainerActivity.PREFS_NAME, MODE_PRIVATE)
