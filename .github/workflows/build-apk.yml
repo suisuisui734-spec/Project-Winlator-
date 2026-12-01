@@ -63,10 +63,10 @@ on:
       flavor:
         description: Product flavor to build
         required: true
-        default: universal
+        default: direct
         type: choice
         options:
-          - universal
+          - direct
           - all
       build_type:
         description: Build type (debug or release)
@@ -81,7 +81,7 @@ permissions:
   contents: read
 
 env:
-  FLAVOR: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.flavor || 'universal' }}
+  FLAVOR: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.flavor || 'direct' }}
   BUILD_TYPE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.build_type || (github.ref_name == 'feature/game-settings-center-rootfs-decoupling' && 'release' || 'debug') }}
 
 jobs:
