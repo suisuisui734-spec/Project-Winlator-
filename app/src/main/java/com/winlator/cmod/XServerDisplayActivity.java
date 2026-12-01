@@ -552,6 +552,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         String wineVersion = container.getWineVersion();
         wineInfo = WineInfo.fromIdentifier(this, contentsManager, wineVersion);
 
+        // NXFORGE's selected compatibility path is standard x86_64 Wine/Proton + Box64.
+        // Do not silently start an ARM64EC runtime when this policy explicitly excludes it.
+        if (wineInfo != null && wineInfo.isArm64EC()) {
+            android.widget.Toast.makeText(this,
+                    "NXFORGE Compatibility Engine does not use ARM64EC. Select an x86_64 Wine/Proton runtime with Box64 in the container settings.",
+                    android.widget.Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+
         rootFs.setWinePath(wineInfo.path);
 
         ProcessHelper.removeAllDebugCallbacks();
