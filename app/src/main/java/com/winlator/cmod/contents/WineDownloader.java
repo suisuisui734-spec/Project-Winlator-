@@ -48,6 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Executors;
+import java.lang.ref.WeakReference;
 
 public class WineDownloader {
     private static final String TAG = "WineDownloader";
@@ -123,6 +124,74 @@ public class WineDownloader {
     private static boolean sAutomaticSetupAttemptedThisSession = false;
     private static boolean sCreateDefaultContainerAfterBundledInstall = true;
 
+    /** Receives the result of the local, APK-bundled Proton 11 setup. */
+    public interface BundledRuntimeSetupListener {
+        void onComplete(boolean ready, String message);
+    }
+
+    private static final ArrayList<WeakReference<BundledRuntimeSetupListener>> sRuntimeSetupListeners =
+            new ArrayList<>();
+
+    /**
+     * Makes the bundled runtime available without opening Wine Manager or downloading
+     * a runtime on the device. Import flows can register here and resume after setup.
+     */
+    public static void ensureBundledRuntimeReady(Activity activity, BundledRuntimeSetupListener listener) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+
+        com.winlator.cmod.xenvironment.RootFs rootFs =
+                com.winlator.cmod.xenvironment.RootFs.find(activity);
+        if (!rootFs.isValid()
+                || rootFs.getVersion() < com.winlator.cmod.xenvironment.RootFsInstaller.LATEST_VERSION) {
+            if (listener != null) {
+                activity.runOnUiThread(() -> listener.onComplete(false, "Android compatibility filesystem is not ready yet."));
+            }
+            return;
+        }
+
+        ContentsManager contentsManager = new ContentsManager(activity);
+        if (isBundledRuntimeInstalled(activity, contentsManager)) {
+            if (listener != null) {
+                activity.runOnUiThread(() -> listener.onComplete(true, "Bundled Proton 11 is ready."));
+            }
+            return;
+        }
+
+        synchronized (WineDownloader.class) {
+            if (listener != null) {
+                sRuntimeSetupListeners.add(new WeakReference<>(listener));
+            }
+            if (sAutomaticSetupInProgress) return;
+            sAutomaticSetupAttemptedThisSession = false;
+        }
+        checkFirstLaunchWineSetup(activity);
+    }
+
+    private static void notifyRuntimeSetupListeners(Activity activity, boolean ready, String message) {
+        Runnable dispatch = () -> {
+            ArrayList<BundledRuntimeSetupListener> listeners = new ArrayList<>();
+            synchronized (WineDownloader.class) {
+                for (WeakReference<BundledRuntimeSetupListener> reference : sRuntimeSetupListeners) {
+                    BundledRuntimeSetupListener listener = reference.get();
+                    if (listener != null) listeners.add(listener);
+                }
+                sRuntimeSetupListeners.clear();
+            }
+            for (BundledRuntimeSetupListener listener : listeners) {
+                try {
+                    listener.onComplete(ready, message);
+                } catch (Exception error) {
+                    Log.w(TAG, "A bundled-runtime setup listener could not be notified.", error);
+                }
+            }
+        };
+        if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
+            activity.runOnUiThread(dispatch);
+        } else {
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(dispatch);
+        }
+    }
+
     /**
      * First-run setup uses only the pinned runtime packaged in the APK.
      * It never opens the remote Wine catalog and never downloads a runtime.
@@ -148,7 +217,7 @@ public class WineDownloader {
         // A previous release marked first-run setup complete when any legacy
         // container existed. Still install the bundled runtime once, without
         // touching those containers.
-        if (preferences.getBoolean(AUTO_SETUP_COMPLETE_KEY, false) && bundledRuntimeReady) return;
+        if (preferences.getBoolean(AUTO_SETUP_COMPLETE_KEY, false) && bundledRuntimeReady && hasExistingContainers) return;
 
         sAutomaticSetupAttemptedThisSession = true;
         sAutomaticSetupInProgress = true;
@@ -159,6 +228,7 @@ public class WineDownloader {
                 preferences.edit().putBoolean(AUTO_SETUP_COMPLETE_KEY, true)
                         .putBoolean("first_wine_prompt_shown", true).apply();
                 sAutomaticSetupInProgress = false;
+                notifyRuntimeSetupListeners(activity, true, "Bundled Proton 11 is ready.");
             } else {
                 createDefaultContainerAutomatically(activity, BUNDLED_RUNTIME_INSTALL_ID);
             }
@@ -313,6 +383,7 @@ public class WineDownloader {
                                                     .putBoolean("first_wine_prompt_shown", true).apply();
                                             sAutomaticSetupInProgress = false;
                                             AppUtils.showToast(activity, "Bundled Proton 11 is ready. Existing containers were preserved.");
+                                            notifyRuntimeSetupListeners(activity, true, "Bundled Proton 11 is ready.");
                                         }
                                     });
                                 }
@@ -403,6 +474,7 @@ public class WineDownloader {
 
                 sAutomaticSetupInProgress = false;
                 AppUtils.showToast(activity, "Runtime and default container are ready.");
+                notifyRuntimeSetupListeners(activity, true, "Bundled Proton 11 and the default container are ready.");
             });
         } catch (Exception error) {
             if (progressDialog.isShowing()) progressDialog.dismiss();
@@ -418,6 +490,7 @@ public class WineDownloader {
 
     private static void automaticSetupFailed(Activity activity, String message) {
         sAutomaticSetupInProgress = false;
+        notifyRuntimeSetupListeners(activity, false, message);
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
 
         new AlertDialog.Builder(activity)
