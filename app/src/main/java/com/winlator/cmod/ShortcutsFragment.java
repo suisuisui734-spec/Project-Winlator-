@@ -1121,7 +1121,7 @@ public class ShortcutsFragment extends Fragment {
 
             final int[] selected = {selectedIndex};
             new AlertDialog.Builder(context)
-                    .setTitle("Compatibility Port · " + shortcut.name)
+                    .setTitle("NXFORGE Compatibility Engine · " + shortcut.name)
                     .setMessage("NXFORGE analyzes the PE architecture and imported graphics libraries, then chooses a conservative per-game Box64 preset. The game still runs through the installed Wine/Proton and Box64 stack. Vulkan capability fallback remains separate. A non-zero exit can offer a manual fallback; it is not automatically treated as a crash.")
                     .setSingleChoiceItems(labels, selectedIndex, (dialog, which) -> selected[0] = which)
                     .setPositiveButton("Apply", (dialog, which) -> {
