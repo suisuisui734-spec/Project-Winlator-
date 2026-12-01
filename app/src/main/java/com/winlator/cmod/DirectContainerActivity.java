@@ -35,6 +35,7 @@ import java.util.concurrent.Executors;
 public final class DirectContainerActivity extends AppCompatActivity {
     public static final String PREFS_NAME = "direct_container_boot";
     public static final String KEY_LAST_CONTAINER_ID = "last_container_id";
+    public static final String KEY_LAST_FAILED_CONTAINER_ID = "last_failed_container_id";
     private static final String TAG = "DirectContainerBoot";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -78,9 +79,13 @@ public final class DirectContainerActivity extends AppCompatActivity {
 
             int lastId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                     .getInt(KEY_LAST_CONTAINER_ID, -1);
-            Container selected = findUsableContainer(manager, containers, installedRuntimes, lastId);
+            int lastFailedId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                    .getInt(KEY_LAST_FAILED_CONTAINER_ID, -1);
+            Container selected = findUsableContainer(manager, containers, installedRuntimes, lastId, lastFailedId);
             if (selected == null) {
-                openSetup("Tidak ditemukan container dengan runtime yang masih terpasang.");
+                openSetup(lastFailedId > 0
+                        ? "Container terakhir gagal saat startup. Periksa atau jalankan ulang secara manual dari Runtime Profiles."
+                        : "Tidak ditemukan container dengan runtime yang masih terpasang.");
                 return;
             }
 
@@ -104,14 +109,15 @@ public final class DirectContainerActivity extends AppCompatActivity {
             ContainerManager manager,
             ArrayList<Container> containers,
             List<String> installedRuntimes,
-            int lastId) {
-        if (lastId > 0) {
+            int lastId,
+            int lastFailedId) {
+        if (lastId > 0 && lastId != lastFailedId) {
             Container last = manager.getContainerById(lastId);
             if (hasInstalledRuntime(last, installedRuntimes)) return last;
         }
 
         for (Container container : containers) {
-            if (hasInstalledRuntime(container, installedRuntimes)) return container;
+            if (container.id != lastFailedId && hasInstalledRuntime(container, installedRuntimes)) return container;
         }
         return null;
     }
