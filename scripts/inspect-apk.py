@@ -37,6 +37,24 @@ def main() -> int:
         if "AndroidManifest.xml" not in names:
             raise SystemExit("APK is missing AndroidManifest.xml")
 
+        required_assets = {
+            "assets/box64/box64-0.4.3.tzst",
+            "assets/wowbox64/wowbox64-0.4.3.tzst",
+            "assets/fexcore/fexcore-2605.tzst",
+            "assets/dxwrapper/dxvk-1.7.2.tzst",
+            "assets/dxwrapper/vkd3d-2.14.1.tzst",
+            "assets/graphics_driver/wrapper.tzst",
+            "assets/wincomponents/direct3d.tzst",
+            "assets/wincomponents/vcrun2010.tzst",
+            "assets/pulseaudio.tzst",
+            "assets/input_dlls.tzst",
+            "assets/imagefs.tzst",
+            "assets/proton-wine-11.0-3-x86_64.wcp.xz",
+        }
+        missing_assets = sorted(required_assets - names)
+        if missing_assets:
+            raise SystemExit(f"APK is missing required default runtime assets: {missing_assets}")
+
         native = [
             item for item in entries
             if item.filename.startswith("lib/") and item.filename.endswith(".so")

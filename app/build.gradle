@@ -38,8 +38,8 @@ android {
         // We’re preserving Winlator’s request to keep targetSdkVersion at 28
         targetSdkVersion 28
 
-        versionCode 24
-        versionName "0.1.1 NXFORGE V3"
+        versionCode 26
+        versionName "0.2.1 NXFORGE DIRECT"
 
         // External native build from Winlator
         externalNativeBuild {
@@ -60,6 +60,11 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // Runtime archives are already compressed; keep them stored so the APK can stream/extract them directly.
+    androidResources {
+        noCompress += ['tzst', 'wcp']
     }
 
     signingConfigs {
@@ -110,13 +115,15 @@ android {
 
     flavorDimensions "product"
     productFlavors {
-        universal {
+        direct {
             dimension "product"
+            // Preserve the established application ID; in-place updates still require the same signing certificate.
             applicationId "com.nxforge.fusion.safev3"
-            resValue "string", "app_name", "NXFORGE FUSION V3"
+            resValue "string", "app_name", "NXFORGE DIRECT"
         }
     }
 
+    // Preserve optional compatibility archives: existing containers and older games may depend on them.
 
     ndkVersion '29.0.14206865'
 

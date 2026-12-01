@@ -43,8 +43,8 @@
 
         <!-- Main activity -->
         <activity
-            android:name="com.winlator.cmod.MainActivity"
-            android:theme="@style/AppTheme.Dark"
+            android:name="com.winlator.cmod.DirectContainerActivity"
+            android:theme="@style/AppThemeFullscreen.Dark"
             android:screenOrientation="user"
             android:exported="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation">
@@ -53,6 +53,14 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
+        <!-- Management UI is an internal first-run/recovery path, not the launcher entry point. -->
+        <activity
+            android:name="com.winlator.cmod.MainActivity"
+            android:theme="@style/AppTheme.Dark"
+            android:screenOrientation="user"
+            android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation" />
 
         <!-- Invisible, own task, never in recents: being the USB_DEVICE_ATTACHED target for a
              whitelisted gamepad lets Android auto-grant (and remember) USB permission, with nothing
@@ -73,7 +81,14 @@
         </activity>
 
 
-        <activity
+                <activity
+            android:name="com.winlator.cmod.ContainerSettingsActivity"
+            android:theme="@style/AppTheme.Dark"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation"
+            android:exported="false" />
+
+<activity
             android:name="com.winlator.cmod.XServerDisplayActivity"
             android:theme="@style/AppThemeFullscreen"
             android:launchMode="singleTask"

@@ -236,7 +236,8 @@ public class Container {
     }
 
     public String getFEXCoreVersion() {
-        return this.fexcoreVersion;
+        return this.fexcoreVersion == null || this.fexcoreVersion.isEmpty()
+                ? DefaultVersion.FEXCORE : this.fexcoreVersion;
     }
 
     public void setFEXCorePreset(String preset) {
@@ -255,7 +256,10 @@ public class Container {
         this.box64Preset = box64Preset;
     }
 
-    public String getBox64Version() { return box64Version; }
+    public String getBox64Version() {
+        return box64Version == null || box64Version.isEmpty()
+                ? DefaultVersion.BOX64 : box64Version;
+    }
 
     public void setBox64Version(String version) { this.box64Version = version; }
 
@@ -264,7 +268,8 @@ public class Container {
     }
 
     public String getEmulator() {
-        return this.emulator;
+        return this.emulator == null || this.emulator.isEmpty()
+                ? DEFAULT_EMULATOR : this.emulator;
     }
 
     public File getRootDir() {

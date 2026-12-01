@@ -271,6 +271,10 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             pid = execGuestProgram();
             if (pid > 0) {
                 com.winlator.cmod.perf.PerformanceManager.updateGuestPid(null, pid);
+            } else {
+                Log.e("GuestProgramLauncherComponent",
+                        "Wine/Box64 process could not be started; reporting startup failure to the container activity.");
+                if (terminationCallback != null) terminationCallback.call(-1);
             }
         }
     }

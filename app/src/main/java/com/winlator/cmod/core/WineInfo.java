@@ -17,7 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class WineInfo implements Parcelable {
-    public static final WineInfo MAIN_WINE_VERSION = new WineInfo("proton","10", "arm64ec");
+    public static final WineInfo MAIN_WINE_VERSION = new WineInfo("proton", "11.0", "3", "x86_64", null);
     private static final Pattern pattern = Pattern.compile("^(wine|proton)\\-([0-9\\.]+)\\-?([0-9\\.]+)?\\-(x86|x86_64|arm64ec)$");
     public final String version;
     public final String type;
@@ -207,6 +207,9 @@ public class WineInfo implements Parcelable {
     }
 
     public static boolean isMainWineVersion(String wineVersion) {
-        return wineVersion == null ||wineVersion.equals(MAIN_WINE_VERSION.identifier());
+        // Retain migration handling for containers created before the bundled x86_64 default.
+        return wineVersion == null
+                || wineVersion.equals(MAIN_WINE_VERSION.identifier())
+                || wineVersion.equals("proton-10-arm64ec");
     }
 }

@@ -1,6 +1,8 @@
 package com.winlator.cmod.xenvironment;
 
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.util.Log;
 
 
@@ -26,9 +28,13 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import org.json.JSONObject;
 
 public abstract class RootFsInstaller {
     public static final byte LATEST_VERSION = 21;
@@ -38,6 +44,10 @@ public abstract class RootFsInstaller {
     private static final String ROOTFS_BASE_URL = "https://github.com/GunaCharanTeja/Winlator-Extras/releases/download/Sd/imagefs.tzst";
     private static final long ROOTFS_BASE_SIZE = 199788880L;
     private static final String ROOTFS_BASE_SHA256 = "0c8c6c1c7653766323378f3294be6618392075bd354d50b2416a534a6e231620";
+    private static final String BUNDLED_PROTON_ASSET = "proton-wine-11.0-3-x86_64.wcp.xz";
+    private static final String BUNDLED_PROTON_DIR = "proton-11.0-3-x86_64";
+    private static final long BUNDLED_PROTON_SIZE = 61136344L;
+    private static final String BUNDLED_PROTON_SHA256 = "7113027f98bc37d634da98f9655e82af26bd352a1f0545ce6f7ee321527bbda7";
     private static final String TAG = "RootFsInstaller";
 
     private static void resetContainerImgVersions(Context context) {
@@ -69,6 +79,289 @@ public abstract class RootFsInstaller {
         }
     }
 
+    private static boolean hasAsset(MainActivity activity, String assetName) {
+        try {
+            for (String item : activity.getAssets().list("")) {
+                if (assetName.equals(item)) return true;
+            }
+        } catch (IOException error) {
+            Log.w(TAG, "Unable to list application assets", error);
+        }
+        return false;
+    }
+
+    private static File materializeVerifiedAsset(MainActivity activity, String assetName, File output,
+                                                 long expectedSize, String expectedSha256,
+                                                 int progressMaximum, DownloadProgressDialog dialog) throws Exception {
+        File parent = output.getParentFile();
+        if (parent == null || (!parent.exists() && !parent.mkdirs())) {
+            throw new IOException("Unable to create asset staging directory");
+        }
+        if (output.isFile() && output.length() == expectedSize
+                && expectedSha256.equalsIgnoreCase(sha256(output))) {
+            return output;
+        }
+
+        File partial = new File(parent, output.getName() + ".part");
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        long total = 0L;
+        byte[] buffer = new byte[131072];
+        try (InputStream input = activity.getAssets().open(assetName);
+             OutputStream stream = new FileOutputStream(partial, false)) {
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > expectedSize) throw new IOException("Bundled asset is larger than expected: " + assetName);
+                digest.update(buffer, 0, read);
+                stream.write(buffer, 0, read);
+                if (progressMaximum > 0 && dialog != null) {
+                    final int progress = (int)Math.min(progressMaximum, total * progressMaximum / expectedSize);
+                    activity.runOnUiThread(() -> dialog.setProgress(progress));
+                }
+            }
+        } catch (Exception error) {
+            if (partial.exists()) partial.delete();
+            throw error;
+        }
+
+        if (total != expectedSize) {
+            partial.delete();
+            throw new IOException("Bundled asset has an unexpected size: " + assetName + " (" + total + ")");
+        }
+        if (!expectedSha256.equalsIgnoreCase(toHex(digest.digest()))) {
+            partial.delete();
+            throw new IOException("Bundled asset SHA-256 mismatch: " + assetName);
+        }
+        if (output.exists() && !output.delete()) {
+            partial.delete();
+            throw new IOException("Unable to replace cached bundled asset");
+        }
+        if (!partial.renameTo(output)) {
+            partial.delete();
+            throw new IOException("Unable to finalize bundled asset cache");
+        }
+        return output;
+    }
+
+    private static boolean isWineRuntime(File directory) {
+        if (directory == null
+                || !new File(directory, "bin").isDirectory()
+                || !new File(directory, "lib").isDirectory()) return false;
+
+        // A usable container needs both the runtime libraries and the matching prefix template.
+        File[] prefixCandidates = {
+                new File(directory, "prefixPack.txz"),
+                new File(directory, "prefixPack.tzst"),
+                new File(directory, "container_pattern.tzst")
+        };
+        for (File candidate : prefixCandidates) {
+            if (candidate.isFile() && candidate.length() > 0) return true;
+        }
+        return false;
+    }
+
+    private static File findWineRuntimeRoot(File extractedDirectory) {
+        return findWineRuntimeRoot(extractedDirectory, 0);
+    }
+
+    // Winlator CMOD WCP packages can carry a wrapper directory; search a bounded depth only.
+    private static File findWineRuntimeRoot(File directory, int depth) {
+        if (isWineRuntime(directory)) return directory;
+        if (directory == null || depth >= 4) return null;
+
+        File[] children = directory.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                if (!child.isDirectory() || FileUtils.isSymlink(child)) continue;
+                File match = findWineRuntimeRoot(child, depth + 1);
+                if (match != null) return match;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isBundledProtonInstalled(Context context) {
+        File runtime = new File(RootFs.find(context).getRootDir(), "opt/" + BUNDLED_PROTON_DIR);
+        return isWineRuntime(runtime);
+    }
+
+    private static void installBundledProton11FromAssets(MainActivity activity, DownloadProgressDialog dialog) throws Exception {
+        if (isBundledProtonInstalled(activity)) {
+            ensureDefaultContainerExists(activity);
+            return;
+        }
+        if (!hasAsset(activity, BUNDLED_PROTON_ASSET)) {
+            throw new IOException("Bundled Proton 11 runtime is not present in this APK");
+        }
+
+        File cacheDir = new File(activity.getFilesDir(), "runtime-assets");
+        File archive = materializeVerifiedAsset(activity, BUNDLED_PROTON_ASSET,
+                new File(cacheDir, BUNDLED_PROTON_ASSET), BUNDLED_PROTON_SIZE,
+                BUNDLED_PROTON_SHA256, 20, dialog);
+        File staging = new File(cacheDir, BUNDLED_PROTON_DIR + ".extracting");
+        FileUtils.delete(staging);
+        if (!staging.mkdirs() && !staging.isDirectory()) {
+            throw new IOException("Unable to create Proton extraction directory");
+        }
+
+        // The CMOD/Ludashi variant is an XZ-compressed WCP; try its native format first.
+        boolean extracted = TarCompressorUtils.extract(TarCompressorUtils.Type.XZ, activity,
+                Uri.fromFile(archive), staging);
+        if (!extracted) {
+            extracted = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity,
+                    Uri.fromFile(archive), staging);
+        }
+        if (!extracted) {
+            FileUtils.delete(staging);
+            throw new IOException("Bundled Proton runtime archive could not be extracted");
+        }
+
+        File runtimeRoot = findWineRuntimeRoot(staging);
+        if (runtimeRoot == null) {
+            FileUtils.delete(staging);
+            throw new IOException("Bundled Proton archive does not contain bin/ and lib/ runtime folders");
+        }
+
+        File optDir = new File(RootFs.find(activity).getRootDir(), "opt");
+        if (!optDir.exists() && !optDir.mkdirs()) {
+            FileUtils.delete(staging);
+            throw new IOException("Unable to create RootFS opt directory");
+        }
+        File destination = new File(optDir, BUNDLED_PROTON_DIR);
+        if (destination.exists() && !FileUtils.delete(destination)) {
+            FileUtils.delete(staging);
+            throw new IOException("Unable to replace incomplete bundled Proton runtime");
+        }
+        if (!runtimeRoot.renameTo(destination)) {
+            FileUtils.delete(staging);
+            throw new IOException("Unable to move bundled Proton runtime into RootFS");
+        }
+        FileUtils.delete(staging);
+        if (!isWineRuntime(destination)) {
+            FileUtils.delete(destination);
+            throw new IOException("Bundled Proton runtime failed the post-install validation");
+        }
+
+        if (archive.exists() && !archive.delete()) {
+            Log.w(TAG, "Unable to remove temporary Proton archive");
+        }
+        activity.runOnUiThread(() -> {
+            if (dialog != null) dialog.setProgress(100);
+        });
+        Log.i(TAG, "Installed bundled Proton 11.0-3 x86_64 into RootFS/opt");
+        ensureDefaultContainerExists(activity);
+    }
+
+    private static void ensureDefaultContainerExists(Context context) throws Exception {
+        ContainerManager manager = new ContainerManager(context);
+        // Keep existing user profiles untouched, but do not mistake an incomplete profile
+        // for a usable one. Add a ready default when none of the saved prefixes can launch.
+        if (hasUsableContainer(context)) return;
+
+        File runtime = new File(RootFs.find(context).getRootDir(), "opt/" + BUNDLED_PROTON_DIR);
+        if (!isWineRuntime(runtime)) {
+            throw new IOException("Bundled Proton runtime or its prefix pack is incomplete");
+        }
+
+        JSONObject data = new JSONObject();
+        data.put("name", "NXFORGE Default");
+        data.put("wineVersion", BUNDLED_PROTON_DIR);
+        data.put("emulator", "Box64");
+        data.put("box64Version", com.winlator.cmod.core.DefaultVersion.BOX64);
+        data.put("fexcoreVersion", com.winlator.cmod.core.DefaultVersion.FEXCORE);
+        data.put("screenSize", Container.DEFAULT_SCREEN_SIZE);
+
+        CountDownLatch completed = new CountDownLatch(1);
+        AtomicReference<Container> createdRef = new AtomicReference<>();
+        manager.createContainerAsync(data, null, created -> {
+            createdRef.set(created);
+            completed.countDown();
+        });
+        if (!completed.await(5, TimeUnit.MINUTES)) {
+            throw new IOException("Timed out while creating the default container");
+        }
+
+        Container created = createdRef.get();
+        if (created == null || created.getRootDir() == null
+                || !new File(created.getRootDir(), ".wine/system.reg").isFile()
+                || !new File(created.getRootDir(), ".wine/drive_c").isDirectory()) {
+            throw new IOException("The bundled prefix pack did not produce a valid default container");
+        }
+        Log.i(TAG, "Created NXFORGE Default container using bundled Proton prefix pack");
+    }
+
+    private static boolean hasUsableContainer(Context context) {
+        ContainerManager manager = new ContainerManager(context);
+        java.util.List<String> runtimes =
+                com.winlator.cmod.contents.WineDownloader.getInstalledWineVersions(context);
+        for (Container container : manager.getContainers()) {
+            if (container.getWineVersion() == null
+                    || container.getWineVersion().toLowerCase(java.util.Locale.ROOT).contains("arm64ec")
+                    || !runtimes.contains(container.getWineVersion())
+                    || container.getRootDir() == null) continue;
+            File prefix = new File(container.getRootDir(), ".wine");
+            if (new File(prefix, "system.reg").isFile()
+                    && new File(prefix, "drive_c").isDirectory()) return true;
+        }
+        return false;
+    }
+
+    private static void finishStartup(MainActivity activity) {
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(activity);
+            if (!activity.getIntent().getBooleanExtra("direct_boot_setup", false)
+                    || !hasUsableContainer(activity)) return;
+
+            Intent intent = new Intent(activity, com.winlator.cmod.DirectContainerActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            activity.startActivity(intent);
+            activity.finish();
+        });
+    }
+
+    private static boolean installDefaultContainerOnly(final MainActivity activity) {
+        if (!isInstalling.compareAndSet(false, true)) return true;
+        AppUtils.keepScreenOn(activity);
+        final DownloadProgressDialog dialog = new DownloadProgressDialog(activity);
+        dialog.show(R.string.preparing_default_container);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            try {
+                ensureDefaultContainerExists(activity);
+            } catch (Exception error) {
+                Log.e(TAG, "Unable to prepare the default container", error);
+                AppUtils.showToast(activity, R.string.unable_to_prepare_default_container);
+            } finally {
+                isInstalling.set(false);
+                dialog.closeOnUiThread();
+                finishStartup(activity);
+            }
+        });
+        return true;
+    }
+
+    private static boolean installBundledProton11Only(final MainActivity activity) {
+        if (!hasAsset(activity, BUNDLED_PROTON_ASSET)) return false;
+        if (!isInstalling.compareAndSet(false, true)) return true;
+
+        AppUtils.keepScreenOn(activity);
+        final DownloadProgressDialog dialog = new DownloadProgressDialog(activity);
+        dialog.show(R.string.installing_bundled_runtime);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            try {
+                installBundledProton11FromAssets(activity, dialog);
+            } catch (Exception error) {
+                Log.e(TAG, "Unable to install bundled Proton runtime", error);
+                AppUtils.showToast(activity, R.string.unable_to_install_bundled_runtime);
+            } finally {
+                isInstalling.set(false);
+                dialog.closeOnUiThread();
+                finishStartup(activity);
+            }
+        });
+        return true;
+    }
+
     public static void installDriversFromAssets(final MainActivity activity) {
         AdrenotoolsManager adrenotoolsManager = new AdrenotoolsManager(activity);
         String[] adrenotoolsAssetDrivers = activity.getResources().getStringArray(R.array.wrapper_graphics_driver_version_entries);
@@ -91,15 +384,18 @@ public abstract class RootFsInstaller {
                 boolean success = installRootFsTransactionally(activity, rootFsArchive, rootDir, dialog);
 
                 if (success) {
+                    if (rootFsArchive.exists() && !rootFsArchive.delete()) {
+                        Log.w(TAG, "Unable to remove temporary RootFS archive after extraction");
+                    }
                     SettingsFragment.resetEmulatorsVersion(activity);
                     installWineFromAssets(activity);
                     installDriversFromAssets(activity);
                     rootFs.createRootFsVersionFile(LATEST_VERSION);
+                    if (hasAsset(activity, BUNDLED_PROTON_ASSET)) {
+                        installBundledProton11FromAssets(activity, dialog);
+                    }
                     FileUtils.symlink("libSDL2-2.0.so", new File(rootFs.getLibDir(), "libSDL2-2.0.so.0").getAbsolutePath());
                     resetContainerImgVersions(activity);
-                    if (rootFsArchive.exists() && !rootFsArchive.delete()) {
-                        Log.w(TAG, "Unable to remove temporary RootFS archive after installation");
-                    }
                 }
                 else AppUtils.showToast(activity, R.string.unable_to_install_system_files);
             } catch (Exception error) {
@@ -108,11 +404,7 @@ public abstract class RootFsInstaller {
             } finally {
                 isInstalling.set(false);
                 dialog.closeOnUiThread();
-                activity.runOnUiThread(() -> {
-                    if (!activity.isFinishing() && !activity.isDestroyed()) {
-                        com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(activity);
-                    }
-                });
+                finishStartup(activity);
             }
         });
     }
@@ -210,6 +502,13 @@ public abstract class RootFsInstaller {
             if (ROOTFS_BASE_SHA256.equalsIgnoreCase(actual)) return archive;
         }
 
+        if (hasAsset(activity, "imagefs.tzst")) {
+            File bundled = materializeVerifiedAsset(activity, "imagefs.tzst", archive,
+                    ROOTFS_BASE_SIZE, ROOTFS_BASE_SHA256, 25, dialog);
+            activity.runOnUiThread(() -> dialog.setProgress(25));
+            return bundled;
+        }
+
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection)new URL(ROOTFS_BASE_URL).openConnection();
@@ -281,6 +580,12 @@ public abstract class RootFsInstaller {
         if (!rootFs.isValid() || rootFs.getVersion() < LATEST_VERSION) {
             installFromAssets(activity);
             return true;
+        }
+        if (!isBundledProtonInstalled(activity)) {
+            return installBundledProton11Only(activity);
+        }
+        if (!hasUsableContainer(activity)) {
+            return installDefaultContainerOnly(activity);
         }
         return false;
     }

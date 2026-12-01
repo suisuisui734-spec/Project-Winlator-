@@ -24,7 +24,11 @@
     <string name="creating_container">Preparing Runtime Profile…</string>
     <string name="removing_container">Removing Runtime Profile…</string>
     <string name="duplicating_container">Duplicating Runtime Profile…</string>
-    <string name="installing_system_files">Downloading and installing system files…</string>
+    <string name="installing_system_files">Preparing the built-in Windows environment…</string>
+    <string name="installing_bundled_runtime">Preparing the built-in Proton 11 runtime…</string>
+    <string name="unable_to_install_bundled_runtime">Unable to install the bundled Proton runtime.</string>
+    <string name="preparing_default_container">Preparing the default Windows container…</string>
+    <string name="unable_to_prepare_default_container">Unable to prepare the default container from the bundled prefix pack.</string>
     <string-array name="thermal_game_profile_entries">
         <item>Use global profile</item>
         <item>Cool &amp; Efficient</item>
@@ -135,6 +139,7 @@
     <string name="vcrun2010">Visual C++ 2010</string>
     <string name="opengl">OpenGL</string>
     <string name="settings">Settings</string>
+    <string name="container_settings">Settings</string>
     <string name="file_manager">Game Files</string>
     <string name="rename">Rename</string>
     <string name="open">Open</string>

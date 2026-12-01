@@ -1,16 +1,17 @@
-# NXFORGE FUSION
+# NXFORGE DIRECT
 
-**Android-first ARM64 PC game launcher and Windows-compatibility runtime.**
+**Android-first ARM64 Windows-compatibility runtime with direct container startup.**
 
-NXFORGE FUSION puts the game library first. Import a Windows executable, keep settings with that game, and launch through the smallest compatible execution route available on the device.
+NXFORGE DIRECT opens the last usable Windows container immediately. The management interface is reserved for first-run setup and recovery; normal startup does not pass through a Home screen, game library, or navigation drawer.
 
 ## Product behavior
 
-- **Game Library first:** imported games, artwork, search, sorting, play history, and per-game actions are the primary experience.
-- **Import without manual container setup:** select a game's `.exe` from shared internal storage. The launcher keeps the original executable path so files beside the executable remain available. It creates a default compatibility profile when an installed Windows runtime is available.
-- **Game-Only launch:** ordinary game shortcuts launch without opening an extra Wine Explorer desktop shell.
-- **Per-game settings:** supported display, graphics, audio, CPU-translation, environment, and controller options are stored with the game profile.
-- **Execution preflight:** a bounded PE check records CPU architecture, graphics API imports, and relevant Wine runtime capabilities. The result is shown as an execution-profile hint; it is not a guarantee that a game will run.
+- **Direct Container first:** launch the last valid container and its existing Windows desktop environment automatically.
+- **Safe first-run path:** when RootFS, a Windows runtime, or a valid container is missing, the existing management screen opens for setup. The app does not create an empty Wine prefix automatically.
+- **Resume last container:** the last successfully launched container is remembered and reused when its Wine/Proton runtime is still installed.
+- **Keep compatibility components:** Wine/Proton, CPU translation, graphics translation, audio, input, and filesystem layers remain available when required by the Windows game.
+- **No synthetic boosters:** the runtime does not fake memory pressure or force CPU/GPU clocks.
+- **Compatibility-first packaging:** older DXVK, VKD3D, Box64, WOWBox64, and FEXCore assets remain bundled so saved container settings are not silently broken.
 - **RootFS-centered runtime:** the active compatibility filesystem is managed through RootFS paths. Runtime migration and repair must preserve game data, saves, prefixes, and recovery options.
 - **RootFS migration is not yet fully ImageFS-independent:** the canonical runtime directory is `files/rootfs`, but the current installer still consumes the verified legacy `imagefs.tzst` base archive and extracts it into RootFS. Independent, versioned base layers and their verified checksums are not yet available, so no unverified replacement archive is configured.
 - **Diagnostics stay optional:** MaliForge GX diagnostics are developer/diagnostic facilities and are not required in the normal Game-Only launch path.
@@ -18,27 +19,22 @@ NXFORGE FUSION puts the game library first. Import a Windows executable, keep se
 ## Execution model
 
 ```text
-Android Game Library
+Android Launcher Entry
         |
         v
-Per-game profile and executable preflight
+Direct Container Bootstrap
         |
         v
-Execution route selection
-   |                         |
-   v                         v
-Real Android/ARM64       Windows compatibility
-native build             only when required
-   |                     Wine + Box64/FEX
-   |                     DXVK/VKD3D/WineD3D
-   |                         |
-   +------------+------------+
-                |
-                v
-       Android graphics driver
-                |
-                v
-               GPU
+Last usable container + installed Wine/Proton runtime
+        |
+        v
+Existing XServer / Windows compatibility stack
+        |
+        v
+Android graphics driver -> GPU
+
+If first-run or recovery is needed:
+Direct Launcher -> Container Management UI
 ```
 
 A real native route is available only when a compatible Android/ARM64 game build or game-specific port exists. Removing Wine or CPU translation does not convert an arbitrary Windows executable into an Android game. Windows games continue to need the compatibility components their binaries and APIs require.
@@ -49,15 +45,17 @@ The lean-runtime rule is to remove duplicate or unnecessary work—not to remove
 
 - Platform: Android, primary host ABI `arm64-v8a`.
 - The current provider primarily executes Windows games through the existing compatibility backend.
-- The Add PC Game path currently maps executables from shared internal storage. Removable SD/USB volumes and arbitrary cloud document providers are not automatically mapped.
+- The internal management interface retains the game import and profile tools for setup and recovery. The normal launcher path does not open those screens.
 - Automatic execution-profile detection reports evidence and compatibility hints. Full capability-driven route selection is still in progress.
 - MaliForge GX includes diagnostics and experimental graphics-runtime work. It is **not** a complete replacement Vulkan ICD or a universal game renderer.
 - The Runtime Components Center is a planned lifecycle manager. Optional runtime catalog installation, repair, and removal must be checksum-verified and transactional before being treated as production-ready.
-- Universal compatibility, native-equivalent performance, a 28–30 FPS result, and thermal improvements are not guaranteed. CI cannot replace sustained tests on physical MediaTek/Mali devices.
+- Direct startup reduces launcher and setup work but does not itself guarantee higher in-game FPS. FPS, 1% lows, frame pacing, thermal behavior, and long-session stability still require repeatable testing on physical MediaTek/Mali devices.
+- The Direct APK retains older compatibility archives because saved containers and some games can still require them. APK-size reduction is deferred until optional runtime downloads and version fallback are verified end to end.
 
 See:
 - [Universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md)
-- [Lean direct runtime design and current status](docs/LEAN_DIRECT_RUNTIME.md)
+- [Direct Container runtime design and validation](docs/DIRECT_CONTAINER_RUNTIME.md)
+- [Lean runtime design and historical status](docs/LEAN_DIRECT_RUNTIME.md)
 - [RootFS migration safety](docs/ROOTFS_RUNTIME_MIGRATION.md)
 - [RootFS installation safety](docs/ROOTFS_INSTALL_SAFETY.md)
 - [Integrated Runtime Components Center plan](docs/INTEGRATED_RUNTIME_COMPONENTS_CENTER.md)
@@ -81,14 +79,14 @@ Validate, test, lint, and build the Android ARM64 debug APK:
 
 ```bash
 bash scripts/validate-source.sh
-./gradlew :app:testUniversalDebugUnitTest :app:lintUniversalDebug
-./gradlew :app:assembleUniversalDebug
+./gradlew :app:testDirectDebugUnitTest :app:lintDirectDebug
+./gradlew :app:assembleDirectDebug
 ```
 
 Expected debug APK directory:
 
 ```text
-app/build/outputs/apk/universal/debug/
+app/build/outputs/apk/direct/debug/
 ```
 
 CI artifacts are test builds, not official release packages. A verified release APK should be treated as available only when a tagged release and its device notes are published. Release signing keys must remain outside the repository.
@@ -99,7 +97,7 @@ The Windows-compatibility backend descends from the Winlator Mali/Bionic source 
 
 ## Development principles
 
-1. Keep the normal workflow launcher-first and Android-native.
+1. Keep the normal workflow direct-to-container with minimal Android startup work.
 2. Keep required compatibility components; remove duplicate wrappers, redundant setup, and unnecessary background work.
 3. Keep runtime and game data separate, with verified migration and rollback.
 4. Make graphics and CPU routing capability-driven and reversible.
