@@ -138,8 +138,6 @@ android {
                 exclude 'dxwrapper/dxvk-1.11.1-sarek.tzst'
                 exclude 'dxwrapper/dxvk-1.12.1-sarek.tzst'
                 exclude 'dxwrapper/vkd3d-2.8.tzst'
-                exclude 'graphics_driver/adrenotools-turnip25.1.0.tzst'
-                exclude 'graphics_driver/adrenotools-v819.tzst'
             }
         }
     }
