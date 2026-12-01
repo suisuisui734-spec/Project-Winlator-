@@ -113,18 +113,20 @@ public class HybridExecutionRouterTest {
     }
 
     @Test
-    public void arm64EcIsNotEnabledUnlessRuntimeCapabilityIsExplicit() {
+    public void arm64EcIsAlwaysExcludedFromTheSelectedPolicy() {
         HybridExecutionRouter.Decision disabled = HybridExecutionRouter.select(
                 request(PEArchitectureParser.Architecture.ARM64EC, null, null,
                         false, false, false));
         assertEquals(HybridExecutionRouter.Route.UNSUPPORTED, disabled.route);
+        assertFalse(disabled.supported);
 
-        HybridExecutionRouter.Decision enabled = HybridExecutionRouter.select(
+        HybridExecutionRouter.Decision legacyCapabilityFlagSet = HybridExecutionRouter.select(
                 request(PEArchitectureParser.Architecture.ARM64EC, null, null,
                         false, false, true));
-        assertEquals(HybridExecutionRouter.Route.WINDOWS_COMPATIBILITY, enabled.route);
-        assertEquals(RuntimeSelector.RuntimeKind.WINE_ARM64EC,
-                enabled.compatibilityPlan.runtime);
+        assertEquals(HybridExecutionRouter.Route.UNSUPPORTED, legacyCapabilityFlagSet.route);
+        assertFalse(legacyCapabilityFlagSet.supported);
+        assertEquals(RuntimeSelector.RuntimeKind.UNSUPPORTED,
+                legacyCapabilityFlagSet.compatibilityPlan.runtime);
     }
 
     @Test
