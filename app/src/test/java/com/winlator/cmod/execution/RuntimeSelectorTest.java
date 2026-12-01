@@ -16,6 +16,14 @@ public class RuntimeSelectorTest {
     }
 
     @Test
+    public void x64DefaultsToBox64WhenNoTranslatorIsConfigured() {
+        RuntimeSelector.RuntimePlan plan = RuntimeSelector.select(
+                PEArchitectureParser.Architecture.X86_64, null, false, false);
+        assertTrue(plan.supported);
+        assertEquals("Box64", plan.emulator);
+    }
+
+    @Test
     public void x86RequiresExplicitWow64Capability() {
         RuntimeSelector.RuntimePlan unavailable = RuntimeSelector.select(
                 PEArchitectureParser.Architecture.X86, "FEXCore", false, false);

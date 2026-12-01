@@ -62,6 +62,13 @@ public class ContainersFragment extends Fragment {
     private TextView emptyTextView;
     private ContainerManager manager;
     private PreloaderDialog preloaderDialog;
+    private final SharedPreferences.OnSharedPreferenceChangeListener runtimeSetupListener =
+            (preferences, key) -> {
+                if ("auto_runtime_container_setup_complete".equals(key)
+                        && recyclerView != null) {
+                    recyclerView.post(this::loadContainersList);
+                }
+            };
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -90,6 +97,30 @@ public class ContainersFragment extends Fragment {
         }
     }
 
+    @Override
+    public void onStart() {
+        super.onStart();
+        if (getContext() != null) {
+            PreferenceManager.getDefaultSharedPreferences(getContext())
+                    .registerOnSharedPreferenceChangeListener(runtimeSetupListener);
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (manager != null && recyclerView != null) loadContainersList();
+    }
+
+    @Override
+    public void onStop() {
+        if (getContext() != null) {
+            PreferenceManager.getDefaultSharedPreferences(getContext())
+                    .unregisterOnSharedPreferenceChangeListener(runtimeSetupListener);
+        }
+        super.onStop();
+    }
+
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
@@ -106,7 +137,7 @@ public class ContainersFragment extends Fragment {
         ArrayList<Container> containers = manager.getContainers();
         recyclerView.setAdapter(new ContainersAdapter(containers));
         if (containers.isEmpty()) {
-            emptyTextView.setText("No runtime profiles yet\n\nAdd a profile when a game needs a separate runtime.");
+            emptyTextView.setText("No runtime profiles yet\n\nNXFORGE prepares the built-in Proton 11 x86_64 + Box64 profile locally. Tap + to retry setup if it has not completed.");
             emptyTextView.setTextSize(16);
             if (getContext() != null) emptyTextView.setTextColor((ThemeManager.getOnSurfaceTextColor(getContext()) & 0x00FFFFFF) | 0xB3000000);
             emptyTextView.setVisibility(View.VISIBLE);
@@ -140,26 +171,12 @@ public class ContainersFragment extends Fragment {
                 List<String> installed = com.winlator.cmod.contents.WineDownloader.getInstalledWineVersions(getContext());
                 if (installed.isEmpty()) {
                     new AlertDialog.Builder(getContext())
-                        .setTitle("Wine Runtime Required")
-                        .setMessage("No Wine or Proton runtimes are installed yet.\n\nWould you like to download Proton 10 arm64ec (Recommended) now?")
-                        .setPositiveButton("Download Runtime", (dialog, which) -> {
-                            com.winlator.cmod.contents.WineDownloader.showDownloadDialog(getActivity(), () -> {
-                                FragmentManager fm = getParentFragmentManager();
-                                fm.beginTransaction()
-                                    .setCustomAnimations(R.anim.slide_in_up, R.anim.slide_out_down, R.anim.slide_in_down, R.anim.slide_out_up)
-                                    .addToBackStack(null)
-                                    .replace(R.id.FLFragmentContainer, new ContainerDetailFragment())
-                                    .commit();
-                            });
+                        .setTitle("Built-in Proton 11 is not ready")
+                        .setMessage("The bundled Proton 11 x86_64 runtime should be installed from this APK. Retry the local setup; this does not download a runtime and does not use ARM64EC.")
+                        .setPositiveButton("Retry built-in setup", (dialog, which) -> {
+                            com.winlator.cmod.contents.WineDownloader.retryBundledRuntimeSetup(getActivity());
                         })
-                        .setNegativeButton("Configure Manually", (dialog, which) -> {
-                            FragmentManager fm = getParentFragmentManager();
-                            fm.beginTransaction()
-                                .setCustomAnimations(R.anim.slide_in_up, R.anim.slide_out_down, R.anim.slide_in_down, R.anim.slide_out_up)
-                                .addToBackStack(null)
-                                .replace(R.id.FLFragmentContainer, new ContainerDetailFragment())
-                                .commit();
-                        })
+                        .setNegativeButton("Cancel", null)
                         .show();
                     return true;
                 }

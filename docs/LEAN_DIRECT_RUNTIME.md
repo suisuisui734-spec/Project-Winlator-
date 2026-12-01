@@ -63,7 +63,7 @@ This is the **target architecture**, not a claim that both providers are fully i
 
 The Game Library's **Add PC Game** action accepts a Windows `.exe` selected from Android shared internal storage. It records the original executable path in a library shortcut rather than copying only the executable, so adjacent game files remain in the installation directory.
 
-If a Runtime Profile already exists, the game is added to the first profile. If none exists, NXFORGE selects an installed Wine/Proton runtime and creates one default profile automatically. If no Windows runtime is installed, the runtime setup dialog is opened first.
+On a clean first launch, after RootFS is ready, NXFORGE installs its pinned Proton-type 11.0 x86_64 runtime from an APK asset into app-private storage and creates one default Box64 profile. The first-run path does not open Wine Manager or download a runtime. Existing containers are never overwritten. Wine Manager remains available for intentional manual component management, but it is not required for the built-in runtime.
 
 The default profile maps shared internal storage to the existing `F:` guest drive. Removable SD/USB volumes and arbitrary cloud document providers are not automatically mapped yet; the current importer therefore requires the executable to be located under shared internal storage. This is still a Windows compatibility launch, not a native Android port.
 
@@ -80,6 +80,10 @@ The default profile maps shared internal storage to the existing `F:` guest driv
 - The preflight result is persisted in the game's `.desktop` metadata and can be viewed from **Automatic Execution Profile** in the game's library menu.
 - Repeated driver/wrapper extraction is cached, and the active graphics route is capability-checked before wrapper DLL installation.
 - RootFS is the canonical runtime filesystem for the current compatibility backend. Wine/Proton catalog discovery, direct runtime installation, graphics compatibility payload destinations, and prefix-template paths now resolve through RootFS rather than `files/imagefs`.
+- Android builds pin one CachyOS Wine 11.0 x86_64 package published in the Winlator Proton component format; the Gradle task verifies its exact byte size and SHA-256 before adding it to APK assets.
+- First-run runtime installation extracts that packaged asset locally, validates its Proton/x86_64 profile and prefix files, registers it in app-private storage, and creates a Proton 11 + Box64 container at 960×544 without a Wine Manager download.
+- New containers default to Box64 when no translator is specified and use the balanced Performance + Stability preset when no Box64 profile is supplied; saved legacy container files are loaded independently.
+- New default containers require the bundled Proton 11 x86_64 runtime. New ARM64EC containers are rejected; already-saved legacy containers are not rewritten.
 
 ## Compatibility backend retained internally
 
@@ -97,6 +101,7 @@ These components are not automatically redundant. Removing them globally would m
 - The native ARM64 provider is an architectural target, not a completed general-purpose porting engine.
 - Not every DirectX game can use one universal Vulkan path.
 - Game compatibility is not universal; individual titles have different CPU, API, driver, media, and anti-cheat requirements.
+- The bundled "Proton" component is a third-party Android/Bionic rebuild of CachyOS Wine 11.0, not an official Valve Proton release. Its release notes report a narrow device/game test; this repository has not yet completed CI or physical-device validation for the Infinix Hot 50 4G.
 - No near-native performance percentage or FPS guarantee is claimed without repeatable physical-device testing.
 
 ## Validation plan

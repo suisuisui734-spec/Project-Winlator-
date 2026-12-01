@@ -371,7 +371,7 @@ public class ContainerDetailFragment extends Fragment {
         sStartupSelection.setSelection(previousStartupSelection != -1 ? previousStartupSelection : Container.STARTUP_SELECTION_ESSENTIAL);
 
         final Spinner sBox64Preset = view.findViewById(R.id.SBox64Preset);
-        Box64PresetManager.loadSpinner("box64", sBox64Preset, isEditMode() ? container.getBox64Preset() : preferences.getString("box64_preset", Box64Preset.COMPATIBILITY));
+        Box64PresetManager.loadSpinner("box64", sBox64Preset, isEditMode() ? container.getBox64Preset() : preferences.getString("box64_preset", Container.DEFAULT_BOX64_PRESET));
 
         final Spinner sFEXCoreVersion = view.findViewById(R.id.SFEXCoreVersion);
         FEXCoreManager.loadFEXCoreVersion(context, contentsManager, sFEXCoreVersion, isEditMode() ? container.getFEXCoreVersion() : DefaultVersion.FEXCORE);
@@ -944,11 +944,23 @@ public class ContainerDetailFragment extends Fragment {
         }
 
         List<String> wineVersions = com.winlator.cmod.contents.WineDownloader.getInstalledWineVersions(context);
+        if (!isEditMode()) {
+            // New profiles on this build use Box64 + x86_64. Keep old ARM64EC
+            // containers editable, but do not offer ARM64EC for new profiles.
+            wineVersions.removeIf(version -> version != null
+                    && version.toLowerCase(Locale.ROOT).contains("arm64ec"));
+            String bundledProton = WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER;
+            if (wineVersions.remove(bundledProton)) wineVersions.add(0, bundledProton);
+        }
         if (wineVersions.isEmpty()) {
             wineVersions.add("(No Wine Installed - Tap Download)");
         }
         sWineVersion.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, wineVersions));
-        if (isEditMode()) AppUtils.setSpinnerSelectionFromValue(sWineVersion, container.getWineVersion());
+        if (isEditMode()) {
+            AppUtils.setSpinnerSelectionFromValue(sWineVersion, container.getWineVersion());
+        } else if (wineVersions.contains(WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER)) {
+            AppUtils.setSpinnerSelectionFromValue(sWineVersion, WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER);
+        }
     }
 
 

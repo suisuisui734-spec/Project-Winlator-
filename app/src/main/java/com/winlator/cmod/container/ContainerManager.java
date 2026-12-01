@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.util.Log;
 
 import com.winlator.cmod.R;
+import com.winlator.cmod.contents.ContentProfile;
 import com.winlator.cmod.contents.ContentsManager;
 import com.winlator.cmod.core.AppExecutors;
 import com.winlator.cmod.core.Callback;
@@ -152,6 +153,40 @@ public class ContainerManager {
 
             File containerDir = new File(homeDir, RootFs.USER+"-"+id);
             if (!containerDir.exists() && !containerDir.mkdirs()) return null;
+
+            // Defaults here apply only to newly created containers. Existing
+            // container files are loaded separately and retain their saved settings.
+            contentsManager.syncContents();
+            String requestedWineVersion = data.optString("wineVersion", "");
+            boolean requestsDefaultRuntime = requestedWineVersion.isEmpty()
+                    || com.winlator.cmod.core.WineInfo.isMainWineVersion(requestedWineVersion);
+            if (requestsDefaultRuntime) {
+                ContentProfile bundledProton = contentsManager.getProfileByEntryName(
+                        com.winlator.cmod.core.WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER);
+                if (bundledProton == null) {
+                    Log.e("ContainerManager", "The bundled Proton 11 x86_64 runtime is not installed.");
+                    FileUtils.delete(containerDir);
+                    return null;
+                }
+                data.put("wineVersion",
+                        com.winlator.cmod.core.WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER);
+            }
+
+            String selectedRuntime = data.optString("wineVersion", "");
+            if (selectedRuntime.toLowerCase(Locale.ROOT).contains("arm64ec")) {
+                Log.e("ContainerManager", "Refusing to create a new ARM64EC container; this build defaults to Proton 11 x86_64 + Box64.");
+                FileUtils.delete(containerDir);
+                return null;
+            }
+
+            if (!data.has("emulator") || data.optString("emulator").trim().isEmpty()
+                    || com.winlator.cmod.core.WineInfo.BUNDLED_PROTON11_INSTALL_IDENTIFIER
+                            .equals(selectedRuntime)) {
+                data.put("emulator", "Box64");
+            }
+            if (!data.has("box64Preset")) {
+                data.put("box64Preset", com.winlator.cmod.box64.Box64Preset.PERFORMANCE_STABILITY);
+            }
 
             Container container = new Container(id, this);
             container.setRootDir(containerDir);

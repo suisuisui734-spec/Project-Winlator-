@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 
 public class Box64Preset {
     public static final String STABILITY = "STABILITY";
+    public static final String PERFORMANCE_STABILITY = "PERFORMANCE_STABILITY";
     public static final String COMPATIBILITY = "COMPATIBILITY";
     public static final String INTERMEDIATE = "INTERMEDIATE";
     public static final String PERFORMANCE = "PERFORMANCE";

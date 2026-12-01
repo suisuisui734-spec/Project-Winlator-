@@ -31,7 +31,24 @@ public abstract class Box64PresetManager {
         String ucPrefix = prefix.toUpperCase(Locale.ENGLISH);
         EnvVars envVars = new EnvVars();
 
-        if (id.equals(Box64Preset.STABILITY)) {
+        if (id.equals(Box64Preset.PERFORMANCE_STABILITY)) {
+            // Keep DynaRec enabled and use the upstream fast floating-point defaults.
+            // Avoid CALL/RET shortcuts and special x87 precision modes in the global
+            // profile because they can reduce compatibility with JIT/self-modifying code.
+            envVars.put(ucPrefix+"_DYNAREC", "1");
+            envVars.put(ucPrefix+"_DYNAREC_SAFEFLAGS", "1");
+            envVars.put(ucPrefix+"_DYNAREC_FASTNAN", "1");
+            envVars.put(ucPrefix+"_DYNAREC_FASTROUND", "1");
+            envVars.put(ucPrefix+"_DYNAREC_X87DOUBLE", "0");
+            envVars.put(ucPrefix+"_DYNAREC_BIGBLOCK", "2");
+            envVars.put(ucPrefix+"_DYNAREC_STRONGMEM", "0");
+            envVars.put(ucPrefix+"_DYNAREC_FORWARD", "256");
+            envVars.put(ucPrefix+"_DYNAREC_CALLRET", "0");
+            envVars.put(ucPrefix+"_DYNAREC_ALIGNED_ATOMICS", "0");
+            envVars.put(ucPrefix+"_DYNAREC_DIRTY", "0");
+            envVars.put(ucPrefix+"_DYNAREC_WAIT", "1");
+        }
+        else if (id.equals(Box64Preset.STABILITY)) {
             envVars.put(ucPrefix+"_DYNAREC_SAFEFLAGS", "2");
             envVars.put(ucPrefix+"_DYNAREC_FASTNAN", "0");
             envVars.put(ucPrefix+"_DYNAREC_FASTROUND", "0");
@@ -165,6 +182,7 @@ public abstract class Box64PresetManager {
     public static ArrayList<Box64Preset> getPresets(String prefix, Context context) {
         ArrayList<Box64Preset> presets = new ArrayList<>();
         presets.add(new Box64Preset(Box64Preset.STABILITY, context.getString(R.string.stability)));
+        presets.add(new Box64Preset(Box64Preset.PERFORMANCE_STABILITY, context.getString(R.string.performance_stability)));
         presets.add(new Box64Preset(Box64Preset.COMPATIBILITY, context.getString(R.string.compatibility)));
         presets.add(new Box64Preset(Box64Preset.INTERMEDIATE, context.getString(R.string.intermediate)));
         presets.add(new Box64Preset(Box64Preset.PERFORMANCE, context.getString(R.string.performance)));
