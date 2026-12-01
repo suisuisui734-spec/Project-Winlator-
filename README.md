@@ -10,6 +10,7 @@ NXFORGE FUSION puts the game library first. Import a Windows executable, keep se
 - **Import without manual container setup:** select a game's `.exe` from shared internal storage. The launcher keeps the original executable path so files beside the executable remain available. It creates a default compatibility profile when an installed Windows runtime is available.
 - **Game-Only launch:** ordinary game shortcuts launch without opening an extra Wine Explorer desktop shell.
 - **Per-game settings:** supported display, graphics, audio, CPU-translation, environment, and controller options are stored with the game profile.
+- **Compatibility Port profiles:** choose an existing per-game Box64 preset while keeping the original Windows executable on the Wine/Proton compatibility route.
 - **Execution preflight:** a bounded PE check records CPU architecture, graphics API imports, and relevant Wine runtime capabilities. The result is shown as an execution-profile hint; it is not a guarantee that a game will run.
 - **RootFS-centered runtime:** the active compatibility filesystem is managed through RootFS paths. Runtime migration and repair must preserve game data, saves, prefixes, and recovery options.
 - **RootFS migration is not yet fully ImageFS-independent:** the canonical runtime directory is `files/rootfs`, but the current installer still consumes the verified legacy `imagefs.tzst` base archive and extracts it into RootFS. Independent, versioned base layers and their verified checksums are not yet available, so no unverified replacement archive is configured.
@@ -21,29 +22,25 @@ NXFORGE FUSION puts the game library first. Import a Windows executable, keep se
 Android Game Library
         |
         v
-Per-game profile and executable preflight
+Per-game compatibility profile and executable preflight
         |
         v
-Execution route selection
-   |                         |
-   v                         v
-Real Android/ARM64       Windows compatibility
-native build             only when required
-   |                     Wine + Box64/FEX
-   |                     DXVK/VKD3D/WineD3D
-   |                         |
-   +------------+------------+
-                |
-                v
-       Android graphics driver
-                |
-                v
-               GPU
+Compatibility Port
+        |
+        +--> Wine / Proton Windows API compatibility
+        |
+        +--> Box64 / FEX CPU translation (selected by runtime)
+        |
+        +--> DXVK / VKD3D / WineD3D graphics translation
+        |
+        v
+Android ARM64 services + device Vulkan driver
+        |
+        v
+GPU
 ```
 
-A real native route is available only when a compatible Android/ARM64 game build or game-specific port exists. Removing Wine or CPU translation does not convert an arbitrary Windows executable into an Android game. Windows games continue to need the compatibility components their binaries and APIs require.
-
-The lean-runtime rule is to remove duplicate or unnecessary work—not to remove required compatibility layers. A game may need Wine, Box64 or FEX, a Direct3D translator, audio/input bridges, and filesystem services. The launcher should activate only the components required by the selected route and preserve a safe fallback.
+Compatibility Port keeps the original Windows executable and uses the existing Wine/Proton, CPU-translation, and graphics-translation stack. A per-game profile selects a supported Box64 preset; the game's graphics wrapper, Vulkan driver, audio, input, and runtime version remain controlled by the existing game/container settings. This does not recompile the game or turn an arbitrary EXE into an Android-native app.
 
 ## Current implementation and limits
 
@@ -56,7 +53,7 @@ The lean-runtime rule is to remove duplicate or unnecessary work—not to remove
 - Universal compatibility, native-equivalent performance, a 28–30 FPS result, and thermal improvements are not guaranteed. CI cannot replace sustained tests on physical MediaTek/Mali devices.
 
 See:
-- [Hybrid native-port routing](docs/HYBRID_NATIVE_PORT_ROUTING.md)
+- [Compatibility Port architecture and profiles](docs/COMPATIBILITY_PORT.md)
 - [Universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md)
 - [Lean direct runtime design and current status](docs/LEAN_DIRECT_RUNTIME.md)
 - [RootFS migration safety](docs/ROOTFS_RUNTIME_MIGRATION.md)
