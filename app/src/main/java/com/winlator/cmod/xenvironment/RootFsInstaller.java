@@ -44,10 +44,10 @@ public abstract class RootFsInstaller {
     private static final String ROOTFS_BASE_URL = "https://github.com/GunaCharanTeja/Winlator-Extras/releases/download/Sd/imagefs.tzst";
     private static final long ROOTFS_BASE_SIZE = 199788880L;
     private static final String ROOTFS_BASE_SHA256 = "0c8c6c1c7653766323378f3294be6618392075bd354d50b2416a534a6e231620";
-    private static final String BUNDLED_PROTON_ASSET = "proton-11.0-3-x86_64.wcp";
+    private static final String BUNDLED_PROTON_ASSET = "proton-wine-11.0-3-x86_64.wcp.xz";
     private static final String BUNDLED_PROTON_DIR = "proton-11.0-3-x86_64";
-    private static final long BUNDLED_PROTON_SIZE = 65242563L;
-    private static final String BUNDLED_PROTON_SHA256 = "a6bedb31af54dfbac665c62d6818deb13542839081990c3746fb7f3c382567e3";
+    private static final long BUNDLED_PROTON_SIZE = 60606572L;
+    private static final String BUNDLED_PROTON_SHA256 = "540a708626ec1948e77ea160e8cacfb8864725af499acb49ce11906a78f00c82";
     private static final String TAG = "RootFsInstaller";
 
     private static void resetContainerImgVersions(Context context) {
@@ -148,18 +148,33 @@ public abstract class RootFsInstaller {
                 || !new File(directory, "bin").isDirectory()
                 || !new File(directory, "lib").isDirectory()) return false;
 
-        // A usable container needs the prefix template shipped with this exact runtime layer.
-        return new File(directory, "prefixPack.txz").isFile()
-                || new File(directory, "prefixPack.tzst").isFile()
-                || new File(directory, "container_pattern.tzst").isFile();
+        // A usable container needs both the runtime libraries and the matching prefix template.
+        File[] prefixCandidates = {
+                new File(directory, "prefixPack.txz"),
+                new File(directory, "prefixPack.tzst"),
+                new File(directory, "container_pattern.tzst")
+        };
+        for (File candidate : prefixCandidates) {
+            if (candidate.isFile() && candidate.length() > 0) return true;
+        }
+        return false;
     }
 
     private static File findWineRuntimeRoot(File extractedDirectory) {
-        if (isWineRuntime(extractedDirectory)) return extractedDirectory;
-        File[] children = extractedDirectory.listFiles();
+        return findWineRuntimeRoot(extractedDirectory, 0);
+    }
+
+    // Winlator CMOD WCP packages can carry a wrapper directory; search a bounded depth only.
+    private static File findWineRuntimeRoot(File directory, int depth) {
+        if (isWineRuntime(directory)) return directory;
+        if (directory == null || depth >= 4) return null;
+
+        File[] children = directory.listFiles();
         if (children != null) {
             for (File child : children) {
-                if (child.isDirectory() && isWineRuntime(child)) return child;
+                if (!child.isDirectory() || FileUtils.isSymlink(child)) continue;
+                File match = findWineRuntimeRoot(child, depth + 1);
+                if (match != null) return match;
             }
         }
         return null;
@@ -189,10 +204,11 @@ public abstract class RootFsInstaller {
             throw new IOException("Unable to create Proton extraction directory");
         }
 
-        boolean extracted = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity,
+        // The CMOD/Ludashi variant is an XZ-compressed WCP; try its native format first.
+        boolean extracted = TarCompressorUtils.extract(TarCompressorUtils.Type.XZ, activity,
                 Uri.fromFile(archive), staging);
         if (!extracted) {
-            extracted = TarCompressorUtils.extract(TarCompressorUtils.Type.XZ, activity,
+            extracted = TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, activity,
                     Uri.fromFile(archive), staging);
         }
         if (!extracted) {
@@ -238,7 +254,9 @@ public abstract class RootFsInstaller {
 
     private static void ensureDefaultContainerExists(Context context) throws Exception {
         ContainerManager manager = new ContainerManager(context);
-        if (!manager.getContainers().isEmpty()) return;
+        // Keep existing user profiles untouched, but do not mistake an incomplete profile
+        // for a usable one. Add a ready default when none of the saved prefixes can launch.
+        if (hasUsableContainer(context)) return;
 
         File runtime = new File(RootFs.find(context).getRootDir(), "opt/" + BUNDLED_PROTON_DIR);
         if (!isWineRuntime(runtime)) {
@@ -249,6 +267,8 @@ public abstract class RootFsInstaller {
         data.put("name", "NXFORGE Default");
         data.put("wineVersion", BUNDLED_PROTON_DIR);
         data.put("emulator", "Box64");
+        data.put("box64Version", com.winlator.cmod.core.DefaultVersion.BOX64);
+        data.put("fexcoreVersion", com.winlator.cmod.core.DefaultVersion.FEXCORE);
         data.put("screenSize", Container.DEFAULT_SCREEN_SIZE);
 
         CountDownLatch completed = new CountDownLatch(1);
@@ -562,7 +582,7 @@ public abstract class RootFsInstaller {
         if (!isBundledProtonInstalled(activity)) {
             return installBundledProton11Only(activity);
         }
-        if (new ContainerManager(activity).getContainers().isEmpty()) {
+        if (!hasUsableContainer(activity)) {
             return installDefaultContainerOnly(activity);
         }
         return false;
