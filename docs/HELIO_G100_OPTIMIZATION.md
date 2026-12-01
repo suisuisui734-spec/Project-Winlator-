@@ -68,3 +68,13 @@ For a detected Mali renderer, the summary reminds the user of the existing upstr
 ## Rollback
 
 Revert the commits on `feature/helio-g100-mali-optimization`, or leave the branch unused. The default `main` branch is not modified.
+
+
+### Global session-profile activation
+
+- When a shortcut explicitly selects Cool, Balanced or Sustained, that per-game profile takes priority.
+- When a shortcut uses the `global` profile, the session manager now resolves the saved `perf_profile` selection before applying optional hints.
+- A saved `custom` selection remains `global`, so the individual manual toggles stay authoritative.
+- The Thermal & Power screen now displays the same default Lean Mode state used by the session manager (enabled when no preference has been saved).
+- JVM policy tests cover global-profile fallback, explicit per-game priority and custom/manual mode.
+- These changes only select existing Android performance hints. They do not modify clock rates, voltages, GPU drivers or thermal limits.

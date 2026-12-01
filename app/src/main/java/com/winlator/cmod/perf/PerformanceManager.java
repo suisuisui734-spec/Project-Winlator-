@@ -54,6 +54,9 @@ public class PerformanceManager {
         isSessionActive = true;
         if (prefs == null) prefs = PreferenceManager.getDefaultSharedPreferences(activity);
 
+        // Apply the user's global session profile before any optional hints are evaluated.
+        currentGameProfile = PerformancePolicy.resolveProfile(PROFILE_GLOBAL,
+                normalizeProfile(prefs.getString(PREF_PROFILE, PROFILE_BALANCED)));
         configureThermalGuard(activity, prefs);
         if (getEffectiveBoolean(prefs, PREF_GAME_MODE_SIGNAL, true)) {
             GameModeSignal.enterGameplay(activity);
@@ -71,10 +74,12 @@ public class PerformanceManager {
 
     public static void onGameResume(Activity activity, int guestRootPid, String gameProfile) {
         if (activity == null) return;
-        currentGameProfile = normalizeProfile(gameProfile);
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
+        currentGameProfile = PerformancePolicy.resolveProfile(
+                normalizeProfile(gameProfile),
+                normalizeProfile(prefs.getString(PREF_PROFILE, PROFILE_BALANCED)));
         if (guestRootPid > 0) currentGuestPid = guestRootPid;
         isSessionActive = true;
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
 
         configureThermalGuard(activity, prefs);
         if (getEffectiveBoolean(prefs, PREF_GAME_MODE_SIGNAL, true)) {
