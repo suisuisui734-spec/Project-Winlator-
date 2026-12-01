@@ -11,9 +11,9 @@ NXFORGE DIRECT opens the last usable Windows container immediately. The manageme
 - **Resume last container:** the last successfully launched container is remembered and reused when its Wine/Proton runtime is still installed.
 - **Keep compatibility components:** Wine/Proton, CPU translation, graphics translation, audio, input, and filesystem layers remain available when required by the Windows game.
 - **No synthetic boosters:** the runtime does not fake memory pressure or force CPU/GPU clocks.
-- **Compatibility-first packaging:** older DXVK, VKD3D, Box64, WOWBox64, and FEXCore assets remain bundled so saved container settings are not silently broken.
+- **Lean direct packaging:** the APK bundles Proton 11.0-3, Box64 0.4.3, the validated Mali Wrapper stack, default DXVK 1.7.2, and the Direct3D/VC runtime baseline. Other legacy/alternate runtime archives are installed on demand from the existing content catalog or imported by the user.
 - **RootFS-centered runtime:** the active compatibility filesystem is managed through RootFS paths. Runtime migration and repair must preserve game data, saves, prefixes, and recovery options.
-- **RootFS migration is not yet fully ImageFS-independent:** the canonical runtime directory is `files/rootfs`, but the current installer still consumes the verified legacy `imagefs.tzst` base archive and extracts it into RootFS. Independent, versioned base layers and their verified checksums are not yet available, so no unverified replacement archive is configured.
+- **RootFS first-run setup:** the large, checksum-pinned legacy `imagefs.tzst` base archive is downloaded once during first setup and SHA-256 verified before extraction into canonical `files/rootfs`. It is intentionally not embedded in the compact APK. The Wine/Proton 11 runtime remains bundled in the APK, so installing the Windows runtime does not require Wine Manager.
 - **Diagnostics stay optional:** MaliForge GX diagnostics are developer/diagnostic facilities and are not required in the normal Game-Only launch path.
 
 ## Execution model
@@ -50,7 +50,7 @@ The lean-runtime rule is to remove duplicate or unnecessary work—not to remove
 - MaliForge GX includes diagnostics and experimental graphics-runtime work. It is **not** a complete replacement Vulkan ICD or a universal game renderer.
 - The Runtime Components Center is a planned lifecycle manager. Optional runtime catalog installation, repair, and removal must be checksum-verified and transactional before being treated as production-ready.
 - Direct startup reduces launcher and setup work but does not itself guarantee higher in-game FPS. FPS, 1% lows, frame pacing, thermal behavior, and long-session stability still require repeatable testing on physical MediaTek/Mali devices.
-- The Direct APK retains older compatibility archives because saved containers and some games can still require them. APK-size reduction is deferred until optional runtime downloads and version fallback are verified end to end.
+- The Direct APK keeps one validated offline runtime baseline. Optional DXVK/VKD3D, Box64/FEX, and graphics variants are kept out of the default package to reduce duplication; install or import them when a particular container or game needs them. Existing RootFS data, Wine prefixes, games, and container settings remain in app storage.
 
 See:
 - [Universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md)
