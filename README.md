@@ -10,7 +10,7 @@ NXFORGE FUSION puts the game library first. Import a Windows executable, keep se
 - **Import without manual container setup:** select a game's `.exe` from shared internal storage. The launcher keeps the original executable path so files beside the executable remain available. It creates a default compatibility profile when an installed Windows runtime is available.
 - **Game-Only launch:** ordinary game shortcuts launch without opening an extra Wine Explorer desktop shell.
 - **Per-game settings:** supported display, graphics, audio, CPU-translation, environment, and controller options are stored with the game profile.
-- **Per-game Compatibility Engine:** performs bounded, read-only PE analysis, detects imported graphics libraries, checks Wine runtime capabilities, and resolves a conservative Box64 preset for each game.
+- **Per-game Compatibility Engine:** performs bounded, read-only PE analysis, detects imported graphics libraries, checks Wine runtime capabilities, and resolves a conservative Box64 preset for each game. ARM64EC Wine runtimes are rejected for this selected x86_64 + Box64 path.
 - **Automatic and manual profiles:** older x86/DirectDraw/Direct3D 8/9 workloads start with the Compatibility preset; other x86_64 games start Balanced. Performance and Stability remain user-selectable rather than guessed from EXE metadata.
 - **Graphics capability fallback:** records per-API backend hints and uses the existing Vulkan-safe DX wrapper fallback before installing DXVK/VKD3D wrappers.
 - **Runtime feedback:** records the guest process exit status and offers a user-confirmed Box64 fallback. Non-zero exit codes are warnings, not automatic proof of a crash.
