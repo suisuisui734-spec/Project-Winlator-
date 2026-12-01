@@ -65,8 +65,83 @@ android {
     // Runtime archives are already compressed; keep them stored so the APK can stream/extract them directly.
     androidResources {
         noCompress += ['tzst', 'wcp']
+
+        // Enforce the compact Direct APK at AAPT packaging time. The previous
+        // source-set excludes were not reflected in the merged APK output.
+        // Keep these compatibility archives in source control for optional use.
+        ignoreAssetsPatterns.addAll([
+            'imagefs.tzst',
+            'box64/box64-0.3.7.tzst',
+            'wowbox64/wowbox64-0.3.7.tzst',
+            'wowbox64/wowbox64-0.4.3.tzst',
+            'fexcore/fexcore-2508.tzst',
+            'fexcore/fexcore-2601.tzst',
+            'fexcore/fexcore-2605.tzst',
+            'fexcore/fexcore-hybrid-x86.tzst',
+            'graphics_driver/adrenotools-v819.tzst',
+            'graphics_driver/adrenotools-turnip25.1.0.tzst',
+            'graphics_driver/wrapper-1.1.tzst',
+            'graphics_driver/wrapper-v2.tzst',
+            'graphics_driver/wrapper-leegao.tzst',
+            'graphics_driver/wrapper-gamenative.tzst',
+            'graphics_driver/leegao_bcn_legacy.tzst',
+            'dxwrapper/d8vk-1.0.tzst',
+            'dxwrapper/dxvk-1.5.5.tzst',
+            'dxwrapper/dxvk-1.5.5-async.tzst',
+            'dxwrapper/dxvk-1.7-async.tzst',
+            'dxwrapper/dxvk-1.7.3-async.tzst',
+            'dxwrapper/dxvk-1.9.3.tzst',
+            'dxwrapper/dxvk-1.10.3.tzst',
+            'dxwrapper/dxvk-1.10.3-async.tzst',
+            'dxwrapper/dxvk-1.11.1-sarek.tzst',
+            'dxwrapper/dxvk-1.12.1-sarek.tzst',
+            'dxwrapper/dxvk-v2.3.1-stripped.tzst',
+            'dxwrapper/vkd3d-2.8.tzst',
+            'dxwrapper/vkd3d-2.14.1.tzst',
+            'pulseaudio.tzst'
+        ])
     }
 
+    // Keep the direct ARM64/Mali offline baseline compact. The RootFS base is downloaded once
+    // by RootFsInstaller and SHA-256 verified; Wine/Proton 11 and the validated default game
+    // runtime remain bundled, so the user does not need Wine Manager to get a working container.
+    // Optional legacy/alternate runtimes are available through the existing content catalog or
+    // user import flow instead of being duplicated in every APK.
+    sourceSets {
+        main {
+            assets {
+                // Keep only required Direct baseline archives. Paths are relative to assets root.
+                exclude 'imagefs.tzst'
+                exclude 'box64/box64-0.3.7.tzst'
+                exclude 'wowbox64/**'
+                exclude 'fexcore/**'
+                // Keep default DXVK 1.7.2; other versions are optional.
+                exclude 'dxwrapper/d8vk-1.0.tzst'
+                exclude 'dxwrapper/dxvk-1.5.5.tzst'
+                exclude 'dxwrapper/dxvk-1.5.5-async.tzst'
+                exclude 'dxwrapper/dxvk-1.7-async.tzst'
+                exclude 'dxwrapper/dxvk-1.7.3-async.tzst'
+                exclude 'dxwrapper/dxvk-1.9.3.tzst'
+                exclude 'dxwrapper/dxvk-1.10.3.tzst'
+                exclude 'dxwrapper/dxvk-1.10.3-async.tzst'
+                exclude 'dxwrapper/dxvk-1.11.1-sarek.tzst'
+                exclude 'dxwrapper/dxvk-1.12.1-sarek.tzst'
+                exclude 'dxwrapper/dxvk-v2.3.1-stripped.tzst'
+                exclude 'dxwrapper/vkd3d-2.8.tzst'
+                exclude 'dxwrapper/vkd3d-2.14.1.tzst'
+                // Mali device: omit Adreno/Turnip and optional Wrapper bundles.
+                exclude 'graphics_driver/adrenotools-v819.tzst'
+                exclude 'graphics_driver/adrenotools-turnip25.1.0.tzst'
+                exclude 'graphics_driver/wrapper-1.1.tzst'
+                exclude 'graphics_driver/wrapper-v2.tzst'
+                exclude 'graphics_driver/wrapper-leegao.tzst'
+                exclude 'graphics_driver/wrapper-gamenative.tzst'
+                exclude 'graphics_driver/leegao_bcn_legacy.tzst'
+                // This audio archive is optional; the Direct baseline uses the bundled GameNative PulseAudio.
+                exclude 'pulseaudio.tzst'
+            }
+        }
+    }
     signingConfigs {
         release {
             def props = new Properties()

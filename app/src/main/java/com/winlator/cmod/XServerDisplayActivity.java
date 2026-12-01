@@ -2719,9 +2719,25 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         String vulkanVersion = graphicsDriverConfig.get("vulkanVersion");
-        String vulkanVersionPatch = GPUInformation.getVulkanVersion(adrenoToolsDriverId, this).split("\\.")[2];
-        vulkanVersion = vulkanVersion + "." + vulkanVersionPatch;
-        envVars.put("WRAPPER_VK_VERSION", vulkanVersion);
+        String detectedVulkanVersion = GPUInformation.getVulkanVersion(adrenoToolsDriverId, this);
+        if (vulkanVersion != null && !vulkanVersion.trim().isEmpty()) {
+            if (detectedVulkanVersion != null) {
+                String[] detectedVersionParts = detectedVulkanVersion.trim().split("\\.");
+                if (detectedVersionParts.length >= 3 && detectedVersionParts[2].matches("\\d+")) {
+                    vulkanVersion = vulkanVersion + "." + detectedVersionParts[2];
+                } else {
+                    Log.w("XServerDisplayActivity",
+                            "Vulkan version probe returned an incomplete value; using the saved container version");
+                }
+            } else {
+                Log.w("XServerDisplayActivity",
+                        "Vulkan version probe returned null; using the saved container version");
+            }
+            envVars.put("WRAPPER_VK_VERSION", vulkanVersion);
+        } else {
+            Log.w("XServerDisplayActivity",
+                    "Container has no configured Vulkan version; leaving WRAPPER_VK_VERSION unset");
+        }
 
         String blacklistedExtensions = graphicsDriverConfig.get("blacklistedExtensions");
         envVars.put("WRAPPER_EXTENSION_BLACKLIST", blacklistedExtensions);

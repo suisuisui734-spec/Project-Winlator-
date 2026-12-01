@@ -386,7 +386,10 @@ public class ContentsManager {
                 File[] optFiles = optDir.listFiles();
                 if (optFiles != null) {
                     for (File f : optFiles) {
-                        if (f.isDirectory() && (f.getName().startsWith("wine-") || f.getName().startsWith("proton-"))) {
+                        if (f.isDirectory()
+                                && (f.getName().startsWith("wine-") || f.getName().startsWith("proton-"))
+                                && new File(f, "bin/wine").isFile()
+                                && new File(f, "lib").isDirectory()) {
                             ContentProfile p = new ContentProfile();
                             p.type = f.getName().startsWith("proton-") ? ContentProfile.ContentType.CONTENT_TYPE_PROTON : ContentProfile.ContentType.CONTENT_TYPE_WINE;
                             p.verName = f.getName();

@@ -20,6 +20,95 @@ grep -Eq "abiFilters[[:space:]]+['\"]arm64-v8a['\"]" app/build.gradle \
   || fail "Expected arm64-v8a ABI filter was not found"
 grep -Fq "ndkVersion '29.0.14206865'" app/build.gradle \
   || fail "Expected NDK version is not configured"
+grep -Fq "exclude 'imagefs.tzst'" app/build.gradle \
+  || fail "The bulky RootFS base must stay out of the direct APK bundle"
+grep -Fq "exclude 'fexcore/**'" app/build.gradle \
+  || fail "Optional FEXCore archives must stay out of the device-focused direct APK"
+grep -Fq "exclude 'graphics_driver/adrenotools-v819.tzst'" app/build.gradle \
+  || fail "Adreno-only driver archives must stay out of the Mali direct APK"
+grep -Fq "exclude 'graphics_driver/adrenotools-turnip25.1.0.tzst'" app/build.gradle \
+  || fail "Turnip driver archives must stay out of the Mali direct APK"
+# These checks follow the actual relative paths used by the Gradle main asset source set.
+for source_exclude in \
+  'imagefs.tzst' \
+  'box64/box64-0.3.7.tzst' \
+  'wowbox64/**' \
+  'fexcore/**' \
+  'pulseaudio.tzst' \
+  'dxwrapper/d8vk-1.0.tzst' \
+  'dxwrapper/dxvk-1.5.5.tzst' \
+  'dxwrapper/dxvk-1.5.5-async.tzst' \
+  'dxwrapper/dxvk-1.7-async.tzst' \
+  'dxwrapper/dxvk-1.7.3-async.tzst' \
+  'dxwrapper/dxvk-1.9.3.tzst' \
+  'dxwrapper/dxvk-1.10.3.tzst' \
+  'dxwrapper/dxvk-1.10.3-async.tzst' \
+  'dxwrapper/dxvk-1.11.1-sarek.tzst' \
+  'dxwrapper/dxvk-1.12.1-sarek.tzst' \
+  'dxwrapper/dxvk-v2.3.1-stripped.tzst' \
+  'dxwrapper/vkd3d-2.8.tzst' \
+  'dxwrapper/vkd3d-2.14.1.tzst' \
+  'graphics_driver/adrenotools-v819.tzst' \
+  'graphics_driver/adrenotools-turnip25.1.0.tzst' \
+  'graphics_driver/wrapper-1.1.tzst' \
+  'graphics_driver/wrapper-v2.tzst' \
+  'graphics_driver/wrapper-leegao.tzst' \
+  'graphics_driver/wrapper-gamenative.tzst' \
+  'graphics_driver/leegao_bcn_legacy.tzst'; do
+  grep -Fq "exclude '$source_exclude'" app/build.gradle \
+    || fail "Gradle asset source-set exclusion is missing: $source_exclude"
+done
+grep -Fq "ignoreAssetsPatterns.addAll([" app/build.gradle \
+  || fail "AAPT must filter optional archives from the final Direct APK"
+for asset_pattern in \
+  'imagefs.tzst' \
+  'box64/box64-0.3.7.tzst' \
+  'wowbox64/wowbox64-0.3.7.tzst' \
+  'wowbox64/wowbox64-0.4.3.tzst' \
+  'fexcore/fexcore-2508.tzst' \
+  'fexcore/fexcore-2601.tzst' \
+  'fexcore/fexcore-2605.tzst' \
+  'fexcore/fexcore-hybrid-x86.tzst' \
+  'graphics_driver/adrenotools-v819.tzst' \
+  'graphics_driver/adrenotools-turnip25.1.0.tzst' \
+  'graphics_driver/wrapper-1.1.tzst' \
+  'graphics_driver/wrapper-v2.tzst' \
+  'graphics_driver/wrapper-leegao.tzst' \
+  'graphics_driver/wrapper-gamenative.tzst' \
+  'graphics_driver/leegao_bcn_legacy.tzst' \
+  'dxwrapper/d8vk-1.0.tzst' \
+  'dxwrapper/dxvk-1.5.5.tzst' \
+  'dxwrapper/dxvk-1.5.5-async.tzst' \
+  'dxwrapper/dxvk-1.7-async.tzst' \
+  'dxwrapper/dxvk-1.7.3-async.tzst' \
+  'dxwrapper/dxvk-1.9.3.tzst' \
+  'dxwrapper/dxvk-1.10.3.tzst' \
+  'dxwrapper/dxvk-1.10.3-async.tzst' \
+  'dxwrapper/dxvk-1.11.1-sarek.tzst' \
+  'dxwrapper/dxvk-1.12.1-sarek.tzst' \
+  'dxwrapper/dxvk-v2.3.1-stripped.tzst' \
+  'dxwrapper/vkd3d-2.8.tzst' \
+  'dxwrapper/vkd3d-2.14.1.tzst' \
+  'pulseaudio.tzst'; do
+  grep -Fq "'$asset_pattern'" app/build.gradle \
+    || fail "AAPT Direct APK filter is missing: $asset_pattern"
+done
+
+for asset in \
+  app/src/main/assets/box64/box64-0.4.3.tzst \
+  app/src/main/assets/dxwrapper/dxvk-1.7.2.tzst \
+  app/src/main/assets/graphics_driver/wrapper.tzst \
+  app/src/main/assets/graphics_driver/gladio-1.1.tzst \
+  app/src/main/assets/graphics_driver/extra_libs.tzst \
+  app/src/main/assets/graphics_driver/leegao_bcn.tzst \
+  app/src/main/assets/layers.tzst \
+  app/src/main/assets/pulseaudio-gamenative-20260612.tzst \
+  app/src/main/assets/wincomponents/wincomponents.json \
+  app/src/main/assets/wincomponents/direct3d.tzst \
+  app/src/main/assets/wincomponents/vcrun2010.tzst \
+  app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz; do
+  [[ -s "$asset" ]] || fail "Required direct runtime asset is missing or empty: $asset"
+done
 grep -Fq "mali_counters.cpp" app/src/main/cpp/CMakeLists.txt \
   || fail "Mali counter source is not part of the native build"
 grep -Fq 'add_subdirectory(zerofg)' app/src/main/cpp/CMakeLists.txt \

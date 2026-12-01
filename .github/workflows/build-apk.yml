@@ -98,15 +98,13 @@ jobs:
       - name: Initialize the required native dependency only
         run: git submodule update --init --recursive app/src/main/cpp/adrenotools
 
-      - name: Fetch checksum-pinned offline RootFS and Proton 11 runtime assets
+      - name: Fetch and verify the bundled Proton 11 runtime
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p app/src/main/assets
-          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
-            "https://github.com/GunaCharanTeja/Winlator-Extras/releases/download/Sd/imagefs.tzst" \
-            --output app/src/main/assets/imagefs.tzst
-          echo "0c8c6c1c7653766323378f3294be6618392075bd354d50b2416a534a6e231620  app/src/main/assets/imagefs.tzst" | sha256sum --check -
+          # Wine/Proton 11 stays inside the APK: first launch never needs Wine Manager.
+          # The much larger RootFS base is fetched once by RootFsInstaller and SHA-256 verified.
           curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
             "https://github.com/GameNative/proton-wine/releases/download/proton-11.0-3-20261201/proton-wine-11.0-3-x86_64.wcp.xz" \
             --output app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz
@@ -129,8 +127,11 @@ jobs:
           def has_tree(root, folder):
               base = (root + "/" + folder).lstrip("/")
               return any(name.startswith(base + "/") for name in names)
-          if not any(has_tree(root, "bin") and has_tree(root, "lib") for root in prefix_roots):
-              raise SystemExit("CMOD Proton archive must contain matching bin/, lib/, and prefix pack")
+          def has_file(root, relative):
+              return (root + "/" + relative).lstrip("/") in names
+          if not any(has_tree(root, "bin") and has_file(root, "bin/wine")
+                     and has_tree(root, "lib") for root in prefix_roots):
+              raise SystemExit("CMOD Proton archive must contain bin/wine, lib/, and its matching prefix pack")
           print("Winlator CMOD Proton 11 runtime layout: valid")
           PY
 
@@ -216,6 +217,49 @@ jobs:
             --badging phase2-artifacts/aapt-badging.txt \
             --output phase2-artifacts/apk-inspection.json
           cat phase2-artifacts/apk-inspection.json
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          from pathlib import Path
+          apk = Path(sys.argv[1])
+          required = {
+              "assets/proton-wine-11.0-3-x86_64.wcp.xz",
+              "assets/box64/box64-0.4.3.tzst",
+              "assets/dxwrapper/dxvk-1.7.2.tzst",
+              "assets/graphics_driver/wrapper.tzst",
+              "assets/graphics_driver/gladio-1.1.tzst",
+              "assets/graphics_driver/extra_libs.tzst",
+              "assets/graphics_driver/leegao_bcn.tzst",
+              "assets/layers.tzst",
+              "assets/pulseaudio-gamenative-20260612.tzst",
+              "assets/wincomponents/wincomponents.json",
+              "assets/wincomponents/direct3d.tzst",
+              "assets/wincomponents/vcrun2010.tzst",
+          }
+          forbidden = {
+              "assets/imagefs.tzst",
+              "assets/box64/box64-0.3.7.tzst",
+              "assets/fexcore/fexcore-2508.tzst",
+              "assets/fexcore/fexcore-2601.tzst",
+              "assets/fexcore/fexcore-2605.tzst",
+              "assets/wowbox64/wowbox64-0.3.7.tzst",
+              "assets/wowbox64/wowbox64-0.4.3.tzst",
+              "assets/graphics_driver/adrenotools-v819.tzst",
+              "assets/graphics_driver/adrenotools-turnip25.1.0.tzst",
+          }
+          with zipfile.ZipFile(apk) as archive:
+              names = set(archive.namelist())
+          missing = sorted(required - names)
+          present_forbidden = sorted(forbidden & names)
+          if missing:
+              raise SystemExit("Missing required direct runtime assets: " + ", ".join(missing))
+          if present_forbidden:
+              raise SystemExit("Unexpected bulky optional assets in direct APK: " + ", ".join(present_forbidden))
+          size_mib = apk.stat().st_size / (1024 * 1024)
+          print(f"Lean direct APK: {size_mib:.1f} MiB")
+          if size_mib > 180:
+              raise SystemExit(f"Direct APK exceeds 180 MiB budget: {size_mib:.1f} MiB")
+          print("Required Wine 11 / Box64 / Mali baseline packaged; RootFS remains a one-time verified first-run download.")
+          PY
 
       - name: Verify MaliForge GX guest layer is packaged as an x86_64 asset
         shell: bash

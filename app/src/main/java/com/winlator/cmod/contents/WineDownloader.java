@@ -71,16 +71,22 @@ public class WineDownloader {
         }
     }
 
+    private static boolean isUsableRuntimeDirectory(File directory) {
+        return directory != null
+                && directory.isDirectory()
+                && new File(directory, "bin/wine").isFile()
+                && new File(directory, "lib").isDirectory();
+    }
+
     public static List<String> getInstalledWineVersions(Context context) {
         List<String> installed = new ArrayList<>();
         File optDir = new File(com.winlator.cmod.xenvironment.RootFs.find(context).getRootDir(), "opt");
         File[] files = optDir.listFiles();
         if (files != null) {
             for (File f : files) {
-                if (f.isDirectory() && (f.getName().startsWith("wine-") || f.getName().startsWith("proton-"))) {
-                    if (new File(f, "bin").exists() || new File(f, "lib").exists()) {
-                        installed.add(f.getName());
-                    }
+                if ((f.getName().startsWith("wine-") || f.getName().startsWith("proton-"))
+                        && isUsableRuntimeDirectory(f)) {
+                    installed.add(f.getName());
                 }
             }
         }
@@ -89,8 +95,8 @@ public class WineDownloader {
         File[] wineDirs = wineContents.listFiles();
         if (wineDirs != null) {
             for (File dir : wineDirs) {
-                if (new File(dir, ContentsManager.PROFILE_NAME).exists() || (new File(dir, "bin").exists() && new File(dir, "lib").exists())) {
-                    if (!installed.contains(dir.getName())) installed.add(dir.getName());
+                if (isUsableRuntimeDirectory(dir) && !installed.contains(dir.getName())) {
+                    installed.add(dir.getName());
                 }
             }
         }
@@ -99,8 +105,8 @@ public class WineDownloader {
         File[] protonDirs = protonContents.listFiles();
         if (protonDirs != null) {
             for (File dir : protonDirs) {
-                if (new File(dir, ContentsManager.PROFILE_NAME).exists() || (new File(dir, "bin").exists() && new File(dir, "lib").exists())) {
-                    if (!installed.contains(dir.getName())) installed.add(dir.getName());
+                if (isUsableRuntimeDirectory(dir) && !installed.contains(dir.getName())) {
+                    installed.add(dir.getName());
                 }
             }
         }

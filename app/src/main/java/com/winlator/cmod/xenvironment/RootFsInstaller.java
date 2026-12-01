@@ -146,9 +146,11 @@ public abstract class RootFsInstaller {
     private static boolean isWineRuntime(File directory) {
         if (directory == null
                 || !new File(directory, "bin").isDirectory()
+                || !new File(directory, "bin/wine").isFile()
                 || !new File(directory, "lib").isDirectory()) return false;
 
-        // A usable container needs both the runtime libraries and the matching prefix template.
+        // Directory markers alone can describe a partial extract. Require the actual Wine entry point,
+        // its library tree, and the matching prefix template before registering this runtime as usable.
         File[] prefixCandidates = {
                 new File(directory, "prefixPack.txz"),
                 new File(directory, "prefixPack.tzst"),

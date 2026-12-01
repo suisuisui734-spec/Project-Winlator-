@@ -37,23 +37,62 @@ def main() -> int:
         if "AndroidManifest.xml" not in names:
             raise SystemExit("APK is missing AndroidManifest.xml")
 
+        # The direct APK carries one self-contained Wine 11 / Box64 / Mali baseline.
+        # RootFS is fetched once on first setup; optional emulator/driver variants are
+        # installed through the existing content catalog when a profile needs them.
         required_assets = {
             "assets/box64/box64-0.4.3.tzst",
-            "assets/wowbox64/wowbox64-0.4.3.tzst",
-            "assets/fexcore/fexcore-2605.tzst",
             "assets/dxwrapper/dxvk-1.7.2.tzst",
-            "assets/dxwrapper/vkd3d-2.14.1.tzst",
             "assets/graphics_driver/wrapper.tzst",
+            "assets/graphics_driver/gladio-1.1.tzst",
+            "assets/graphics_driver/extra_libs.tzst",
+            "assets/graphics_driver/leegao_bcn.tzst",
+            "assets/layers.tzst",
+            "assets/input_dlls.tzst",
+            "assets/pulseaudio-gamenative-20260612.tzst",
+            "assets/wincomponents/wincomponents.json",
             "assets/wincomponents/direct3d.tzst",
             "assets/wincomponents/vcrun2010.tzst",
-            "assets/pulseaudio.tzst",
-            "assets/input_dlls.tzst",
-            "assets/imagefs.tzst",
             "assets/proton-wine-11.0-3-x86_64.wcp.xz",
         }
         missing_assets = sorted(required_assets - names)
         if missing_assets:
-            raise SystemExit(f"APK is missing required default runtime assets: {missing_assets}")
+            raise SystemExit(f"APK is missing required direct runtime assets: {missing_assets}")
+
+        forbidden_assets = {
+            "assets/imagefs.tzst",
+            "assets/box64/box64-0.3.7.tzst",
+            "assets/wowbox64/wowbox64-0.3.7.tzst",
+            "assets/wowbox64/wowbox64-0.4.3.tzst",
+            "assets/fexcore/fexcore-2508.tzst",
+            "assets/fexcore/fexcore-2601.tzst",
+            "assets/fexcore/fexcore-2605.tzst",
+            "assets/fexcore/fexcore-hybrid-x86.tzst",
+            "assets/graphics_driver/adrenotools-v819.tzst",
+            "assets/graphics_driver/adrenotools-turnip25.1.0.tzst",
+            "assets/graphics_driver/wrapper-1.1.tzst",
+            "assets/graphics_driver/wrapper-v2.tzst",
+            "assets/graphics_driver/wrapper-leegao.tzst",
+            "assets/graphics_driver/wrapper-gamenative.tzst",
+            "assets/graphics_driver/leegao_bcn_legacy.tzst",
+            "assets/dxwrapper/d8vk-1.0.tzst",
+            "assets/dxwrapper/dxvk-1.5.5.tzst",
+            "assets/dxwrapper/dxvk-1.5.5-async.tzst",
+            "assets/dxwrapper/dxvk-1.7-async.tzst",
+            "assets/dxwrapper/dxvk-1.7.3-async.tzst",
+            "assets/dxwrapper/dxvk-1.9.3.tzst",
+            "assets/dxwrapper/dxvk-1.10.3.tzst",
+            "assets/dxwrapper/dxvk-1.10.3-async.tzst",
+            "assets/dxwrapper/dxvk-1.11.1-sarek.tzst",
+            "assets/dxwrapper/dxvk-1.12.1-sarek.tzst",
+            "assets/dxwrapper/dxvk-v2.3.1-stripped.tzst",
+            "assets/dxwrapper/vkd3d-2.8.tzst",
+            "assets/dxwrapper/vkd3d-2.14.1.tzst",
+            "assets/pulseaudio.tzst",
+        }
+        present_forbidden = sorted(forbidden_assets & names)
+        if present_forbidden:
+            raise SystemExit(f"Optional payloads unexpectedly bundled in direct APK: {present_forbidden}")
 
         native = [
             item for item in entries

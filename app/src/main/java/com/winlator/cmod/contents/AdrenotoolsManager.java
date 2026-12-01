@@ -44,43 +44,43 @@ public class AdrenotoolsManager {
             adrenotoolsContentDir.mkdirs();
     }
         
-    public String getLibraryName(String adrenoToolsDriverId) {
-        String libraryName = "";
-        File driverPath = new File(adrenotoolsContentDir, adrenoToolsDriverId);
+    private JSONObject readDriverMetadata(String adrenoToolsDriverId) {
+        if (adrenoToolsDriverId == null || adrenoToolsDriverId.trim().isEmpty()) return null;
+
+        File metaProfile = new File(new File(adrenotoolsContentDir, adrenoToolsDriverId), "meta.json");
+        if (!metaProfile.isFile()) {
+            Log.w("AdrenotoolsManager", "Driver metadata is missing: " + metaProfile.getAbsolutePath());
+            return null;
+        }
+
+        String metadata = FileUtils.readString(metaProfile);
+        if (metadata == null || metadata.trim().isEmpty()) {
+            Log.w("AdrenotoolsManager", "Driver metadata is empty or unreadable: " + metaProfile.getAbsolutePath());
+            return null;
+        }
+
         try {
-            File metaProfile = new File(driverPath, "meta.json");
-            JSONObject jsonObject = new JSONObject(FileUtils.readString(metaProfile));
-            libraryName = jsonObject.getString("libraryName");
+            return new JSONObject(metadata);
         }
         catch (JSONException e) {
+            Log.w("AdrenotoolsManager", "Driver metadata is invalid: " + metaProfile.getAbsolutePath(), e);
+            return null;
         }
-        return libraryName;
     }
-    
+
+    public String getLibraryName(String adrenoToolsDriverId) {
+        JSONObject metadata = readDriverMetadata(adrenoToolsDriverId);
+        return metadata == null ? "" : metadata.optString("libraryName", "");
+    }
+
     public String getDriverName(String adrenoToolsDriverId) {
-        String driverName = "";
-        File driverPath = new File(adrenotoolsContentDir, adrenoToolsDriverId);
-        try {
-            File metaProfile = new File(driverPath, "meta.json");
-            JSONObject jsonObject = new JSONObject(FileUtils.readString(metaProfile));
-            driverName = jsonObject.getString("name");
-        }
-        catch (JSONException e) {
-        }
-        return driverName;
+        JSONObject metadata = readDriverMetadata(adrenoToolsDriverId);
+        return metadata == null ? "" : metadata.optString("name", "");
     }
 
     public String getDriverVersion(String adrenoToolsDriverId) {
-        String driverVersion = "";
-        File driverPath = new File(adrenotoolsContentDir, adrenoToolsDriverId);
-        try {
-            File metaProfile = new File(driverPath, "meta.json");
-            JSONObject jsonObject = new JSONObject(FileUtils.readString(metaProfile));
-            driverVersion = jsonObject.getString("driverVersion");
-        }
-        catch (JSONException e) {
-        }
-        return driverVersion;
+        JSONObject metadata = readDriverMetadata(adrenoToolsDriverId);
+        return metadata == null ? "" : metadata.optString("driverVersion", "");
     }
 
     public String getDriverPath(String adrenotoolsDriverId) {
