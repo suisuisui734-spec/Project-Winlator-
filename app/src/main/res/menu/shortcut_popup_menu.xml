@@ -2,7 +2,7 @@
     <item android:id="@+id/shortcut_game_profile" android:title="@string/maliforge_game_profile" android:icon="@drawable/icon_info" android:iconTint="?attr/colorAccent" />
     <item android:id="@+id/shortcut_settings" android:title="Game Settings Center" android:icon="@drawable/icon_popup_menu_settings" android:iconTint="?attr/colorAccent" />
     <item android:id="@+id/shortcut_execution_profile" android:title="Compatibility Engine Status" android:icon="@drawable/icon_info" android:iconTint="?attr/colorAccent" />
-    <item android:id="@+id/shortcut_configure_compatibility_port" android:title="Configure Compatibility Port" android:icon="@drawable/icon_settings" android:iconTint="?attr/colorAccent" />
+    <item android:id="@+id/shortcut_configure_compatibility_port" android:title="Configure Compatibility Engine" android:icon="@drawable/icon_settings" android:iconTint="?attr/colorAccent" />
     <item android:id="@+id/shortcut_apply_compatibility_fallback" android:title="Apply Next Compatibility Fallback" android:icon="@drawable/icon_info" android:iconTint="?attr/colorAccent" />
     <item android:id="@+id/shortcut_manage_cover_art" android:title="@string/manage_cover_art" android:icon="@drawable/icon_image_picker" android:iconTint="?attr/colorAccent" />
     <item android:id="@+id/shortcut_manage_hero_art" android:title="@string/manage_hero_art" android:icon="@drawable/icon_image_picker" android:iconTint="?attr/colorAccent" />
