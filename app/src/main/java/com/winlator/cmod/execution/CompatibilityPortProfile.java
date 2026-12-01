@@ -61,6 +61,10 @@ public final class CompatibilityPortProfile {
         // A null value removes the override so container-default and automatic
         // profiles can be resolved at launch without leaving a stale manual preset.
         shortcut.putExtra("box64Preset", mode.box64Preset);
+        shortcut.putExtra(EXTRA_EFFECTIVE_MODE, null);
+        shortcut.putExtra(EXTRA_EFFECTIVE_PRESET, null);
+        shortcut.putExtra(EXTRA_PRESET_SOURCE, "Pending next launch");
+        shortcut.putExtra(EXTRA_FALLBACK_PRESETS, null);
         shortcut.putExtra(EXTRA_NEXT_FALLBACK_PRESET, null);
         shortcut.putExtra("nxforge_execution_route", "COMPATIBILITY_PORT");
         shortcut.putExtra("nxforge_execution_supported", "Configured");
