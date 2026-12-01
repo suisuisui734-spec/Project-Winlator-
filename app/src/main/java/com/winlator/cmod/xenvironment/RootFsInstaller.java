@@ -1,6 +1,7 @@
 package com.winlator.cmod.xenvironment;
 
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
 import android.util.Log;
 
@@ -27,9 +28,13 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+import org.json.JSONObject;
 
 public abstract class RootFsInstaller {
     public static final byte LATEST_VERSION = 21;
@@ -166,7 +171,10 @@ public abstract class RootFsInstaller {
     }
 
     private static void installBundledProton11FromAssets(MainActivity activity, DownloadProgressDialog dialog) throws Exception {
-        if (isBundledProtonInstalled(activity)) return;
+        if (isBundledProtonInstalled(activity)) {
+            ensureDefaultContainerExists(activity);
+            return;
+        }
         if (!hasAsset(activity, BUNDLED_PROTON_ASSET)) {
             throw new IOException("Bundled Proton 11 runtime is not present in this APK");
         }
@@ -225,6 +233,89 @@ public abstract class RootFsInstaller {
             if (dialog != null) dialog.setProgress(100);
         });
         Log.i(TAG, "Installed bundled Proton 11.0-3 x86_64 into RootFS/opt");
+        ensureDefaultContainerExists(activity);
+    }
+
+    private static void ensureDefaultContainerExists(Context context) throws Exception {
+        ContainerManager manager = new ContainerManager(context);
+        if (!manager.getContainers().isEmpty()) return;
+
+        File runtime = new File(RootFs.find(context).getRootDir(), "opt/" + BUNDLED_PROTON_DIR);
+        if (!isWineRuntime(runtime)) {
+            throw new IOException("Bundled Proton runtime or its prefix pack is incomplete");
+        }
+
+        JSONObject data = new JSONObject();
+        data.put("name", "NXFORGE Default");
+        data.put("wineVersion", BUNDLED_PROTON_DIR);
+        data.put("emulator", "Box64");
+        data.put("screenSize", Container.DEFAULT_SCREEN_SIZE);
+
+        CountDownLatch completed = new CountDownLatch(1);
+        AtomicReference<Container> createdRef = new AtomicReference<>();
+        manager.createContainerAsync(data, null, created -> {
+            createdRef.set(created);
+            completed.countDown();
+        });
+        if (!completed.await(5, TimeUnit.MINUTES)) {
+            throw new IOException("Timed out while creating the default container");
+        }
+
+        Container created = createdRef.get();
+        if (created == null || created.getRootDir() == null
+                || !new File(created.getRootDir(), ".wine/system.reg").isFile()
+                || !new File(created.getRootDir(), ".wine/drive_c").isDirectory()) {
+            throw new IOException("The bundled prefix pack did not produce a valid default container");
+        }
+        Log.i(TAG, "Created NXFORGE Default container using bundled Proton prefix pack");
+    }
+
+    private static boolean hasUsableContainer(Context context) {
+        ContainerManager manager = new ContainerManager(context);
+        java.util.List<String> runtimes =
+                com.winlator.cmod.contents.WineDownloader.getInstalledWineVersions(context);
+        for (Container container : manager.getContainers()) {
+            if (container.getWineVersion() == null || !runtimes.contains(container.getWineVersion())
+                    || container.getRootDir() == null) continue;
+            File prefix = new File(container.getRootDir(), ".wine");
+            if (new File(prefix, "system.reg").isFile()
+                    && new File(prefix, "drive_c").isDirectory()) return true;
+        }
+        return false;
+    }
+
+    private static void finishStartup(MainActivity activity) {
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(activity);
+            if (!activity.getIntent().getBooleanExtra("direct_boot_setup", false)
+                    || !hasUsableContainer(activity)) return;
+
+            Intent intent = new Intent(activity, com.winlator.cmod.DirectContainerActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            activity.startActivity(intent);
+            activity.finish();
+        });
+    }
+
+    private static boolean installDefaultContainerOnly(final MainActivity activity) {
+        if (!isInstalling.compareAndSet(false, true)) return true;
+        AppUtils.keepScreenOn(activity);
+        final DownloadProgressDialog dialog = new DownloadProgressDialog(activity);
+        dialog.show(R.string.preparing_default_container);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            try {
+                ensureDefaultContainerExists(activity);
+            } catch (Exception error) {
+                Log.e(TAG, "Unable to prepare the default container", error);
+                AppUtils.showToast(activity, R.string.unable_to_prepare_default_container);
+            } finally {
+                isInstalling.set(false);
+                dialog.closeOnUiThread();
+                finishStartup(activity);
+            }
+        });
+        return true;
     }
 
     private static boolean installBundledProton11Only(final MainActivity activity) {
@@ -243,11 +334,7 @@ public abstract class RootFsInstaller {
             } finally {
                 isInstalling.set(false);
                 dialog.closeOnUiThread();
-                activity.runOnUiThread(() -> {
-                    if (!activity.isFinishing() && !activity.isDestroyed()) {
-                        com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(activity);
-                    }
-                });
+                finishStartup(activity);
             }
         });
         return true;
@@ -295,11 +382,7 @@ public abstract class RootFsInstaller {
             } finally {
                 isInstalling.set(false);
                 dialog.closeOnUiThread();
-                activity.runOnUiThread(() -> {
-                    if (!activity.isFinishing() && !activity.isDestroyed()) {
-                        com.winlator.cmod.contents.WineDownloader.checkFirstLaunchWineSetup(activity);
-                    }
-                });
+                finishStartup(activity);
             }
         });
     }
@@ -478,6 +561,9 @@ public abstract class RootFsInstaller {
         }
         if (!isBundledProtonInstalled(activity)) {
             return installBundledProton11Only(activity);
+        }
+        if (new ContainerManager(activity).getContainers().isEmpty()) {
+            return installDefaultContainerOnly(activity);
         }
         return false;
     }

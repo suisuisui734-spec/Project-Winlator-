@@ -4,7 +4,7 @@
 
 The launcher entry point opens the last usable container directly. The normal startup path does not display the Game Library, container list, settings drawer, runtime manager, or other management screens.
 
-The management activity remains available internally as a first-run and recovery path. It is used when the RootFS, bundled Proton runtime, storage permission, or a usable container is missing. A new **Settings** item in the active session drawer opens the current container's full settings editor, including resolution, graphics, audio, emulator, and advanced options. The app does not create an empty Wine prefix automatically: a valid prefix is created from the matching runtime's own prefix template. New containers prefer the bundled Proton 11.0-3 x86_64 runtime; existing containers keep their saved runtime selection.
+The management activity remains available internally as a first-run and recovery path. It is used when RootFS or storage permission is not ready, or when a compatible existing container cannot be resumed. A fresh installation prepares a default container from the bundled Proton prefix pack before returning to direct startup. A new **Settings** item in the active session drawer opens the current container's full settings editor, including resolution, graphics, audio, emulator, and advanced options. On a clean installation, once the bundled Proton runtime and its prefix pack are verified, the app creates one default container from that matching prefix template. It never fabricates an empty Wine prefix. Existing containers and their saved runtime selections are preserved. New containers prefer the bundled Proton 11.0-3 x86_64 runtime.
 
 ## Startup sequence
 
