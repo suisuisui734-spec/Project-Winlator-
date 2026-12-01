@@ -46,8 +46,8 @@ public abstract class RootFsInstaller {
     private static final String ROOTFS_BASE_SHA256 = "0c8c6c1c7653766323378f3294be6618392075bd354d50b2416a534a6e231620";
     private static final String BUNDLED_PROTON_ASSET = "proton-wine-11.0-3-x86_64.wcp.xz";
     private static final String BUNDLED_PROTON_DIR = "proton-11.0-3-x86_64";
-    private static final long BUNDLED_PROTON_SIZE = 60606572L;
-    private static final String BUNDLED_PROTON_SHA256 = "540a708626ec1948e77ea160e8cacfb8864725af499acb49ce11906a78f00c82";
+    private static final long BUNDLED_PROTON_SIZE = 61136344L;
+    private static final String BUNDLED_PROTON_SHA256 = "7113027f98bc37d634da98f9655e82af26bd352a1f0545ce6f7ee321527bbda7";
     private static final String TAG = "RootFsInstaller";
 
     private static void resetContainerImgVersions(Context context) {
