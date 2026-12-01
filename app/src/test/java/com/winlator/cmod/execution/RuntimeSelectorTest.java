@@ -28,9 +28,14 @@ public class RuntimeSelectorTest {
     }
 
     @Test
-    public void arm64EcNeedsItsOwnRuntimeCapability() {
-        RuntimeSelector.RuntimePlan plan = RuntimeSelector.select(
-                PEArchitectureParser.Architecture.ARM64EC, "FEXCore", false, false);
-        assertFalse(plan.supported);
+    public void arm64EcIsExcludedEvenWhenRuntimeFilesArePresent() {
+        RuntimeSelector.RuntimePlan unavailable = RuntimeSelector.select(
+                PEArchitectureParser.Architecture.ARM64EC, "Box64", false, false);
+        RuntimeSelector.RuntimePlan installed = RuntimeSelector.select(
+                PEArchitectureParser.Architecture.ARM64EC, "Box64", true, true);
+        assertFalse(unavailable.supported);
+        assertFalse(installed.supported);
+        assertEquals(RuntimeSelector.RuntimeKind.UNSUPPORTED, installed.runtime);
+        assertTrue(installed.reason.contains("excluded"));
     }
 }
