@@ -1635,6 +1635,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                     shortcut.putExtra("nxforge_graphics_recommendations", graphicsRecommendations.toString());
 
                     if (enginePlan.supported) {
+                        // A new launch gets a fresh runtime result; do not display an old fallback
+                        // while the current game session is still running.
+                        shortcut.putExtra(CompatibilityPortProfile.EXTRA_NEXT_FALLBACK_PRESET, null);
                         if (enginePlan.applyBox64Preset) {
                             // XServerDisplayActivity consumes this exact per-shortcut setting below.
                             shortcut.putExtra("box64Preset", enginePlan.effectiveBox64Preset);
