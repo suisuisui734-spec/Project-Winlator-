@@ -421,7 +421,7 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
 
     public void setFEXCorePreset (String fexcorePreset) { this.fexcorePreset = fexcorePreset; }
 
-    private int execGuestProgram() {
+    private int execGuestProgram() throws IOException {
         Context context = environment.getContext();
         RootFs rootFs = environment.getRootFs();
         File rootDir = rootFs.getRootDir();
@@ -672,9 +672,11 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
             throw new IOException("Wine executable is not executable: " + wineExecutable.getAbsolutePath());
         }
 
-        File box64File = new File(rootFs.getBinDir(), "box64");
-        if (!isUsableBox64Binary(box64File) || !box64File.canExecute()) {
-            throw new IOException("Box64 is not ready to launch Wine: " + box64File.getAbsolutePath());
+        if (!wineInfo.isArm64EC()) {
+            File box64File = new File(rootFs.getBinDir(), "box64");
+            if (!isUsableBox64Binary(box64File) || !box64File.canExecute()) {
+                throw new IOException("Box64 is not ready to launch Wine: " + box64File.getAbsolutePath());
+            }
         }
 
         // As in Bannerlator: bring a stale prefix up to date before the session, with Wine Mono's download prompt off.
