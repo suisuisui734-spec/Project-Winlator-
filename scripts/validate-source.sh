@@ -20,6 +20,28 @@ grep -Eq "abiFilters[[:space:]]+['\"]arm64-v8a['\"]" app/build.gradle \
   || fail "Expected arm64-v8a ABI filter was not found"
 grep -Fq "ndkVersion '29.0.14206865'" app/build.gradle \
   || fail "Expected NDK version is not configured"
+grep -Fq "exclude 'imagefs.tzst'" app/build.gradle \
+  || fail "The bulky RootFS base must stay out of the direct APK bundle"
+grep -Fq "exclude 'fexcore/**'" app/build.gradle \
+  || fail "Optional FEXCore archives must stay out of the device-focused direct APK"
+grep -Fq "exclude 'graphics_driver/adrenotools-*.tzst'" app/build.gradle \
+  || fail "Adreno-only driver archives must stay out of the Mali direct APK"
+
+for asset in \
+  app/src/main/assets/box64/box64-0.4.3.tzst \
+  app/src/main/assets/dxwrapper/dxvk-1.7.2.tzst \
+  app/src/main/assets/graphics_driver/wrapper.tzst \
+  app/src/main/assets/graphics_driver/gladio-1.1.tzst \
+  app/src/main/assets/graphics_driver/extra_libs.tzst \
+  app/src/main/assets/graphics_driver/leegao_bcn.tzst \
+  app/src/main/assets/layers.tzst \
+  app/src/main/assets/pulseaudio-gamenative-20260612.tzst \
+  app/src/main/assets/wincomponents/wincomponents.json \
+  app/src/main/assets/wincomponents/direct3d.tzst \
+  app/src/main/assets/wincomponents/vcrun2010.tzst \
+  app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz; do
+  [[ -s "$asset" ]] || fail "Required direct runtime asset is missing or empty: $asset"
+done
 grep -Fq "mali_counters.cpp" app/src/main/cpp/CMakeLists.txt \
   || fail "Mali counter source is not part of the native build"
 grep -Fq 'add_subdirectory(zerofg)' app/src/main/cpp/CMakeLists.txt \
