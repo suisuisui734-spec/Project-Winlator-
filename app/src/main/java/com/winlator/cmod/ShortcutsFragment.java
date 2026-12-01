@@ -1156,20 +1156,20 @@ public class ShortcutsFragment extends Fragment {
             String lastExitNote = shortcut.getExtra(CompatibilityPortProfile.EXTRA_LAST_EXIT_NOTE, "");
             CompatibilityPortProfile.Mode mode = CompatibilityPortProfile.fromStoredValue(
                     shortcut.getExtra(CompatibilityPortProfile.EXTRA_MODE, ""));
-            String message = "COMPATIBILITY ENGINE PROFILE\\n\\n"
-                    + "Execution route: " + route + "\\n"
-                    + "Runtime status: " + supported + "\\n"
-                    + "CPU translator: " + cpu + "\\n"
-                    + "Applied Box64 preset: " + box64 + "\\n"
-                    + "Requested profile: " + mode.displayName + "\\n"
-                    + "Selection source: " + profileSource + "\\n"
-                    + "Detected graphics imports: " + graphicsApis + "\\n"
-                    + "Graphics wrapper: " + graphics + "\\n"
-                    + "Graphics capability hints: " + graphicsHints + "\\n\\n"
-                    + "Next manual fallback: " + fallback + "\\n"
-                    + "Last guest exit code: " + lastExit + "\\n"
-                    + (lastExitNote.isEmpty() ? "" : lastExitNote + "\\n\\n")
-                    + reason + "\\n\\n"
+            String message = "COMPATIBILITY ENGINE PROFILE\n\n"
+                    + "Execution route: " + route + "\n"
+                    + "Runtime status: " + supported + "\n"
+                    + "CPU translator: " + cpu + "\n"
+                    + "Applied Box64 preset: " + box64 + "\n"
+                    + "Requested profile: " + mode.displayName + "\n"
+                    + "Selection source: " + profileSource + "\n"
+                    + "Detected graphics imports: " + graphicsApis + "\n"
+                    + "Graphics wrapper: " + graphics + "\n"
+                    + "Graphics capability hints: " + graphicsHints + "\n\n"
+                    + "Next manual fallback: " + fallback + "\n"
+                    + "Last guest exit code: " + lastExit + "\n"
+                    + (lastExitNote.isEmpty() ? "" : lastExitNote + "\n\n")
+                    + reason + "\n\n"
                     + "A fallback is never applied silently. Wine/Proton, Box64, the Vulkan driver, and DXVK/VKD3D/WineD3D remain the compatibility layers; NXFORGE selects and records supported settings.";
             ContentDialog.alert(getContext(), message, null);
         }
