@@ -98,6 +98,20 @@ jobs:
       - name: Initialize the required native dependency only
         run: git submodule update --init --recursive app/src/main/cpp/adrenotools
 
+      - name: Fetch checksum-pinned offline RootFS and Proton 11 runtime assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
+            "https://github.com/GunaCharanTeja/Winlator-Extras/releases/download/Sd/imagefs.tzst" \
+            --output app/src/main/assets/imagefs.tzst
+          echo "0c8c6c1c7653766323378f3294be6618392075bd354d50b2416a534a6e231620  app/src/main/assets/imagefs.tzst" | sha256sum --check -
+          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
+            "https://github.com/The412Banner/winlator-contents/releases/download/bionic-layers-20261129-v19/proton-11.0-3-x86_64.wcp" \
+            --output app/src/main/assets/proton-11.0-3-x86_64.wcp
+          echo "a6bedb31af54dfbac665c62d6818deb13542839081990c3746fb7f3c382567e3  app/src/main/assets/proton-11.0-3-x86_64.wcp" | sha256sum --check -
+
       - name: Validate source structure and ARM64/Mali integration
         run: bash scripts/validate-source.sh
 

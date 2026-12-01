@@ -62,6 +62,11 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    // Runtime archives are already compressed; keep them stored so the APK can stream/extract them directly.
+    androidResources {
+        noCompress += ['tzst', 'wcp']
+    }
+
     signingConfigs {
         release {
             def props = new Properties()

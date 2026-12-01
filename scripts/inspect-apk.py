@@ -48,6 +48,8 @@ def main() -> int:
             "assets/wincomponents/vcrun2010.tzst",
             "assets/pulseaudio.tzst",
             "assets/input_dlls.tzst",
+            "assets/imagefs.tzst",
+            "assets/proton-11.0-3-x86_64.wcp",
         }
         missing_assets = sorted(required_assets - names)
         if missing_assets:

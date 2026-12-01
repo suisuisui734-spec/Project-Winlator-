@@ -960,7 +960,18 @@ public class ContainerDetailFragment extends Fragment {
             wineVersions.add("(No Wine Installed - Tap Download)");
         }
         sWineVersion.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item, wineVersions));
-        if (isEditMode()) AppUtils.setSpinnerSelectionFromValue(sWineVersion, container.getWineVersion());
+        if (isEditMode()) {
+            AppUtils.setSpinnerSelectionFromValue(sWineVersion, container.getWineVersion());
+        } else {
+            // Prefer the bundled x86_64 Proton 11 runtime for newly created containers.
+            for (int i = 0; i < wineVersions.size(); i++) {
+                String installedVersion = wineVersions.get(i).toLowerCase(Locale.ROOT);
+                if (installedVersion.contains("11.0-3") && installedVersion.contains("x86_64")) {
+                    sWineVersion.setSelection(i);
+                    break;
+                }
+            }
+        }
     }
 
 

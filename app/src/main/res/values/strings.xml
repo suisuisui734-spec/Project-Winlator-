@@ -25,6 +25,8 @@
     <string name="removing_container">Removing Runtime Profile…</string>
     <string name="duplicating_container">Duplicating Runtime Profile…</string>
     <string name="installing_system_files">Downloading and installing system files…</string>
+    <string name="installing_bundled_runtime">Installing bundled Proton 11 runtime…</string>
+    <string name="unable_to_install_bundled_runtime">Unable to install the bundled Proton runtime.</string>
     <string-array name="thermal_game_profile_entries">
         <item>Use global profile</item>
         <item>Cool &amp; Efficient</item>
