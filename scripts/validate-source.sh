@@ -27,6 +27,45 @@ grep -Fq 'add_subdirectory(zerofg)' app/src/main/cpp/CMakeLists.txt \
 grep -Fq 'DEFAULT_GRAPHICS_DRIVER = "wrapper"' app/src/main/java/com/winlator/cmod/container/Container.java \
   || fail "The expected Wrapper default is missing"
 
+grep -Fq 'direct {' app/build.gradle \
+  || fail "The lean Direct product flavor is missing"
+grep -Fq 'com.winlator.cmod.DirectContainerActivity' app/src/main/AndroidManifest.xml \
+  || fail "DirectContainerActivity is not registered as the launcher entry point"
+grep -Fq 'DirectContainerActivity.java' <(find app/src/main/java -name 'DirectContainerActivity.java' -print) \
+  || fail "DirectContainerActivity source file is missing"
+
+python3 - <<'PY'
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+manifest = ET.parse("app/src/main/AndroidManifest.xml").getroot()
+android = "{http://schemas.android.com/apk/res/android}"
+application = manifest.find("application")
+if application is None:
+    raise SystemExit("AndroidManifest.xml has no application element")
+
+launchers = []
+activities = {}
+for activity in application.findall("activity"):
+    name = activity.get(android + "name", "")
+    activities[name] = activity
+    for intent in activity.findall("intent-filter"):
+        actions = {node.get(android + "name") for node in intent.findall("action")}
+        categories = {node.get(android + "name") for node in intent.findall("category")}
+        if "android.intent.action.MAIN" in actions and "android.intent.category.LAUNCHER" in categories:
+            launchers.append(name)
+
+expected = "com.winlator.cmod.DirectContainerActivity"
+if launchers != [expected]:
+    raise SystemExit(f"Expected only {expected} as launcher, found: {launchers}")
+main = activities.get("com.winlator.cmod.MainActivity")
+if main is None or main.get(android + "exported") != "false":
+    raise SystemExit("MainActivity must remain an internal management/recovery activity")
+
+print("Direct launcher manifest: valid")
+PY
+
+
 python3 - <<'PY'
 import json
 from pathlib import Path
