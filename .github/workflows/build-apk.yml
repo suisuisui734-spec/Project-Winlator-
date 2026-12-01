@@ -108,9 +108,10 @@ jobs:
             --output app/src/main/assets/imagefs.tzst
           echo "0c8c6c1c7653766323378f3294be6618392075bd354d50b2416a534a6e231620  app/src/main/assets/imagefs.tzst" | sha256sum --check -
           curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
-            "https://github.com/The412Banner/winlator-contents/releases/download/bionic-layers-20261129-v19/proton-11.0-3-x86_64.wcp" \
-            --output app/src/main/assets/proton-11.0-3-x86_64.wcp
-          echo "a6bedb31af54dfbac665c62d6818deb13542839081990c3746fb7f3c382567e3  app/src/main/assets/proton-11.0-3-x86_64.wcp" | sha256sum --check -
+            "https://github.com/GameNative/proton-wine/releases/download/proton-11.0-3-20261201/proton-wine-11.0-3-x86_64.wcp.xz" \
+            --output app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz
+          echo "540a708626ec1948e77ea160e8cacfb8864725af499acb49ce11906a78f00c82  app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz" | sha256sum --check -
+          xz --test app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz
 
       - name: Validate source structure and ARM64/Mali integration
         run: bash scripts/validate-source.sh
