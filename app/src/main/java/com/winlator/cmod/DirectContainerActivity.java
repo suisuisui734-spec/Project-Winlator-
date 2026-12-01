@@ -1,0 +1,135 @@
+package com.winlator.cmod;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.widget.TextView;
+
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.winlator.cmod.container.Container;
+import com.winlator.cmod.container.ContainerManager;
+import com.winlator.cmod.contents.WineDownloader;
+import com.winlator.cmod.xenvironment.RootFs;
+import com.winlator.cmod.xenvironment.RootFsInstaller;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Minimal launcher entry point. It resolves the last usable container off the UI
+ * thread and opens the existing XServerDisplayActivity. Management UI is only
+ * opened when first-run setup or recovery is actually required.
+ */
+public final class DirectContainerActivity extends AppCompatActivity {
+    public static final String PREFS_NAME = "direct_container_boot";
+    public static final String KEY_LAST_CONTAINER_ID = "last_container_id";
+    private static final String TAG = "DirectContainerBoot";
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService bootstrapExecutor = Executors.newSingleThreadExecutor();
+    private TextView statusView;
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        setTheme(R.style.AppThemeFullscreen_Dark);
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.direct_container_boot);
+        statusView = findViewById(R.id.direct_boot_status);
+        bootstrapExecutor.execute(this::resolveAndLaunchContainer);
+    }
+
+    private void resolveAndLaunchContainer() {
+        try {
+            RootFs rootFs = RootFs.find(getApplicationContext());
+            if (!rootFs.isValid() || rootFs.getVersion() < RootFsInstaller.LATEST_VERSION) {
+                openSetup("Sistem container belum siap. Selesaikan pemasangan awal terlebih dahulu.");
+                return;
+            }
+
+            ContainerManager manager = new ContainerManager(getApplicationContext());
+            ArrayList<Container> containers = manager.getContainers();
+            if (containers == null || containers.isEmpty()) {
+                openSetup("Belum ada container. Buat satu container terlebih dahulu.");
+                return;
+            }
+
+            List<String> installedRuntimes = WineDownloader.getInstalledWineVersions(getApplicationContext());
+            if (installedRuntimes == null || installedRuntimes.isEmpty()) {
+                openSetup("Runtime Windows belum terpasang.");
+                return;
+            }
+
+            int lastId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                    .getInt(KEY_LAST_CONTAINER_ID, -1);
+            Container selected = findUsableContainer(manager, containers, installedRuntimes, lastId);
+            if (selected == null) {
+                openSetup("Tidak ditemukan container dengan runtime yang masih terpasang.");
+                return;
+            }
+
+            final int containerId = selected.id;
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                setStatus("Membuka container...");
+                Intent intent = new Intent(this, XServerDisplayActivity.class);
+                intent.putExtra("container_id", containerId);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(intent);
+                finish();
+            });
+        } catch (Throwable error) {
+            Log.e(TAG, "Direct container startup failed", error);
+            openSetup("Container tidak dapat dibuka. Periksa runtime dan data container.");
+        }
+    }
+
+    private static Container findUsableContainer(
+            ContainerManager manager,
+            ArrayList<Container> containers,
+            List<String> installedRuntimes,
+            int lastId) {
+        if (lastId > 0) {
+            Container last = manager.getContainerById(lastId);
+            if (hasInstalledRuntime(last, installedRuntimes)) return last;
+        }
+
+        for (Container container : containers) {
+            if (hasInstalledRuntime(container, installedRuntimes)) return container;
+        }
+        return null;
+    }
+
+    private static boolean hasInstalledRuntime(Container container, List<String> installedRuntimes) {
+        return container != null
+                && container.getWineVersion() != null
+                && installedRuntimes.contains(container.getWineVersion());
+    }
+
+    private void setStatus(String message) {
+        if (statusView != null) statusView.setText(message);
+    }
+
+    private void openSetup(String reason) {
+        mainHandler.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            Intent intent = new Intent(this, MainActivity.class);
+            intent.putExtra("direct_boot_setup", true);
+            intent.putExtra("direct_boot_reason", reason);
+            startActivity(intent);
+            finish();
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        bootstrapExecutor.shutdownNow();
+        mainHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+}
