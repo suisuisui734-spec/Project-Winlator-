@@ -112,7 +112,7 @@ android {
     productFlavors {
         direct {
             dimension "product"
-            // Keep the package ID so this build can update the existing NXFORGE installation.
+            // Preserve the established application ID; in-place updates still require the same signing certificate.
             applicationId "com.nxforge.fusion.safev3"
             resValue "string", "app_name", "NXFORGE DIRECT"
         }
