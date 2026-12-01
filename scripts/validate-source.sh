@@ -22,10 +22,42 @@ grep -Fq "ndkVersion '29.0.14206865'" app/build.gradle \
   || fail "Expected NDK version is not configured"
 grep -Fq "exclude 'imagefs.tzst'" app/build.gradle \
   || fail "The bulky RootFS base must stay out of the direct APK bundle"
-grep -Eq "exclude ['\"]\\*\\*/fexcore/\\*\\*['\"]" app/build.gradle \
+grep -Fq "exclude 'fexcore/**'" app/build.gradle \
   || fail "Optional FEXCore archives must stay out of the device-focused direct APK"
-grep -Eq "exclude ['\"]\\*\\*/graphics_driver/adrenotools-\\*\\.tzst['\"]" app/build.gradle \
+grep -Fq "exclude 'graphics_driver/adrenotools-v819.tzst'" app/build.gradle \
   || fail "Adreno-only driver archives must stay out of the Mali direct APK"
+grep -Fq "exclude 'graphics_driver/adrenotools-turnip25.1.0.tzst'" app/build.gradle \
+  || fail "Turnip driver archives must stay out of the Mali direct APK"
+# These checks follow the actual relative paths used by the Gradle main asset source set.
+for source_exclude in \
+  'imagefs.tzst' \
+  'box64/box64-0.3.7.tzst' \
+  'wowbox64/**' \
+  'fexcore/**' \
+  'pulseaudio.tzst' \
+  'dxwrapper/d8vk-1.0.tzst' \
+  'dxwrapper/dxvk-1.5.5.tzst' \
+  'dxwrapper/dxvk-1.5.5-async.tzst' \
+  'dxwrapper/dxvk-1.7-async.tzst' \
+  'dxwrapper/dxvk-1.7.3-async.tzst' \
+  'dxwrapper/dxvk-1.9.3.tzst' \
+  'dxwrapper/dxvk-1.10.3.tzst' \
+  'dxwrapper/dxvk-1.10.3-async.tzst' \
+  'dxwrapper/dxvk-1.11.1-sarek.tzst' \
+  'dxwrapper/dxvk-1.12.1-sarek.tzst' \
+  'dxwrapper/dxvk-v2.3.1-stripped.tzst' \
+  'dxwrapper/vkd3d-2.8.tzst' \
+  'dxwrapper/vkd3d-2.14.1.tzst' \
+  'graphics_driver/adrenotools-v819.tzst' \
+  'graphics_driver/adrenotools-turnip25.1.0.tzst' \
+  'graphics_driver/wrapper-1.1.tzst' \
+  'graphics_driver/wrapper-v2.tzst' \
+  'graphics_driver/wrapper-leegao.tzst' \
+  'graphics_driver/wrapper-gamenative.tzst' \
+  'graphics_driver/leegao_bcn_legacy.tzst'; do
+  grep -Fq "exclude '$source_exclude'" app/build.gradle \
+    || fail "Gradle asset source-set exclusion is missing: $source_exclude"
+done
 grep -Fq "ignoreAssetsPatterns.addAll([" app/build.gradle \
   || fail "AAPT must filter optional archives from the final Direct APK"
 for asset_pattern in \
