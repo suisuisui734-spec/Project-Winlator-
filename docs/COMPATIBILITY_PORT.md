@@ -48,7 +48,7 @@ The PE reader is bounded and read-only. It checks the executable metadata and a 
 
 ## Automatic profile policy
 
-The shortcut menu provides **Configure Compatibility Port**. The default mode is **Automatic (detect per game)**.
+The shortcut menu provides **Configure Compatibility Engine**. The default mode is **Automatic (detect per game)**.
 
 | Evidence | Initial Box64 preset | Reason |
 |---|---|---|
