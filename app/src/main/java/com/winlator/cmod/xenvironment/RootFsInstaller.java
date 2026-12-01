@@ -139,9 +139,14 @@ public abstract class RootFsInstaller {
     }
 
     private static boolean isWineRuntime(File directory) {
-        return directory != null
-                && new File(directory, "bin").isDirectory()
-                && new File(directory, "lib").isDirectory();
+        if (directory == null
+                || !new File(directory, "bin").isDirectory()
+                || !new File(directory, "lib").isDirectory()) return false;
+
+        // A usable container needs the prefix template shipped with this exact runtime layer.
+        return new File(directory, "prefixPack.txz").isFile()
+                || new File(directory, "prefixPack.tzst").isFile()
+                || new File(directory, "container_pattern.tzst").isFile();
     }
 
     private static File findWineRuntimeRoot(File extractedDirectory) {

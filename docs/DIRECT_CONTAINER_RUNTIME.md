@@ -4,7 +4,7 @@
 
 The launcher entry point opens the last usable container directly. The normal startup path does not display the Game Library, container list, settings drawer, runtime manager, or other management screens.
 
-The management activity remains available internally as a first-run and recovery path. It is used only when the RootFS is missing/out of date, no container exists, or no installed Windows runtime matches an existing container. The app deliberately does not create an empty container automatically: creating a valid Wine prefix requires a compatible runtime and prefix template.
+The management activity remains available internally as a first-run and recovery path. It is used when the RootFS, bundled Proton runtime, storage permission, or a usable container is missing. A new **Settings** item in the active session drawer opens the current container's full settings editor, including resolution, graphics, audio, emulator, and advanced options. The app does not create an empty Wine prefix automatically: a valid prefix is created from the matching runtime's own prefix template. New containers prefer the bundled Proton 11.0-3 x86_64 runtime; existing containers keep their saved runtime selection.
 
 ## Startup sequence
 
@@ -27,9 +27,9 @@ Container filesystem scanning and runtime catalog inspection are kept off the UI
 
 ## APK size policy
 
-The ARM64-only application retains older compatibility archives for existing containers and games whose saved settings select them. Removing those archives before the component catalog can reliably install and validate every alternative would make some saved configurations fail. APK-size reduction is therefore deferred until on-demand installation and fallback behavior are verified end to end.
+The ARM64-only APK includes the checksum-pinned compressed RootFS base archive and the Proton 11.0-3 x86_64 runtime package. GitHub Actions fetches both assets at build time and validates SHA-256 before packaging; the compressed archives are then stored uncompressed inside the APK so the installer can stream them without an additional compression pass. On first setup, RootFS and the runtime are extracted into app storage. The APK is therefore substantially larger, but the device does not need to download those two packages through the app or Wine Manager.
 
-Runtime data, Wine prefixes, RootFS, game files, and caches remain in app storage rather than being embedded as a second filesystem copy inside the APK.
+Older compatibility archives remain bundled for containers that already select them. Existing RootFS data, Wine prefixes, games, and container settings remain in app storage.
 
 ## Device validation
 
