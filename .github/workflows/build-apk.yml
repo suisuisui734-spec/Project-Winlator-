@@ -127,8 +127,11 @@ jobs:
           def has_tree(root, folder):
               base = (root + "/" + folder).lstrip("/")
               return any(name.startswith(base + "/") for name in names)
-          if not any(has_tree(root, "bin") and has_tree(root, "lib") for root in prefix_roots):
-              raise SystemExit("CMOD Proton archive must contain matching bin/, lib/, and prefix pack")
+          def has_file(root, relative):
+              return (root + "/" + relative).lstrip("/") in names
+          if not any(has_tree(root, "bin") and has_file(root, "bin/wine")
+                     and has_tree(root, "lib") for root in prefix_roots):
+              raise SystemExit("CMOD Proton archive must contain bin/wine, lib/, and its matching prefix pack")
           print("Winlator CMOD Proton 11 runtime layout: valid")
           PY
 
