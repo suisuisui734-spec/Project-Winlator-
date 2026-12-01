@@ -16,6 +16,7 @@ import com.winlator.cmod.contents.WineDownloader;
 import com.winlator.cmod.xenvironment.RootFs;
 import com.winlator.cmod.xenvironment.RootFsInstaller;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -106,9 +107,16 @@ public final class DirectContainerActivity extends AppCompatActivity {
     }
 
     private static boolean hasInstalledRuntime(Container container, List<String> installedRuntimes) {
-        return container != null
-                && container.getWineVersion() != null
-                && installedRuntimes.contains(container.getWineVersion());
+        if (container == null || container.getRootDir() == null
+                || container.getWineVersion() == null
+                || !installedRuntimes.contains(container.getWineVersion())) {
+            return false;
+        }
+
+        // A saved profile alone is not enough: require the existing Wine prefix to be present.
+        File winePrefix = new File(container.getRootDir(), ".wine");
+        return new File(winePrefix, "system.reg").isFile()
+                && new File(winePrefix, "drive_c").isDirectory();
     }
 
     private void setStatus(String message) {
