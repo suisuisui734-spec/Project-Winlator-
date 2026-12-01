@@ -1136,7 +1136,7 @@ public class ShortcutsFragment extends Fragment {
                         shortcut.putExtra(NativePortDescriptor.EXTRA_PACKAGE, packageName);
                         shortcut.putExtra(NativePortDescriptor.EXTRA_KIND, kind.storedValue);
                         shortcut.saveData();
-                        Toast.makeText(context, "Native port link saved. NXFORGE will verify it when you press Play.",
+                        Toast.makeText(context, "Native port link saved. NXFORGE will check package and launcher availability when you press Play.",
                                 Toast.LENGTH_LONG).show();
                     })
                     .setNegativeButton("Cancel", null)
