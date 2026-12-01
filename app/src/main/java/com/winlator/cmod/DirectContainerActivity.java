@@ -119,6 +119,7 @@ public final class DirectContainerActivity extends AppCompatActivity {
     private static boolean hasInstalledRuntime(Container container, List<String> installedRuntimes) {
         if (container == null || container.getRootDir() == null
                 || container.getWineVersion() == null
+                || container.getWineVersion().toLowerCase(java.util.Locale.ROOT).contains("arm64ec")
                 || !installedRuntimes.contains(container.getWineVersion())) {
             return false;
         }
