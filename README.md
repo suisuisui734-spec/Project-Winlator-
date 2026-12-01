@@ -1,4 +1,4 @@
-# NXFORGE FUSION
+# NXFORGE DIRECT
 
 **Android-first ARM64 Windows-compatibility runtime with direct container startup.**
 
@@ -24,29 +24,16 @@ Android Launcher Entry
 Direct Container Bootstrap
         |
         v
-Last usable container + installed runtime
+Last usable container + installed Wine/Proton runtime
         |
         v
-Existing XServer / Wine compatibility stack
+Existing XServer / Windows compatibility stack
         |
         v
 Android graphics driver -> GPU
 
-First-run or recovery only -> Container Management UI
-   |                         |
-   v                         v
-Real Android/ARM64       Windows compatibility
-native build             only when required
-   |                     Wine + Box64/FEX
-   |                     DXVK/VKD3D/WineD3D
-   |                         |
-   +------------+------------+
-                |
-                v
-       Android graphics driver
-                |
-                v
-               GPU
+If first-run or recovery is needed:
+Direct Launcher -> Container Management UI
 ```
 
 A real native route is available only when a compatible Android/ARM64 game build or game-specific port exists. Removing Wine or CPU translation does not convert an arbitrary Windows executable into an Android game. Windows games continue to need the compatibility components their binaries and APIs require.
@@ -57,7 +44,7 @@ The lean-runtime rule is to remove duplicate or unnecessary work—not to remove
 
 - Platform: Android, primary host ABI `arm64-v8a`.
 - The current provider primarily executes Windows games through the existing compatibility backend.
-- The Add PC Game path currently maps executables from shared internal storage. Removable SD/USB volumes and arbitrary cloud document providers are not automatically mapped.
+- The internal management interface retains the game import and profile tools for setup and recovery. The normal launcher path does not open those screens.
 - Automatic execution-profile detection reports evidence and compatibility hints. Full capability-driven route selection is still in progress.
 - MaliForge GX includes diagnostics and experimental graphics-runtime work. It is **not** a complete replacement Vulkan ICD or a universal game renderer.
 - The Runtime Components Center is a planned lifecycle manager. Optional runtime catalog installation, repair, and removal must be checksum-verified and transactional before being treated as production-ready.
@@ -109,7 +96,7 @@ The Windows-compatibility backend descends from the Winlator Mali/Bionic source 
 
 ## Development principles
 
-1. Keep the normal workflow launcher-first and Android-native.
+1. Keep the normal workflow direct-to-container with minimal Android startup work.
 2. Keep required compatibility components; remove duplicate wrappers, redundant setup, and unnecessary background work.
 3. Keep runtime and game data separate, with verified migration and rollback.
 4. Make graphics and CPU routing capability-driven and reversible.
