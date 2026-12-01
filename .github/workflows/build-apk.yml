@@ -112,6 +112,27 @@ jobs:
             --output app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz
           echo "540a708626ec1948e77ea160e8cacfb8864725af499acb49ce11906a78f00c82  app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz" | sha256sum --check -
           xz --test app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz
+          python3 - <<'PY'
+          import tarfile
+          archive_path = "app/src/main/assets/proton-wine-11.0-3-x86_64.wcp.xz"
+          with tarfile.open(archive_path, "r:xz") as archive:
+              names = set()
+              for member in archive.getmembers():
+                  name = member.name
+                  while name.startswith("./"):
+                      name = name[2:]
+                  names.add(name.rstrip("/"))
+          prefix_roots = set()
+          for name in names:
+              if name.rsplit("/", 1)[-1] in {"prefixPack.txz", "prefixPack.tzst", "container_pattern.tzst"}:
+                  prefix_roots.add(name.rsplit("/", 1)[0] if "/" in name else "")
+          def has_tree(root, folder):
+              base = (root + "/" + folder).lstrip("/")
+              return any(name.startswith(base + "/") for name in names)
+          if not any(has_tree(root, "bin") and has_tree(root, "lib") for root in prefix_roots):
+              raise SystemExit("CMOD Proton archive must contain matching bin/, lib/, and prefix pack")
+          print("Winlator CMOD Proton 11 runtime layout: valid")
+          PY
 
       - name: Validate source structure and ARM64/Mali integration
         run: bash scripts/validate-source.sh
