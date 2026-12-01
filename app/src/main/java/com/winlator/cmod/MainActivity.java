@@ -142,7 +142,13 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             scheduleInitialSection(R.id.main_menu_input_controls);
         } else {
             int selectedMenuItemId = intent.getIntExtra("selected_menu_item_id", 0);
-            int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : R.id.main_menu_shortcuts;
+            boolean directBootSetup = intent.getBooleanExtra("direct_boot_setup", false);
+            int fallbackMenuItemId = directBootSetup ? R.id.main_menu_containers : R.id.main_menu_shortcuts;
+            int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : fallbackMenuItemId;
+            String directBootReason = intent.getStringExtra("direct_boot_reason");
+            if (directBootSetup && directBootReason != null && !directBootReason.trim().isEmpty()) {
+                android.widget.Toast.makeText(this, directBootReason, android.widget.Toast.LENGTH_LONG).show();
+            }
 
             setActionBarHomeIcon(R.drawable.icon_action_bar_menu);
             navigationView.setCheckedItem(menuItemId);
