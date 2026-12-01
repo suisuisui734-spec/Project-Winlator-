@@ -56,6 +56,7 @@ The lean-runtime rule is to remove duplicate or unnecessary work—not to remove
 - Universal compatibility, native-equivalent performance, a 28–30 FPS result, and thermal improvements are not guaranteed. CI cannot replace sustained tests on physical MediaTek/Mali devices.
 
 See:
+- [Hybrid native-port routing](docs/HYBRID_NATIVE_PORT_ROUTING.md)
 - [Universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md)
 - [Lean direct runtime design and current status](docs/LEAN_DIRECT_RUNTIME.md)
 - [RootFS migration safety](docs/ROOTFS_RUNTIME_MIGRATION.md)
