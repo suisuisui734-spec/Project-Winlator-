@@ -12,7 +12,7 @@ NXFORGE can use a real Android build of a game when one is available, while keep
 
 ## Runtime selection
 
-- A native route is selected only when a valid package ID and build kind are stored on the game shortcut and Android resolves a launcher activity for that package.
+- A native route is selected only when a valid package ID and build kind are stored on the game shortcut and Android resolves a launcher activity for that package. This confirms only that the package is installed and launchable; the declared game identity and ARM64 ABI are not independently verified.
 - If the linked app is absent or not launchable, the selector falls back to the existing Windows compatibility path.
 - If neither provider can be used, the route is reported as unsupported.
 - ARM64 Windows PE files are never treated as Android applications merely because their CPU architecture is ARM64.
