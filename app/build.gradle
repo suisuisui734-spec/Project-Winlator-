@@ -67,6 +67,59 @@ android {
         noCompress += ['tzst', 'wcp']
     }
 
+    // Keep the direct ARM64/Mali offline baseline compact. The RootFS base is downloaded once
+    // by RootFsInstaller and SHA-256 verified; Wine/Proton 11 and the validated default game
+    // runtime remain bundled, so the user does not need Wine Manager to get a working container.
+    // Optional legacy/alternate runtimes are available through the existing content catalog or
+    // user import flow instead of being duplicated in every APK.
+    sourceSets {
+        main {
+            assets {
+                exclude 'imagefs.tzst'
+
+                // One validated Box64 build is the default direct x86_64 route.
+                exclude 'box64/box64-0.3.7.tzst'
+                exclude 'wowbox64/**'
+                exclude 'fexcore/**'
+
+                // Keep the default DXVK 1.7.2 payload; additional DXVK/VKD3D builds are on-demand.
+                exclude 'dxwrapper/d8vk-1.0.tzst'
+                exclude 'dxwrapper/dxvk-1.5.5.tzst'
+                exclude 'dxwrapper/dxvk-1.5.5-async.tzst'
+                exclude 'dxwrapper/dxvk-1.7-async.tzst'
+                exclude 'dxwrapper/dxvk-1.7.3-async.tzst'
+                exclude 'dxwrapper/dxvk-1.9.3.tzst'
+                exclude 'dxwrapper/dxvk-1.10.3.tzst'
+                exclude 'dxwrapper/dxvk-1.10.3-async.tzst'
+                exclude 'dxwrapper/dxvk-1.11.1-sarek.tzst'
+                exclude 'dxwrapper/dxvk-1.12.1-sarek.tzst'
+                exclude 'dxwrapper/dxvk-v2.3.1-stripped.tzst'
+                exclude 'dxwrapper/vkd3d-2.8.tzst'
+                exclude 'dxwrapper/vkd3d-2.14.1.tzst'
+
+                // Infinix Hot 50 4G uses Mali. Keep its Wrapper ICD and support layers;
+                // omit Adreno/Turnip and alternate wrapper bundles from this device-focused APK.
+                exclude 'graphics_driver/adrenotools-*.tzst'
+                exclude 'graphics_driver/wrapper-1.1.tzst'
+                exclude 'graphics_driver/wrapper-v2.tzst'
+                exclude 'graphics_driver/wrapper-leegao.tzst'
+                exclude 'graphics_driver/wrapper-gamenative.tzst'
+                exclude 'graphics_driver/leegao_bcn_legacy.tzst'
+
+                // Keep PulseAudio-GN, the default audio backend.
+                exclude 'pulseaudio.tzst'
+
+                // The default prefix uses Direct3D + VC runtime; other WinComponents stay on demand.
+                exclude 'wincomponents/ddraw.tzst'
+                exclude 'wincomponents/directmusic.tzst'
+                exclude 'wincomponents/directplay.tzst'
+                exclude 'wincomponents/directshow.tzst'
+                exclude 'wincomponents/directsound.tzst'
+                exclude 'wincomponents/xaudio.tzst'
+            }
+        }
+    }
+
     signingConfigs {
         release {
             def props = new Properties()
