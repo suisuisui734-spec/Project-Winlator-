@@ -526,12 +526,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             return;
         }
 
-        // Remember the last valid container so the launcher can return directly to it.
-        getSharedPreferences(DirectContainerActivity.PREFS_NAME, MODE_PRIVATE)
-                .edit()
-                .putInt(DirectContainerActivity.KEY_LAST_CONTAINER_ID, container.id)
-                .apply();
-
         containerManager.activateContainer(container);
 
         if (shortcutPath != null && !shortcutPath.isEmpty()) {
@@ -1748,6 +1742,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         // Start all environment components (XServer, Audio, Wine, etc.)
         environment.startEnvironmentComponents();
+
+        // Save the selected container only after the runtime environment has started.
+        getSharedPreferences(DirectContainerActivity.PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putInt(DirectContainerActivity.KEY_LAST_CONTAINER_ID, container.id)
+                .apply();
 
         com.winlator.cmod.perf.PerformanceManager.onGameStart(this, com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent.getPid(), preferences);
 
