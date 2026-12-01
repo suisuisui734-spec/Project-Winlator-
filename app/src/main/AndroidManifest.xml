@@ -44,7 +44,7 @@
         <!-- Main activity -->
         <activity
             android:name="com.winlator.cmod.DirectContainerActivity"
-            android:theme="@style/AppThemeFullscreen_Dark"
+            android:theme="@style/AppThemeFullscreen.Dark"
             android:screenOrientation="user"
             android:exported="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|navigation">
