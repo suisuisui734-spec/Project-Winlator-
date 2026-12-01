@@ -44,15 +44,16 @@ public class ExecutionRoutingTest {
     }
 
     @Test
-    public void arm64EcRequiresCompatibleRuntime() {
-        RuntimeSelector.RuntimePlan missing = RuntimeSelector.select(
-                PEArchitectureParser.Architecture.ARM64EC, "FEXCore", false, false);
-        assertFalse(missing.supported);
+    public void arm64EcIsExcludedEvenWhenLegacyCapabilityFlagIsSet() {
+        RuntimeSelector.RuntimePlan unavailable = RuntimeSelector.select(
+                PEArchitectureParser.Architecture.ARM64EC, "Box64", false, false);
+        assertFalse(unavailable.supported);
+        assertEquals(RuntimeSelector.RuntimeKind.UNSUPPORTED, unavailable.runtime);
 
-        RuntimeSelector.RuntimePlan available = RuntimeSelector.select(
-                PEArchitectureParser.Architecture.ARM64EC, "FEXCore", false, true);
-        assertTrue(available.supported);
-        assertEquals(RuntimeSelector.RuntimeKind.WINE_ARM64EC, available.runtime);
+        RuntimeSelector.RuntimePlan legacyFlagSet = RuntimeSelector.select(
+                PEArchitectureParser.Architecture.ARM64EC, "Box64", false, true);
+        assertFalse(legacyFlagSet.supported);
+        assertEquals(RuntimeSelector.RuntimeKind.UNSUPPORTED, legacyFlagSet.runtime);
     }
 
     @Test
