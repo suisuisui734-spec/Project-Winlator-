@@ -6,7 +6,8 @@ import java.util.regex.Pattern;
  * Explicit association between a Windows library entry and an already-installed
  * Android build of the same game.
  *
- * This is metadata only: it does not convert a Windows executable or download a port.
+ * This is user-declared metadata only: it does not verify the app's game identity or ABI,
+ * convert a Windows executable, or download a port.
  */
 public final class NativePortDescriptor {
     public static final String EXTRA_PACKAGE = "nxforge_native_port_package";
