@@ -137,6 +137,8 @@ android {
                 exclude 'graphics_driver/wrapper-leegao.tzst'
                 exclude 'graphics_driver/wrapper-gamenative.tzst'
                 exclude 'graphics_driver/leegao_bcn_legacy.tzst'
+                // This audio archive is optional; the Direct baseline uses the bundled GameNative PulseAudio.
+                exclude 'pulseaudio.tzst'
             }
         }
     }
