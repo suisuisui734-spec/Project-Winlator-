@@ -49,7 +49,7 @@ def main() -> int:
             "assets/pulseaudio.tzst",
             "assets/input_dlls.tzst",
             "assets/imagefs.tzst",
-            "assets/proton-11.0-3-x86_64.wcp",
+            "assets/proton-wine-11.0-3-x86_64.wcp.xz",
         }
         missing_assets = sorted(required_assets - names)
         if missing_assets:
