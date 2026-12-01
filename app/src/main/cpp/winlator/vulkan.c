@@ -62,18 +62,79 @@ static char *get_driver_path(JNIEnv *env, jobject context, const char *driver_na
     return driver_path;
 }
 
+static int clear_pending_jni_exception(JNIEnv *env, const char *operation) {
+    if (!(*env)->ExceptionCheck(env))
+        return 0;
+
+    (*env)->ExceptionDescribe(env);
+    (*env)->ExceptionClear(env);
+    printf("JNI exception while %s; falling back to the Android system Vulkan loader", operation);
+    return 1;
+}
+
 static char *get_library_name(JNIEnv *env, jobject context, const char *driver_name) {
     char *library_name = NULL;
+    const char *library_name_chars = NULL;
+    jclass manager_class = NULL;
+    jobject manager_obj = NULL;
+    jstring driver_name_string = NULL;
+    jstring library_name_string = NULL;
+    jmethodID constructor = NULL;
+    jmethodID get_library_name = NULL;
 
-    jclass adrenotoolsManager = (*env)->FindClass(env, "com/winlator/cmod/contents/AdrenotoolsManager");
-    jmethodID constructor = (*env)->GetMethodID(env, adrenotoolsManager, "<init>", "(Landroid/content/Context;)V");
-    jobject  adrenotoolsManagerObj = (*env)->NewObject(env, adrenotoolsManager, constructor, context);
-    jmethodID getLibraryName = (*env)->GetMethodID(env, adrenotoolsManager, "getLibraryName","(Ljava/lang/String;)Ljava/lang/String;");
-    jstring driverName = (*env)->NewStringUTF(env, driver_name);
-    jstring libraryName = (jstring)(*env)->CallObjectMethod(env, adrenotoolsManagerObj,getLibraryName, driverName);
+    if (env == NULL || context == NULL || driver_name == NULL)
+        return NULL;
 
-    if (libraryName)
-        library_name = (char *)(*env)->GetStringUTFChars(env, libraryName, NULL);
+    manager_class = (*env)->FindClass(env, "com/winlator/cmod/contents/AdrenotoolsManager");
+    if (manager_class == NULL || clear_pending_jni_exception(env, "finding AdrenotoolsManager"))
+        goto failed;
+
+    constructor = (*env)->GetMethodID(env, manager_class, "<init>", "(Landroid/content/Context;)V");
+    if (constructor == NULL || clear_pending_jni_exception(env, "resolving AdrenotoolsManager constructor"))
+        goto failed;
+
+    manager_obj = (*env)->NewObject(env, manager_class, constructor, context);
+    if (manager_obj == NULL || clear_pending_jni_exception(env, "creating AdrenotoolsManager"))
+        goto failed;
+
+    get_library_name = (*env)->GetMethodID(
+            env, manager_class, "getLibraryName", "(Ljava/lang/String;)Ljava/lang/String;");
+    if (get_library_name == NULL || clear_pending_jni_exception(env, "resolving getLibraryName"))
+        goto failed;
+
+    driver_name_string = (*env)->NewStringUTF(env, driver_name);
+    if (driver_name_string == NULL || clear_pending_jni_exception(env, "creating driver ID string"))
+        goto failed;
+
+    library_name_string = (jstring)(*env)->CallObjectMethod(
+            env, manager_obj, get_library_name, driver_name_string);
+    if (clear_pending_jni_exception(env, "reading custom driver metadata"))
+        goto failed;
+
+    if (library_name_string != NULL) {
+        library_name_chars = (*env)->GetStringUTFChars(env, library_name_string, NULL);
+        if (library_name_chars == NULL || clear_pending_jni_exception(env, "reading custom driver library name"))
+            goto failed;
+
+        library_name = strdup(library_name_chars);
+    }
+
+    goto cleanup;
+
+failed:
+    clear_pending_jni_exception(env, "resolving custom driver library name");
+
+cleanup:
+    if (library_name_chars != NULL && library_name_string != NULL)
+        (*env)->ReleaseStringUTFChars(env, library_name_string, library_name_chars);
+    if (library_name_string != NULL)
+        (*env)->DeleteLocalRef(env, library_name_string);
+    if (driver_name_string != NULL)
+        (*env)->DeleteLocalRef(env, driver_name_string);
+    if (manager_obj != NULL)
+        (*env)->DeleteLocalRef(env, manager_obj);
+    if (manager_class != NULL)
+        (*env)->DeleteLocalRef(env, manager_class);
 
     return library_name;
 }
@@ -97,9 +158,17 @@ static void init_vulkan(JNIEnv *env, jobject context, const char *driver_name) {
     }
 
     library_name = get_library_name(env, context, driver_name);
+    if (library_name == NULL || library_name[0] == '\0') {
+        // Missing or invalid custom-driver metadata must not reach adrenotools.
+        free(library_name);
+        init_original_vulkan();
+        return;
+    }
+
     native_library_dir = get_native_library_dir(env, context);
-    if (library_name == NULL || native_library_dir == NULL) {
+    if (native_library_dir == NULL) {
         // Incomplete custom-driver configuration must not pass invalid paths to adrenotools.
+        free(library_name);
         init_original_vulkan();
         return;
     }
