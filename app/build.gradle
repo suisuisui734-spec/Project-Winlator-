@@ -107,15 +107,8 @@ android {
                 exclude 'graphics_driver/leegao_bcn_legacy.tzst'
 
                 // Keep PulseAudio-GN, the default audio backend.
-                exclude 'pulseaudio.tzst'
 
                 // The default prefix uses Direct3D + VC runtime; other WinComponents stay on demand.
-                exclude 'wincomponents/ddraw.tzst'
-                exclude 'wincomponents/directmusic.tzst'
-                exclude 'wincomponents/directplay.tzst'
-                exclude 'wincomponents/directshow.tzst'
-                exclude 'wincomponents/directsound.tzst'
-                exclude 'wincomponents/xaudio.tzst'
             }
         }
     }
