@@ -973,6 +973,11 @@ public class ShortcutsFragment extends Fragment {
             listItemMenu.inflate(R.menu.shortcut_popup_menu);
 
             Menu menu = listItemMenu.getMenu();
+            MenuItem fallbackItem = menu.findItem(R.id.shortcut_apply_compatibility_fallback);
+            if (fallbackItem != null) {
+                fallbackItem.setVisible(shortcut != null
+                        && !shortcut.getExtra(CompatibilityPortProfile.EXTRA_NEXT_FALLBACK_PRESET).isEmpty());
+            }
             int accent = ThemeManager.getAccentColor(context);
             for (int i = 0; i < menu.size(); i++) {
                 MenuItem item = menu.getItem(i);
@@ -987,6 +992,13 @@ public class ShortcutsFragment extends Fragment {
                 int itemId = menuItem.getItemId();
                 if (itemId == R.id.shortcut_configure_compatibility_port) {
                     showCompatibilityPortDialog(context, shortcut);
+                }
+                else if (itemId == R.id.shortcut_apply_compatibility_fallback) {
+                    String applied = CompatibilityPortProfile.applyNextFallback(shortcut);
+                    Toast.makeText(context,
+                            applied == null ? "No compatibility fallback is available yet."
+                                    : "Fallback applied: " + applied + ". Test the next launch and compare stability.",
+                            Toast.LENGTH_LONG).show();
                 }
                 else if (itemId == R.id.shortcut_game_profile) {
                     com.winlator.cmod.maliforge.gx.GXShortcutProfileDialog.show(context, shortcut);
@@ -1101,7 +1113,7 @@ public class ShortcutsFragment extends Fragment {
             String[] labels = new String[modes.length];
             int selectedIndex = 0;
             String savedMode = shortcut.getExtra(CompatibilityPortProfile.EXTRA_MODE,
-                    CompatibilityPortProfile.Mode.CONTAINER_DEFAULT.storedValue);
+                    CompatibilityPortProfile.Mode.AUTOMATIC.storedValue);
             for (int i = 0; i < modes.length; i++) {
                 labels[i] = modes[i].displayName;
                 if (modes[i].storedValue.equalsIgnoreCase(savedMode)) selectedIndex = i;
@@ -1110,7 +1122,7 @@ public class ShortcutsFragment extends Fragment {
             final int[] selected = {selectedIndex};
             new AlertDialog.Builder(context)
                     .setTitle("Compatibility Port · " + shortcut.name)
-                    .setMessage("The Windows game remains an EXE and runs through the existing Wine/Proton, CPU-translation, and graphics-compatibility stack. This profile selects the per-game Box64 preset. Graphics wrapper and runtime versions remain controlled by Game Settings Center and the container.")
+                    .setMessage("NXFORGE analyzes the PE architecture and imported graphics libraries, then chooses a conservative per-game Box64 preset. The game still runs through the installed Wine/Proton and Box64 stack. Vulkan capability fallback remains separate. A non-zero exit can offer a manual fallback; it is not automatically treated as a crash.")
                     .setSingleChoiceItems(labels, selectedIndex, (dialog, which) -> selected[0] = which)
                     .setPositiveButton("Apply", (dialog, which) -> {
                         CompatibilityPortProfile.apply(shortcut, modes[selected[0]]);
@@ -1130,21 +1142,35 @@ public class ShortcutsFragment extends Fragment {
                     "The original Windows executable is launched through the existing compatibility runtime.");
             String cpu = shortcut.getExtra("emulator",
                     shortcut.container != null ? shortcut.container.getEmulator() : "Unavailable");
-            String box64 = shortcut.getExtra("box64Preset",
-                    shortcut.container != null ? shortcut.container.getBox64Preset() : "Not configured");
-            String graphics = shortcut.getExtra("dxwrapper",
-                    shortcut.container != null ? shortcut.container.getDXWrapper() : "Not configured");
+            String box64 = shortcut.getExtra(CompatibilityPortProfile.EXTRA_EFFECTIVE_PRESET,
+                    shortcut.getExtra("box64Preset",
+                            shortcut.container != null ? shortcut.container.getBox64Preset() : "Not configured"));
+            String graphics = shortcut.getExtra("nxforge_effective_dx_wrapper",
+                    shortcut.getExtra("dxwrapper",
+                            shortcut.container != null ? shortcut.container.getDXWrapper() : "Not configured"));
+            String graphicsApis = shortcut.getExtra("nxforge_graphics_apis", "Not analyzed");
+            String graphicsHints = shortcut.getExtra("nxforge_graphics_recommendations", "Not available");
+            String profileSource = shortcut.getExtra(CompatibilityPortProfile.EXTRA_PRESET_SOURCE, "Not analyzed");
+            String fallback = shortcut.getExtra(CompatibilityPortProfile.EXTRA_NEXT_FALLBACK_PRESET, "None");
+            String lastExit = shortcut.getExtra(CompatibilityPortProfile.EXTRA_LAST_EXIT_STATUS, "Not recorded");
+            String lastExitNote = shortcut.getExtra(CompatibilityPortProfile.EXTRA_LAST_EXIT_NOTE, "");
             CompatibilityPortProfile.Mode mode = CompatibilityPortProfile.fromStoredValue(
                     shortcut.getExtra(CompatibilityPortProfile.EXTRA_MODE, ""));
-            String message = "COMPATIBILITY PORT PROFILE\n\n"
-                    + "Route: " + route + "\n"
-                    + "Runtime status: " + supported + "\n"
-                    + "CPU translator: " + cpu + "\n"
-                    + "Box64 preset: " + box64 + "\n"
-                    + "Profile: " + mode.displayName + "\n"
-                    + "Graphics wrapper: " + graphics + "\n\n"
-                    + reason + "\n\n"
-                    + "No static recompilation or Android package linking is used. DXVK/VKD3D/WineD3D and the Vulkan driver continue to follow this game's existing settings.";
+            String message = "COMPATIBILITY ENGINE PROFILE\\n\\n"
+                    + "Execution route: " + route + "\\n"
+                    + "Runtime status: " + supported + "\\n"
+                    + "CPU translator: " + cpu + "\\n"
+                    + "Applied Box64 preset: " + box64 + "\\n"
+                    + "Requested profile: " + mode.displayName + "\\n"
+                    + "Selection source: " + profileSource + "\\n"
+                    + "Detected graphics imports: " + graphicsApis + "\\n"
+                    + "Graphics wrapper: " + graphics + "\\n"
+                    + "Graphics capability hints: " + graphicsHints + "\\n\\n"
+                    + "Next manual fallback: " + fallback + "\\n"
+                    + "Last guest exit code: " + lastExit + "\\n"
+                    + (lastExitNote.isEmpty() ? "" : lastExitNote + "\\n\\n")
+                    + reason + "\\n\\n"
+                    + "A fallback is never applied silently. Wine/Proton, Box64, the Vulkan driver, and DXVK/VKD3D/WineD3D remain the compatibility layers; NXFORGE selects and records supported settings.";
             ContentDialog.alert(getContext(), message, null);
         }
 
@@ -1162,7 +1188,7 @@ public class ShortcutsFragment extends Fragment {
                 intent.putExtra("nxforge_execution_route", plan.route.name());
                 intent.putExtra(CompatibilityPortProfile.EXTRA_MODE,
                         shortcut.getExtra(CompatibilityPortProfile.EXTRA_MODE,
-                                CompatibilityPortProfile.Mode.CONTAINER_DEFAULT.storedValue));
+                                CompatibilityPortProfile.Mode.AUTOMATIC.storedValue));
                 context.startActivity(intent);
             } else {
                 Toast.makeText(context, plan.reason, Toast.LENGTH_LONG).show();
