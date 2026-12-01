@@ -1,7 +1,11 @@
 package com.winlator.cmod;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -9,6 +13,7 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.winlator.cmod.container.Container;
 import com.winlator.cmod.container.ContainerManager;
@@ -47,6 +52,11 @@ public final class DirectContainerActivity extends AppCompatActivity {
 
     private void resolveAndLaunchContainer() {
         try {
+            if (!hasRequiredStorageAccess()) {
+                openSetup("Izinkan akses penyimpanan agar container dan file game dapat digunakan.");
+                return;
+            }
+
             RootFs rootFs = RootFs.find(getApplicationContext());
             if (!rootFs.isValid() || rootFs.getVersion() < RootFsInstaller.LATEST_VERSION) {
                 openSetup("Sistem container belum siap. Selesaikan pemasangan awal terlebih dahulu.");
@@ -117,6 +127,16 @@ public final class DirectContainerActivity extends AppCompatActivity {
         File winePrefix = new File(container.getRootDir(), ".wine");
         return new File(winePrefix, "system.reg").isFile()
                 && new File(winePrefix, "drive_c").isDirectory();
+    }
+
+    private boolean hasRequiredStorageAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return Environment.isExternalStorageManager();
+        }
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED;
     }
 
     private void setStatus(String message) {
