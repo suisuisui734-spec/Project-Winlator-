@@ -22,9 +22,9 @@ grep -Fq "ndkVersion '29.0.14206865'" app/build.gradle \
   || fail "Expected NDK version is not configured"
 grep -Fq "exclude 'imagefs.tzst'" app/build.gradle \
   || fail "The bulky RootFS base must stay out of the direct APK bundle"
-grep -Fq "exclude 'fexcore/**'" app/build.gradle \
+grep -Eq "exclude ['\"]\\*\\*/fexcore/\\*\\*['\"]" app/build.gradle \
   || fail "Optional FEXCore archives must stay out of the device-focused direct APK"
-grep -Fq "exclude 'graphics_driver/adrenotools-*.tzst'" app/build.gradle \
+grep -Eq "exclude ['\"]\\*\\*/graphics_driver/adrenotools-\\*\\.tzst['\"]" app/build.gradle \
   || fail "Adreno-only driver archives must stay out of the Mali direct APK"
 
 for asset in \
