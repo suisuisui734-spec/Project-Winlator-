@@ -121,23 +121,29 @@ android {
     // Keep default runtime payloads but omit superseded/optional bundles from this lean ARM64 build.
     // Alternate versions remain installable through the existing runtime component catalogs.
     sourceSets {
+        // The Direct flavor owns the APK asset set. This prevents the unfiltered main asset
+        // directory from being merged back into the variant after its exclusions are applied.
         main {
+            assets.setSrcDirs([])
+        }
+        direct {
+            assets.setSrcDirs(['src/main/assets'])
             assets {
-                exclude 'box64/box64-0.3.7.tzst'
-                exclude 'wowbox64/wowbox64-0.3.7.tzst'
-                exclude 'fexcore/fexcore-2508.tzst'
-                exclude 'fexcore/fexcore-2601.tzst'
-                exclude 'fexcore/fexcore-hybrid-x86.tzst'
-                exclude 'dxwrapper/dxvk-1.5.5.tzst'
-                exclude 'dxwrapper/dxvk-1.5.5-async.tzst'
-                exclude 'dxwrapper/dxvk-1.7-async.tzst'
-                exclude 'dxwrapper/dxvk-1.7.3-async.tzst'
-                exclude 'dxwrapper/dxvk-1.9.3.tzst'
-                exclude 'dxwrapper/dxvk-1.10.3-async.tzst'
-                exclude 'dxwrapper/dxvk-1.10.3.tzst'
-                exclude 'dxwrapper/dxvk-1.11.1-sarek.tzst'
-                exclude 'dxwrapper/dxvk-1.12.1-sarek.tzst'
-                exclude 'dxwrapper/vkd3d-2.8.tzst'
+                exclude '**/box64/box64-0.3.7.tzst'
+                exclude '**/wowbox64/wowbox64-0.3.7.tzst'
+                exclude '**/fexcore/fexcore-2508.tzst'
+                exclude '**/fexcore/fexcore-2601.tzst'
+                exclude '**/fexcore/fexcore-hybrid-x86.tzst'
+                exclude '**/dxwrapper/dxvk-1.5.5.tzst'
+                exclude '**/dxwrapper/dxvk-1.5.5-async.tzst'
+                exclude '**/dxwrapper/dxvk-1.7-async.tzst'
+                exclude '**/dxwrapper/dxvk-1.7.3-async.tzst'
+                exclude '**/dxwrapper/dxvk-1.9.3.tzst'
+                exclude '**/dxwrapper/dxvk-1.10.3-async.tzst'
+                exclude '**/dxwrapper/dxvk-1.10.3.tzst'
+                exclude '**/dxwrapper/dxvk-1.11.1-sarek.tzst'
+                exclude '**/dxwrapper/dxvk-1.12.1-sarek.tzst'
+                exclude '**/dxwrapper/vkd3d-2.8.tzst'
             }
         }
     }
