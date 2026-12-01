@@ -135,10 +135,10 @@ public class WineDownloader {
         sp.edit().putBoolean("first_wine_prompt_shown", true).apply();
 
         boolean isModern = android.os.Build.VERSION.SDK_INT >= 34;
-        String defaultTitle = "Proton 10.0-4 arm64ec (" + (isModern ? "SDK 35" : "SDK 28") + ")";
+        String defaultTitle = "Proton 11.0-3 x86_64 (" + (isModern ? "SDK 35" : "SDK 28") + ")";
 
         AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-            .setTitle("Welcome to NXFORGE FUSION")
+            .setTitle("Welcome to NXFORGE DIRECT")
             .setMessage("No Windows compatibility runtime is installed yet.\n\nInstall a Wine/Proton runtime to launch supported Windows PC games:")
             .setPositiveButton("Download " + defaultTitle, (dialog, which) -> {
                 sActiveWelcomeDialog = null;

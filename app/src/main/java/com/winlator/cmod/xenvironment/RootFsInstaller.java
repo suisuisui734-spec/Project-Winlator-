@@ -362,6 +362,9 @@ public abstract class RootFsInstaller {
                 boolean success = installRootFsTransactionally(activity, rootFsArchive, rootDir, dialog);
 
                 if (success) {
+                    if (rootFsArchive.exists() && !rootFsArchive.delete()) {
+                        Log.w(TAG, "Unable to remove temporary RootFS archive after extraction");
+                    }
                     SettingsFragment.resetEmulatorsVersion(activity);
                     installWineFromAssets(activity);
                     installDriversFromAssets(activity);
@@ -371,9 +374,6 @@ public abstract class RootFsInstaller {
                     }
                     FileUtils.symlink("libSDL2-2.0.so", new File(rootFs.getLibDir(), "libSDL2-2.0.so.0").getAbsolutePath());
                     resetContainerImgVersions(activity);
-                    if (rootFsArchive.exists() && !rootFsArchive.delete()) {
-                        Log.w(TAG, "Unable to remove temporary RootFS archive after installation");
-                    }
                 }
                 else AppUtils.showToast(activity, R.string.unable_to_install_system_files);
             } catch (Exception error) {

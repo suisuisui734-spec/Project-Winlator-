@@ -207,6 +207,9 @@ public class WineInfo implements Parcelable {
     }
 
     public static boolean isMainWineVersion(String wineVersion) {
-        return wineVersion == null ||wineVersion.equals(MAIN_WINE_VERSION.identifier());
+        // Retain migration handling for containers created before the bundled x86_64 default.
+        return wineVersion == null
+                || wineVersion.equals(MAIN_WINE_VERSION.identifier())
+                || wineVersion.equals("proton-10-arm64ec");
     }
 }
