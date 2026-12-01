@@ -27,7 +27,7 @@ Container filesystem scanning and runtime catalog inspection are kept off the UI
 
 ## APK size policy
 
-The ARM64-only application keeps required components and removes bundled duplicate/older archives from the APK where the current defaults do not depend on them. Users who need an older or alternate compatibility component can obtain it from the existing component catalogs, subject to catalog availability and game compatibility.
+The ARM64-only application retains older compatibility archives for existing containers and games whose saved settings select them. Removing those archives before the component catalog can reliably install and validate every alternative would make some saved configurations fail. APK-size reduction is therefore deferred until on-demand installation and fallback behavior are verified end to end.
 
 Runtime data, Wine prefixes, RootFS, game files, and caches remain in app storage rather than being embedded as a second filesystem copy inside the APK.
 
