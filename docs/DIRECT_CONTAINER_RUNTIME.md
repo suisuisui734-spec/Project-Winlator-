@@ -27,9 +27,9 @@ Container filesystem scanning and runtime catalog inspection are kept off the UI
 
 ## APK size policy
 
-The ARM64-only APK includes the checksum-pinned compressed RootFS base archive and the Proton 11.0-3 x86_64 runtime package. GitHub Actions fetches both assets at build time and validates SHA-256 before packaging; the compressed archives are then stored uncompressed inside the APK so the installer can stream them without an additional compression pass. On first setup, RootFS and the runtime are extracted into app storage. The APK is therefore substantially larger, but the device does not need to download those two packages through the app or Wine Manager.
+The ARM64-only APK bundles the Proton 11.0-3 x86_64 runtime and the validated direct Mali baseline: Box64 0.4.3, Wrapper ICD/Gladio support, DXVK 1.7.2, PulseAudio-GN, and the default Direct3D/VC runtime components. GitHub Actions verifies the Proton archive SHA-256 and inspects its runtime layout before packaging. The large legacy RootFS base archive is not embedded in the APK: first-run setup downloads it once, verifies its expected size and SHA-256, then transactionally extracts it into `files/rootfs`. This keeps the APK compact while Wine/Proton 11 itself remains available offline without downloading through Wine Manager.
 
-Older compatibility archives remain bundled for containers that already select them. Existing RootFS data, Wine prefixes, games, and container settings remain in app storage.
+Alternative DXVK/VKD3D, legacy Box64, WOWBox64/FEXCore, Adreno drivers, and alternate graphics wrappers are not duplicated in the default Mali APK. The existing content catalog and manual import paths remain available for optional variants. Before removing or changing an optional version used by an existing profile, install a compatible version or change that profile's selection. Existing RootFS data, Wine prefixes, games, and container settings remain in app storage.
 
 ## Device validation
 
