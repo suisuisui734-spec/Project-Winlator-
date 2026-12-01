@@ -24,8 +24,8 @@
     <string name="creating_container">Preparing Runtime Profile…</string>
     <string name="removing_container">Removing Runtime Profile…</string>
     <string name="duplicating_container">Duplicating Runtime Profile…</string>
-    <string name="installing_system_files">Installing bundled system files and runtime…</string>
-    <string name="installing_bundled_runtime">Installing bundled Proton 11 runtime…</string>
+    <string name="installing_system_files">Preparing the built-in Windows environment…</string>
+    <string name="installing_bundled_runtime">Preparing the built-in Proton 11 runtime…</string>
     <string name="unable_to_install_bundled_runtime">Unable to install the bundled Proton runtime.</string>
     <string name="preparing_default_container">Preparing the default Windows container…</string>
     <string name="unable_to_prepare_default_container">Unable to prepare the default container from the bundled prefix pack.</string>
