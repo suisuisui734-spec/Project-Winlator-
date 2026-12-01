@@ -526,6 +526,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             return;
         }
 
+        // Remember the last valid container so the launcher can return directly to it.
+        getSharedPreferences(DirectContainerActivity.PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putInt(DirectContainerActivity.KEY_LAST_CONTAINER_ID, container.id)
+                .apply();
+
         containerManager.activateContainer(container);
 
         if (shortcutPath != null && !shortcutPath.isEmpty()) {
