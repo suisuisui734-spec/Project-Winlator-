@@ -69,7 +69,7 @@ android {
         // Enforce the compact Direct APK at AAPT packaging time. The previous
         // source-set excludes were not reflected in the merged APK output.
         // Keep these compatibility archives in source control for optional use.
-        ignoreAssetsPatterns += [
+        ignoreAssetsPatterns.addAll([
             'imagefs.tzst',
             'box64/box64-0.3.7.tzst',
             'wowbox64/wowbox64-0.3.7.tzst',
@@ -99,7 +99,7 @@ android {
             'dxwrapper/vkd3d-2.8.tzst',
             'dxwrapper/vkd3d-2.14.1.tzst',
             'pulseaudio.tzst'
-        ]
+        ])
     }
 
     // Keep the direct ARM64/Mali offline baseline compact. The RootFS base is downloaded once
