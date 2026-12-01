@@ -15,7 +15,9 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
+import java.io.FileOutputStream;
 import java.io.InputStreamReader;
+import java.io.InputStream;
 import java.io.PrintWriter;
 import java.util.HashSet;
 import java.util.List;
@@ -187,6 +189,102 @@ public final class SessionLog {
      * Crash reports: an app crash writes _app/crash_<time>.txt (the stack trace, plus this app's logcat) before Android
      * ends the process. Installed once per process; the previous handler still runs after it.
      */
+    /**
+     * Correlate Android's latest process-exit record with the last direct-container launch.
+     * This catches native crashes and ANRs that Java uncaught-exception handlers cannot capture.
+     * Returns a readable message when the previous container launch ended abnormally.
+     */
+    public static String capturePendingContainerExit(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || context == null) return null;
+        final Context appContext = context.getApplicationContext();
+        android.content.SharedPreferences prefs = appContext.getSharedPreferences(
+                com.winlator.cmod.DirectContainerActivity.PREFS_NAME, Context.MODE_PRIVATE);
+        int pendingId = prefs.getInt(com.winlator.cmod.DirectContainerActivity.KEY_PENDING_CONTAINER_ID, -1);
+        long launchTime = prefs.getLong(
+                com.winlator.cmod.DirectContainerActivity.KEY_PENDING_CONTAINER_LAUNCH_TIME, 0L);
+        if (pendingId <= 0 || launchTime <= 0L) return null;
+
+        try {
+            ActivityManager am = (ActivityManager) appContext.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am == null) return null;
+            List<ApplicationExitInfo> records =
+                    am.getHistoricalProcessExitReasons(appContext.getPackageName(), 0, 8);
+            ApplicationExitInfo matched = null;
+            for (ApplicationExitInfo info : records) {
+                String processName = info.getProcessName();
+                if (info.getTimestamp() >= launchTime
+                        && (processName == null || processName.equals(appContext.getPackageName()))) {
+                    matched = info;
+                    break;
+                }
+            }
+            if (matched == null) return null;
+
+            prefs.edit()
+                    .remove(com.winlator.cmod.DirectContainerActivity.KEY_PENDING_CONTAINER_ID)
+                    .remove(com.winlator.cmod.DirectContainerActivity.KEY_PENDING_CONTAINER_LAUNCH_TIME)
+                    .apply();
+
+            int reason = matched.getReason();
+            if (!isAbnormalExit(reason)) return null;
+
+            long timestamp = matched.getTimestamp();
+            String stamp = LogFiles.timestamp(timestamp);
+            StringBuilder report = new StringBuilder(deviceHeader(appContext, null));
+            report.append("=== Previous direct-container process failure ===\n")
+                    .append("Container ID: ").append(pendingId).append('\n')
+                    .append("Exited: ").append(stamp).append('\n')
+                    .append("Reason: ").append(reasonName(reason)).append(" (").append(reason).append(")\n")
+                    .append("Status/signal: ").append(matched.getStatus()).append('\n')
+                    .append("Process: ").append(matched.getProcessName()).append('\n')
+                    .append("Description: ").append(LogFiles.redact(String.valueOf(matched.getDescription()))).append('\n')
+                    .append("PSS: ").append(matched.getPss() / 1024).append(" MB\n")
+                    .append("RSS: ").append(matched.getRss() / 1024).append(" MB\n");
+
+            File appDir = LogFiles.appDir(appContext);
+            if (!appDir.isDirectory()) appDir.mkdirs();
+            File reportFile = new File(appDir, "container_failure_" + stamp + ".txt");
+            FileUtils.writeString(reportFile, report.toString());
+
+            // Android 11+ may provide ANR traces; Android 12+ may provide native tombstones.
+            try (InputStream trace = matched.getTraceInputStream()) {
+                if (trace != null) {
+                    File traceFile = new File(appDir, "container_failure_" + stamp + ".trace");
+                    try (FileOutputStream output = new FileOutputStream(traceFile)) {
+                        byte[] buffer = new byte[16384];
+                        int count;
+                        while ((count = trace.read(buffer)) != -1) output.write(buffer, 0, count);
+                    }
+                    Log.i(TAG, "Saved Android process trace to " + traceFile.getAbsolutePath());
+                }
+            } catch (Exception traceError) {
+                Log.w(TAG, "Android did not provide a process trace", traceError);
+            }
+
+            prefs.edit()
+                    .putInt(com.winlator.cmod.DirectContainerActivity.KEY_LAST_FAILED_CONTAINER_ID, pendingId)
+                    .putLong("last_container_failure_timestamp", timestamp)
+                    .apply();
+
+            Log.e(TAG, "Android recorded abnormal exit for container " + pendingId
+                    + ": " + reasonName(reason) + ", status=" + matched.getStatus());
+            return "Android mendeteksi " + reasonName(reason) + " saat membuka container ID "
+                    + pendingId + ". Data diagnosis disimpan di Documents/WinlatorMali/logs/_app.";
+        } catch (Throwable error) {
+            Log.e(TAG, "Unable to inspect Android process-exit records", error);
+            return null;
+        }
+    }
+
+    private static boolean isAbnormalExit(int reason) {
+        return reason == ApplicationExitInfo.REASON_CRASH
+                || reason == ApplicationExitInfo.REASON_CRASH_NATIVE
+                || reason == ApplicationExitInfo.REASON_ANR
+                || reason == ApplicationExitInfo.REASON_LOW_MEMORY
+                || reason == ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE
+                || reason == ApplicationExitInfo.REASON_SIGNALED;
+    }
+
     public static void installCrashHandler(Context context) {
         if (crashHandlerInstalled) return;
         crashHandlerInstalled = true;
