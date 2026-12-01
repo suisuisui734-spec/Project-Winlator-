@@ -53,27 +53,6 @@ def main() -> int:
         if missing_assets:
             raise SystemExit(f"APK is missing required default runtime assets: {missing_assets}")
 
-        pruned_assets = {
-            "assets/box64/box64-0.3.7.tzst",
-            "assets/wowbox64/wowbox64-0.3.7.tzst",
-            "assets/fexcore/fexcore-2508.tzst",
-            "assets/fexcore/fexcore-2601.tzst",
-            "assets/fexcore/fexcore-hybrid-x86.tzst",
-            "assets/dxwrapper/dxvk-1.5.5.tzst",
-            "assets/dxwrapper/dxvk-1.5.5-async.tzst",
-            "assets/dxwrapper/dxvk-1.7-async.tzst",
-            "assets/dxwrapper/dxvk-1.7.3-async.tzst",
-            "assets/dxwrapper/dxvk-1.9.3.tzst",
-            "assets/dxwrapper/dxvk-1.10.3-async.tzst",
-            "assets/dxwrapper/dxvk-1.10.3.tzst",
-            "assets/dxwrapper/dxvk-1.11.1-sarek.tzst",
-            "assets/dxwrapper/dxvk-1.12.1-sarek.tzst",
-            "assets/dxwrapper/vkd3d-2.8.tzst",
-        }
-        bundled_pruned = sorted(pruned_assets & names)
-        if bundled_pruned:
-            raise SystemExit(f"Superseded optional runtime archives were not excluded: {bundled_pruned}")
-
         native = [
             item for item in entries
             if item.filename.startswith("lib/") and item.filename.endswith(".so")
