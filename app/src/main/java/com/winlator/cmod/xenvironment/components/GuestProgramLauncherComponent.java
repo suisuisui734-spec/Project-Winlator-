@@ -69,35 +69,94 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
     public Container getContainer() { return this.container; }
     public void setContainer(Container container) { this.container = container; }
 
-    private void extractBox64Files() {
+    private static boolean isUsableBox64Binary(File file) {
+        return file != null && file.isFile() && file.length() > 0;
+    }
+
+    private void extractBox64Files() throws IOException {
         RootFs rootFs = environment.getRootFs();
         Context context = environment.getContext();
 
-        // Fallback to default if the shared preference is not set or is empty
+        // Preserve a shortcut-specific choice, but never let an empty override erase the container choice.
         String box64Version = container.getBox64Version();
-
-        if (shortcut != null)
-            box64Version = shortcut.getExtra("box64Version", shortcut.container.getBox64Version());
-
-        Log.d("GuestProgramLauncherComponent", "box64Version: " + box64Version);
-
-        File rootDir = rootFs.getRootDir();
-
-        if (!box64Version.equals(container.getExtra("box64Version"))) {
-            ContentProfile profile = contentsManager.getProfileByEntryName("Box64-" + box64Version);
-            if (profile == null) profile = contentsManager.getProfileByEntryName("box64-" + box64Version);
-            if (profile != null)
-                contentsManager.applyContent(profile);
-            else
-                TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, context, "box64/box64-" + box64Version + ".tzst", rootDir);
-            container.putExtra("box64Version", box64Version);
-            container.saveData();
+        if (shortcut != null) {
+            String shortcutVersion = shortcut.getExtra("box64Version", box64Version);
+            if (shortcutVersion != null && !shortcutVersion.trim().isEmpty()) {
+                box64Version = shortcutVersion.trim();
+            }
         }
 
-        // Set execute permissions for box64 just in case
-        File box64File = new File(rootDir, "/usr/bin/box64");
-        if (box64File.isFile() && !box64File.canExecute()) {
-            FileUtils.chmod(box64File, 0755);
+        File rootDir = rootFs.getRootDir();
+        File box64File = new File(rootFs.getBinDir(), "box64");
+        String installedVersion = container.getExtra("box64Version");
+        boolean versionMatches = box64Version.equals(installedVersion);
+        boolean binaryWasUsable = isUsableBox64Binary(box64File);
+
+        Log.i("GuestProgramLauncherComponent",
+                "Preparing Box64 " + box64Version + " (markerMatches=" + versionMatches
+                        + ", binaryPresent=" + binaryWasUsable + ")");
+
+        // The old code wrote the version marker even when profile application or archive extraction failed.
+        // That made a missing/partial Box64 installation look complete and prevented all future repair attempts.
+        if (!versionMatches || !binaryWasUsable) {
+            long previousLength = box64File.isFile() ? box64File.length() : -1L;
+            long previousModified = box64File.isFile() ? box64File.lastModified() : -1L;
+            boolean installedFromProfile = false;
+
+            ContentProfile profile = contentsManager.getProfileByEntryName("Box64-" + box64Version);
+            if (profile == null) profile = contentsManager.getProfileByEntryName("box64-" + box64Version);
+            if (profile != null) {
+                contentsManager.applyContent(profile);
+                installedFromProfile = isUsableBox64Binary(box64File)
+                        && (!binaryWasUsable
+                        || box64File.length() != previousLength
+                        || box64File.lastModified() != previousModified);
+            }
+
+            boolean extractedFromAsset = false;
+            if (!installedFromProfile) {
+                extractedFromAsset = TarCompressorUtils.extract(
+                        TarCompressorUtils.Type.ZSTD,
+                        context,
+                        "box64/box64-" + box64Version + ".tzst",
+                        rootDir);
+            }
+
+            boolean installationSucceeded = isUsableBox64Binary(box64File)
+                    && (installedFromProfile || extractedFromAsset);
+            if (installationSucceeded) {
+                if (!box64File.canExecute()) FileUtils.chmod(box64File, 0755);
+                if (!box64File.canExecute()) {
+                    throw new IOException("Box64 binary was installed but is not executable: "
+                            + box64File.getAbsolutePath());
+                }
+
+                // Commit the version marker only after the binary has been verified on disk.
+                container.putExtra("box64Version", box64Version);
+                container.saveData();
+                Log.i("GuestProgramLauncherComponent",
+                        "Box64 " + box64Version + " installed and verified at " + box64File.getAbsolutePath());
+            } else if (binaryWasUsable) {
+                // Keep the previous working binary rather than blocking the container when an optional update
+                // payload is unavailable. Do not update the marker; the requested version will be retried later.
+                Log.w("GuestProgramLauncherComponent",
+                        "Could not install Box64 " + box64Version
+                                + "; retaining the existing Box64 binary and retrying the update on next launch.");
+            } else {
+                throw new IOException("Box64 " + box64Version
+                        + " is unavailable: profile application and bundled archive extraction did not produce "
+                        + box64File.getAbsolutePath());
+            }
+        }
+
+        if (!isUsableBox64Binary(box64File)) {
+            throw new IOException("Required Box64 executable is missing or empty: "
+                    + box64File.getAbsolutePath());
+        }
+        if (!box64File.canExecute()) FileUtils.chmod(box64File, 0755);
+        if (!box64File.canExecute()) {
+            throw new IOException("Required Box64 executable cannot be marked executable: "
+                    + box64File.getAbsolutePath());
         }
     }
 
@@ -263,17 +322,25 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
     @Override
     public void start() {
         synchronized (lock) {
-            if (wineInfo.isArm64EC())
-                extractEmulatorsDlls();
-            else
-                extractBox64Files();
-            // The previous standalone ldd probe only wrote diagnostic logs and never affected runtime selection.
-            pid = execGuestProgram();
-            if (pid > 0) {
-                com.winlator.cmod.perf.PerformanceManager.updateGuestPid(null, pid);
-            } else {
+            try {
+                if (wineInfo.isArm64EC())
+                    extractEmulatorsDlls();
+                else
+                    extractBox64Files();
+
+                // The previous standalone ldd probe only wrote diagnostic logs and never affected runtime selection.
+                pid = execGuestProgram();
+                if (pid > 0) {
+                    com.winlator.cmod.perf.PerformanceManager.updateGuestPid(null, pid);
+                } else {
+                    Log.e("GuestProgramLauncherComponent",
+                            "Wine/Box64 process could not be started; reporting startup failure to the container activity.");
+                    if (terminationCallback != null) terminationCallback.call(-1);
+                }
+            } catch (Exception error) {
+                pid = -1;
                 Log.e("GuestProgramLauncherComponent",
-                        "Wine/Box64 process could not be started; reporting startup failure to the container activity.");
+                        "Runtime preparation failed before Wine/Box64 could start.", error);
                 if (terminationCallback != null) terminationCallback.call(-1);
             }
         }
@@ -583,20 +650,31 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
                 command = rootFs.getBinDir() + "/box64 " + guestExecutable;
         }
 
-        // Set execute permissions for Wine and emulator binaries
+        // Set execute permissions for Wine and emulator binaries, then verify the executable we will invoke.
         File wineBinDir = new File(winePath);
-        if (wineBinDir.exists() && wineBinDir.isDirectory()) {
-            File[] binFiles = wineBinDir.listFiles();
-            if (binFiles != null) {
-                for (File f : binFiles) {
+        if (!wineBinDir.isDirectory()) {
+            throw new IOException("Selected Wine runtime bin directory is missing: "
+                    + wineBinDir.getAbsolutePath());
+        }
+        File[] binFiles = wineBinDir.listFiles();
+        if (binFiles != null) {
+            for (File f : binFiles) {
                 if (f.isFile() && !f.canExecute()) FileUtils.chmod(f, 0755);
             }
-            }
+        }
+        File wineExecutable = new File(wineBinDir, "wine");
+        if (!wineExecutable.isFile()) {
+            throw new IOException("Selected Wine runtime does not contain bin/wine: "
+                    + wineExecutable.getAbsolutePath());
+        }
+        if (!wineExecutable.canExecute()) FileUtils.chmod(wineExecutable, 0755);
+        if (!wineExecutable.canExecute()) {
+            throw new IOException("Wine executable is not executable: " + wineExecutable.getAbsolutePath());
         }
 
-        File box64File = new File(rootDir, "/usr/bin/box64");
-        if (box64File.isFile() && !box64File.canExecute()) {
-            FileUtils.chmod(box64File, 0755);
+        File box64File = new File(rootFs.getBinDir(), "box64");
+        if (!isUsableBox64Binary(box64File) || !box64File.canExecute()) {
+            throw new IOException("Box64 is not ready to launch Wine: " + box64File.getAbsolutePath());
         }
 
         // As in Bannerlator: bring a stale prefix up to date before the session, with Wine Mono's download prompt off.
