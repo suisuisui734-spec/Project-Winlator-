@@ -44,15 +44,17 @@ public class ExecutionRoutingTest {
     }
 
     @Test
-    public void arm64EcRequiresCompatibleRuntime() {
+    public void arm64EcIsExcludedByNxforgeCompatibilityPolicy() {
         RuntimeSelector.RuntimePlan missing = RuntimeSelector.select(
-                PEArchitectureParser.Architecture.ARM64EC, "FEXCore", false, false);
+                PEArchitectureParser.Architecture.ARM64EC, "Box64", false, false);
         assertFalse(missing.supported);
+        assertEquals(RuntimeSelector.RuntimeKind.UNSUPPORTED, missing.runtime);
 
-        RuntimeSelector.RuntimePlan available = RuntimeSelector.select(
-                PEArchitectureParser.Architecture.ARM64EC, "FEXCore", false, true);
-        assertTrue(available.supported);
-        assertEquals(RuntimeSelector.RuntimeKind.WINE_ARM64EC, available.runtime);
+        RuntimeSelector.RuntimePlan filesPresent = RuntimeSelector.select(
+                PEArchitectureParser.Architecture.ARM64EC, "Box64", false, true);
+        assertFalse(filesPresent.supported);
+        assertEquals(RuntimeSelector.RuntimeKind.UNSUPPORTED, filesPresent.runtime);
+        assertTrue(filesPresent.reason.contains("excluded"));
     }
 
     @Test

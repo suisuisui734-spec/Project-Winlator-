@@ -10,7 +10,10 @@ NXFORGE FUSION puts the game library first. Import a Windows executable, keep se
 - **Import without manual container setup:** select a game's `.exe` from shared internal storage. The launcher keeps the original executable path so files beside the executable remain available. It creates a default compatibility profile when an installed Windows runtime is available.
 - **Game-Only launch:** ordinary game shortcuts launch without opening an extra Wine Explorer desktop shell.
 - **Per-game settings:** supported display, graphics, audio, CPU-translation, environment, and controller options are stored with the game profile.
-- **Execution preflight:** a bounded PE check records CPU architecture, graphics API imports, and relevant Wine runtime capabilities. The result is shown as an execution-profile hint; it is not a guarantee that a game will run.
+- **Per-game Compatibility Engine:** performs bounded, read-only PE analysis, detects imported graphics libraries, checks Wine runtime capabilities, and resolves a conservative Box64 preset for each game. ARM64EC Wine runtimes are rejected for this selected x86_64 + Box64 path.
+- **Automatic and manual profiles:** older x86/DirectDraw/Direct3D 8/9 workloads start with the Compatibility preset; other x86_64 games start Balanced. Performance and Stability remain user-selectable rather than guessed from EXE metadata.
+- **Graphics capability fallback:** records per-API backend hints and uses the existing Vulkan-safe DX wrapper fallback before installing DXVK/VKD3D wrappers.
+- **Runtime feedback:** records the guest process exit status and offers a user-confirmed Box64 fallback. Non-zero exit codes are warnings, not automatic proof of a crash.
 - **RootFS-centered runtime:** the active compatibility filesystem is managed through RootFS paths. Runtime migration and repair must preserve game data, saves, prefixes, and recovery options.
 - **RootFS migration is not yet fully ImageFS-independent:** the canonical runtime directory is `files/rootfs`, but the current installer still consumes the verified legacy `imagefs.tzst` base archive and extracts it into RootFS. Independent, versioned base layers and their verified checksums are not yet available, so no unverified replacement archive is configured.
 - **Diagnostics stay optional:** MaliForge GX diagnostics are developer/diagnostic facilities and are not required in the normal Game-Only launch path.
@@ -21,41 +24,46 @@ NXFORGE FUSION puts the game library first. Import a Windows executable, keep se
 Android Game Library
         |
         v
-Per-game profile and executable preflight
+Bounded PE + imported-library analysis
         |
         v
-Execution route selection
-   |                         |
-   v                         v
-Real Android/ARM64       Windows compatibility
-native build             only when required
-   |                     Wine + Box64/FEX
-   |                     DXVK/VKD3D/WineD3D
-   |                         |
-   +------------+------------+
-                |
-                v
-       Android graphics driver
-                |
-                v
-               GPU
+Compatibility Engine resolver
+        |
+        +--> Runtime capability check (x86_64 / WoW64)
+        +--> Automatic or user-selected Box64 preset
+        +--> Vulkan capability hints and safe DX wrapper fallback
+        +--> Exit feedback and user-confirmed fallback
+        |
+        v
+Existing Windows compatibility runtime
+        |
+        +--> Wine / Proton Windows API compatibility
+        |
+        +--> Box64 / FEX CPU translation (selected by runtime)
+        |
+        +--> DXVK / VKD3D / WineD3D graphics translation
+        |
+        v
+Android ARM64 services + device Vulkan driver
+        |
+        v
+GPU
 ```
 
-A real native route is available only when a compatible Android/ARM64 game build or game-specific port exists. Removing Wine or CPU translation does not convert an arbitrary Windows executable into an Android game. Windows games continue to need the compatibility components their binaries and APIs require.
-
-The lean-runtime rule is to remove duplicate or unnecessary work—not to remove required compatibility layers. A game may need Wine, Box64 or FEX, a Direct3D translator, audio/input bridges, and filesystem services. The launcher should activate only the components required by the selected route and preserve a safe fallback.
+The Compatibility Engine keeps the original Windows executable and uses the existing Wine/Proton, Box64, and graphics-translation stack. It resolves a per-game Box64 preset from PE architecture and imported graphics DLLs, checks the Wine runtime capability, records device Vulkan recommendations, and exposes manual fallback after a non-zero process exit. The fallback is never applied automatically. This is a smarter configuration and compatibility layer over the existing runtime—not a new CPU emulator, static recompiler, or native Android port.
 
 ## Current implementation and limits
 
 - Platform: Android, primary host ABI `arm64-v8a`.
 - The current provider primarily executes Windows games through the existing compatibility backend.
 - The Add PC Game path currently maps executables from shared internal storage. Removable SD/USB volumes and arbitrary cloud document providers are not automatically mapped.
-- Automatic execution-profile detection reports evidence and compatibility hints. Full capability-driven route selection is still in progress.
+- The Compatibility Engine now connects bounded PE/import analysis, conservative per-game Box64 preset resolution, existing Vulkan-safe DX wrapper fallback, and user-confirmed runtime fallback. Its rules remain heuristic; performance is not benchmark-predicted.
 - MaliForge GX includes diagnostics and experimental graphics-runtime work. It is **not** a complete replacement Vulkan ICD or a universal game renderer.
 - The Runtime Components Center is a planned lifecycle manager. Optional runtime catalog installation, repair, and removal must be checksum-verified and transactional before being treated as production-ready.
 - Universal compatibility, native-equivalent performance, a 28–30 FPS result, and thermal improvements are not guaranteed. CI cannot replace sustained tests on physical MediaTek/Mali devices.
 
 See:
+- [Compatibility Port architecture and profiles](docs/COMPATIBILITY_PORT.md)
 - [Universal launcher architecture](docs/UNIVERSAL_PC_GAME_LAUNCHER.md)
 - [Lean direct runtime design and current status](docs/LEAN_DIRECT_RUNTIME.md)
 - [RootFS migration safety](docs/ROOTFS_RUNTIME_MIGRATION.md)
