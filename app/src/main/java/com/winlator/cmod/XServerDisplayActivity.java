@@ -93,6 +93,8 @@ import com.winlator.cmod.inputcontrols.ControlsProfile;
 import com.winlator.cmod.inputcontrols.GameProfileManager;
 import com.winlator.cmod.execution.ExecutionManager;
 import com.winlator.cmod.execution.DependencyDetector;
+import com.winlator.cmod.execution.CompatibilityEngine;
+import com.winlator.cmod.execution.CompatibilityPortProfile;
 import com.winlator.cmod.graphics.GraphicsBackendSelector;
 import com.winlator.cmod.graphics.GraphicsCapabilities;
 import com.winlator.cmod.graphics.GraphicsCapabilityDetector;
@@ -549,6 +551,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         String wineVersion = container.getWineVersion();
         wineInfo = WineInfo.fromIdentifier(this, contentsManager, wineVersion);
+
+        // NXFORGE's selected compatibility path is standard x86_64 Wine/Proton + Box64.
+        // Do not silently start an ARM64EC runtime when this policy explicitly excludes it.
+        if (wineInfo != null && wineInfo.isArm64EC()) {
+            android.widget.Toast.makeText(this,
+                    "NXFORGE Compatibility Engine does not use ARM64EC. Select an x86_64 Wine/Proton runtime with Box64 in the container settings.",
+                    android.widget.Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
 
         rootFs.setWinePath(wineInfo.path);
 
@@ -1599,26 +1611,81 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                     boolean wow64Available = hasWineWow64Runtime();
                     ExecutionManager.Analysis preflight = ExecutionManager.analyze(
                             hostExecutable, emulator, wow64Available, wineInfo != null && wineInfo.isArm64EC());
-                    Log.i(TAG, "Windows execution plan: " + preflight.getSummary()
-                            + ", wow64Available=" + wow64Available);
+                    CompatibilityPortProfile.Mode requestedMode = CompatibilityPortProfile.fromStoredValue(
+                            shortcut.getExtra(CompatibilityPortProfile.EXTRA_MODE,
+                                    CompatibilityPortProfile.Mode.AUTOMATIC.storedValue));
+                    CompatibilityEngine.Plan enginePlan = CompatibilityEngine.resolve(
+                            preflight.executable.pe.architecture,
+                            preflight.executable.dependencies.graphicsApis,
+                            preflight.runtime,
+                            requestedMode,
+                            container.getBox64Preset());
+
+                    StringBuilder graphicsRecommendations = new StringBuilder();
                     for (DependencyDetector.GraphicsApi api : preflight.executable.dependencies.graphicsApis) {
                         if (graphicsCapabilities == null) continue;
                         com.winlator.cmod.graphics.MaliBackendSelector.Recommendation recommendation =
                                 GraphicsBackendSelector.select(graphicsCapabilities, api);
+                        if (graphicsRecommendations.length() > 0) graphicsRecommendations.append(" | ");
+                        graphicsRecommendations.append(api).append(" -> ").append(recommendation.backend)
+                                .append(" (baselineValidated=").append(recommendation.baselineValidated).append("): ")
+                                .append(recommendation.reason);
                         Log.i(TAG, "Graphics hint " + api + " -> " + recommendation.backend
                                 + " (baselineValidated=" + recommendation.baselineValidated + "): "
                                 + recommendation.reason);
                     }
+
+                    Log.i(TAG, "Compatibility Engine: route=" + enginePlan.runtimeRoute
+                            + ", requestedProfile=" + requestedMode.storedValue
+                            + ", effectiveProfile=" + enginePlan.effectiveMode.storedValue
+                            + ", Box64=" + enginePlan.effectiveBox64Preset
+                            + ", source=" + enginePlan.presetSource
+                            + ", fallbacks=" + enginePlan.fallbackPresetsAsString());
+
                     shortcut.putExtra("nxforge_execution_route", preflight.runtime.runtime.name());
-                    shortcut.putExtra("nxforge_execution_supported", Boolean.toString(preflight.runtime.supported));
-                    shortcut.putExtra("nxforge_execution_reason", preflight.runtime.reason);
+                    shortcut.putExtra("nxforge_execution_supported", Boolean.toString(enginePlan.supported));
+                    shortcut.putExtra("nxforge_execution_reason",
+                            preflight.runtime.reason + " " + enginePlan.reason);
                     shortcut.putExtra("nxforge_cpu_translator", preflight.runtime.emulator);
-                    shortcut.putExtra("nxforge_graphics_apis", preflight.executable.dependencies.graphicsApis.toString());
-                    shortcut.saveData();
-                    if (!preflight.runtime.supported) {
-                        Log.w(TAG, "Execution plan reports a compatibility limitation; preserving the configured runtime and attempting the normal launch.");
+                    shortcut.putExtra("nxforge_graphics_apis",
+                            preflight.executable.dependencies.graphicsApis.toString());
+                    shortcut.putExtra("nxforge_graphics_recommendations", graphicsRecommendations.toString());
+
+                    if (enginePlan.supported) {
+                        // A new launch gets a fresh runtime result; do not display an old fallback
+                        // while the current game session is still running.
+                        shortcut.putExtra(CompatibilityPortProfile.EXTRA_NEXT_FALLBACK_PRESET, null);
+                        if (enginePlan.applyBox64Preset) {
+                            // XServerDisplayActivity consumes this exact per-shortcut setting below.
+                            shortcut.putExtra("box64Preset", enginePlan.effectiveBox64Preset);
+                        } else {
+                            // Container-default mode must inherit, not retain a stale per-game value.
+                            shortcut.putExtra("box64Preset", null);
+                        }
+                        shortcut.putExtra(CompatibilityPortProfile.EXTRA_EFFECTIVE_MODE,
+                                enginePlan.effectiveMode.storedValue);
+                        shortcut.putExtra(CompatibilityPortProfile.EXTRA_EFFECTIVE_PRESET,
+                                enginePlan.effectiveBox64Preset);
+                        shortcut.putExtra(CompatibilityPortProfile.EXTRA_PRESET_SOURCE,
+                                enginePlan.presetSource);
+                        shortcut.putExtra(CompatibilityPortProfile.EXTRA_FALLBACK_PRESETS,
+                                enginePlan.fallbackPresetsAsString());
+                    } else {
+                        // An unsupported runtime never silently changes the user's current translator/preset.
+                        shortcut.putExtra(CompatibilityPortProfile.EXTRA_EFFECTIVE_MODE,
+                                requestedMode.storedValue);
+                        shortcut.putExtra(CompatibilityPortProfile.EXTRA_EFFECTIVE_PRESET,
+                                shortcut.getExtra("box64Preset", container.getBox64Preset()));
+                        shortcut.putExtra(CompatibilityPortProfile.EXTRA_PRESET_SOURCE,
+                                "Runtime unsupported; existing settings preserved");
+                        shortcut.putExtra(CompatibilityPortProfile.EXTRA_FALLBACK_PRESETS, null);
+                        shortcut.putExtra(CompatibilityPortProfile.EXTRA_NEXT_FALLBACK_PRESET, null);
                     }
-                } catch (Exception e) {
+                    shortcut.saveData();
+
+                    if (!enginePlan.supported) {
+                        Log.w(TAG, "Compatibility Engine reports a runtime limitation; preserving the configured runtime and attempting the normal launch.");
+                    }                } catch (Exception e) {
                     Log.w(TAG, "Skipping PE execution planning for " + hostExecutable.getName() + ": " + e.getMessage());
                 }
             } else {
@@ -1639,6 +1706,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         // Vulkan route from leaving DXVK/VKD3D DLL overrides active in a WineD3D session.
         dxwrapper = effectiveDxWrapper;
         installEffectiveDXWrapper(effectiveDxWrapper);
+        if (shortcut != null) {
+            shortcut.putExtra("nxforge_requested_dx_wrapper", requestedDxWrapper);
+            shortcut.putExtra("nxforge_effective_dx_wrapper", effectiveDxWrapper);
+            shortcut.putExtra("nxforge_graphics_driver", graphicsDriver);
+            shortcut.saveData();
+        }
 
         guestProgramLauncherComponent = new GuestProgramLauncherComponent(
                 contentsManager,
@@ -1764,7 +1837,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         // Pass final envVars to the launcher
         guestProgramLauncherComponent.setEnvVars(envVars);
-        guestProgramLauncherComponent.setTerminationCallback((status) -> exit());
+        guestProgramLauncherComponent.setTerminationCallback((status) -> {
+            if (shortcut != null) CompatibilityPortProfile.recordRuntimeResult(shortcut, status);
+            exit();
+        });
 
         // Add the launcher to our environment
         environment.addComponent(guestProgramLauncherComponent);
